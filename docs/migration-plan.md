@@ -51,8 +51,14 @@ Legend: **You** = the owner does this in a dashboard. **Claude** = done in code 
 
 - Preferred: a full database dump from Lovable Cloud (if a connection string or backup is available), restored into the new project.
 - Fallback: an export script that signs in as the admin user, reads every table through the API, and downloads every file in `patient-intake` through short-lived signed links. It writes to an encrypted local folder and never logs patient data.
-- [ ] Data copied; row counts per table match between old and new.
-- [ ] Report files copied; file count and total size match.
+- **Keep everything real, drop only demo data** (owner's decision, 2026-12-18):
+  - Every table is recreated, including empty ones and lookup tables (countries, currencies, specialties, hospitals, doctors, workflow templates and so on).
+  - Every real row is copied. Nothing real is skipped, merged or cleaned up.
+  - Demo rows are left out: rows with `is_demo = true` in `cases`, `persons` and `lead_intake_events`, plus every row and report file that belongs to a demo case or demo person (messages, follow-ups, tasks, AI briefs, attachments, documents, opinions, quotations, finance entries and so on), so no orphaned records are left behind.
+  - Before copying, the tool prints a per-table count of rows to copy and rows skipped as demo, for the owner to approve.
+- [ ] Demo-exclusion counts reviewed and approved by the owner.
+- [ ] Data copied; for every table, new row count = old row count − approved demo rows.
+- [ ] Report files copied; file count and total size match (minus approved demo files).
 
 ### 4. Staff logins (You + Claude)
 
