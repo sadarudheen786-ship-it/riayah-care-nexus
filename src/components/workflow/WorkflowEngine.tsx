@@ -137,7 +137,9 @@ export function WorkflowSummaryPanel({
           label="Waiting in stage"
           value={`${waitingHours.toFixed(1)}h`}
           hint={`${formatSlaLabel(sla.remainingHours)} ${sla.status === "overdue" ? "overdue" : "remaining"}`}
-          tone={sla.status === "overdue" ? "danger" : sla.status === "due_soon" ? "warning" : "success"}
+          tone={
+            sla.status === "overdue" ? "danger" : sla.status === "due_soon" ? "warning" : "success"
+          }
         />
         <SummaryTile
           icon={TrendingUp}
@@ -294,8 +296,7 @@ export function WorkflowEngineView({
         <ScrollArea>
           <ol className="flex min-w-full gap-2 pb-1">
             {pathStages.map((s, i) => {
-              const status =
-                i < currentIdx ? "complete" : i === currentIdx ? "current" : "future";
+              const status = i < currentIdx ? "complete" : i === currentIdx ? "current" : "future";
               const StageIcon = s.icon;
               return (
                 <li
@@ -354,12 +355,18 @@ export function WorkflowEngineView({
                   >
                     <div className="flex items-center gap-2">
                       <FileCheck2
-                        className={cn("h-4 w-4", uploaded ? "text-success" : "text-muted-foreground")}
+                        className={cn(
+                          "h-4 w-4",
+                          uploaded ? "text-success" : "text-muted-foreground",
+                        )}
                       />
                       <span className="text-sm text-foreground">{doc}</span>
                     </div>
                     {uploaded ? (
-                      <Badge variant="outline" className="border-success/30 bg-success/10 text-success">
+                      <Badge
+                        variant="outline"
+                        className="border-success/30 bg-success/10 text-success"
+                      >
                         Uploaded
                       </Badge>
                     ) : (
@@ -533,7 +540,10 @@ export function useDemoWorkflowState(initial: WorkflowState) {
 
   const toggleTask = (task: string) => {
     setState((s) => {
-      const p = s.progress[s.currentStageId] ?? { stageId: s.currentStageId, status: "in_progress" };
+      const p = s.progress[s.currentStageId] ?? {
+        stageId: s.currentStageId,
+        status: "in_progress",
+      };
       const done = new Set(p.completedTasks ?? []);
       if (done.has(task)) done.delete(task);
       else done.add(task);
@@ -549,7 +559,10 @@ export function useDemoWorkflowState(initial: WorkflowState) {
 
   const uploadDocument = (doc: string) => {
     setState((s) => {
-      const p = s.progress[s.currentStageId] ?? { stageId: s.currentStageId, status: "in_progress" };
+      const p = s.progress[s.currentStageId] ?? {
+        stageId: s.currentStageId,
+        status: "in_progress",
+      };
       const docs = new Set(p.uploadedDocuments ?? []);
       docs.add(doc);
       return {

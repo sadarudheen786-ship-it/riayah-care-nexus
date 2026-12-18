@@ -187,7 +187,9 @@ function AutomationPage() {
           `[dry-run] ${new Date().toLocaleTimeString()}`,
           `trigger  → ${trigger.label} (${trigger.source})`,
           `matches  → ${rule.conditions.length === 0 ? "no conditions" : `${rule.conditions.length} condition(s) evaluated`}`,
-          ...rule.conditions.map((c, i) => `  ${i + 1}. ${formatCondition(c)}  → ✓ pass (simulated)`),
+          ...rule.conditions.map(
+            (c, i) => `  ${i + 1}. ${formatCondition(c)}  → ✓ pass (simulated)`,
+          ),
           `pipeline → ${actions.join("  →  ")}`,
           `status   → simulated ok · ${Math.floor(200 + Math.random() * 400)}ms`,
           `note     → integrations are reserved; no side-effects executed.`,
@@ -222,10 +224,27 @@ function AutomationPage() {
         <StatCard label="Total Rules" value={String(kpi.total)} icon={Workflow} tone="primary" />
         <StatCard label="Active" value={String(kpi.active)} icon={Zap} tone="success" hint="Live" />
         <StatCard label="Inactive" value={String(kpi.inactive)} icon={Power} tone="warning" />
-        <StatCard label="Failed" value={String(kpi.failed)} icon={XCircle} tone="warning" hint="Last 24h" />
-        <StatCard label="Successful Today" value={String(kpi.successToday)} icon={CheckCircle2} tone="success" />
+        <StatCard
+          label="Failed"
+          value={String(kpi.failed)}
+          icon={XCircle}
+          tone="warning"
+          hint="Last 24h"
+        />
+        <StatCard
+          label="Successful Today"
+          value={String(kpi.successToday)}
+          icon={CheckCircle2}
+          tone="success"
+        />
         <StatCard label="Pending" value={String(kpi.pending)} icon={Clock} tone="info" />
-        <StatCard label="Avg Execution" value={`${kpi.avgMs}ms`} icon={Timer} tone="info" hint="Rolling avg" />
+        <StatCard
+          label="Avg Execution"
+          value={`${kpi.avgMs}ms`}
+          icon={Timer}
+          tone="info"
+          hint="Rolling avg"
+        />
       </section>
 
       <Tabs defaultValue="rules" className="mt-6">
@@ -349,7 +368,10 @@ function AutomationPage() {
               <TableBody>
                 {paged.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={11} className="py-10 text-center text-sm text-muted-foreground">
+                    <TableCell
+                      colSpan={11}
+                      className="py-10 text-center text-sm text-muted-foreground"
+                    >
                       No rules match the current filters.
                     </TableCell>
                   </TableRow>
@@ -373,7 +395,9 @@ function AutomationPage() {
                             onCheckedChange={(v) => toggleRule(r.id, v)}
                           />
                           <div className="min-w-0">
-                            <div className="truncate text-sm font-medium text-foreground">{r.name}</div>
+                            <div className="truncate text-sm font-medium text-foreground">
+                              {r.name}
+                            </div>
                             <div className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
                               {r.description}
                             </div>
@@ -498,8 +522,8 @@ function AutomationPage() {
                 </div>
                 <div className="mt-3 text-sm font-medium text-foreground">No executions yet</div>
                 <p className="mt-1 max-w-md text-xs text-muted-foreground">
-                  Executions will appear here once the automation engine is connected to Evolution API, OpenAI,
-                  Meta, Website, Email, or n8n in Module 5.2.
+                  Executions will appear here once the automation engine is connected to Evolution
+                  API, OpenAI, Meta, Website, Email, or n8n in Module 5.2.
                 </p>
               </div>
             ) : (
@@ -604,7 +628,10 @@ function AutomationPage() {
                     {selectedRule.priority}
                   </Badge>
                   {selectedRule.isSystem && (
-                    <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
+                    <Badge
+                      variant="outline"
+                      className="border-primary/30 bg-primary/10 text-primary"
+                    >
                       System
                     </Badge>
                   )}
@@ -622,12 +649,20 @@ function AutomationPage() {
                   <MiniField label="Timeout" value={`${selectedRule.timeoutSeconds}s`} />
                   <MiniField label="Category" value={CATEGORY_MAP[selectedRule.category].label} />
                   <MiniField label="Executions" value={String(selectedRule.executionCount)} />
-                  <MiniField label="Success / Failure" value={`${selectedRule.successCount} / ${selectedRule.failureCount}`} />
+                  <MiniField
+                    label="Success / Failure"
+                    value={`${selectedRule.successCount} / ${selectedRule.failureCount}`}
+                  />
                 </div>
 
-                <Widget title="Conditions" description="All conditions must pass for the pipeline to fire.">
+                <Widget
+                  title="Conditions"
+                  description="All conditions must pass for the pipeline to fire."
+                >
                   {selectedRule.conditions.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No conditions — trigger fires unconditionally.</p>
+                    <p className="text-sm text-muted-foreground">
+                      No conditions — trigger fires unconditionally.
+                    </p>
                   ) : (
                     <ul className="space-y-1.5">
                       {selectedRule.conditions.map((c, i) => (
@@ -644,7 +679,11 @@ function AutomationPage() {
                 </Widget>
 
                 <div className="flex gap-2">
-                  <Button variant="outline" className="flex-1" onClick={() => runTest(selectedRule)}>
+                  <Button
+                    variant="outline"
+                    className="flex-1"
+                    onClick={() => runTest(selectedRule)}
+                  >
                     <FlaskConical className="mr-1.5 h-4 w-4" /> Test Rule
                   </Button>
                   <Button variant="outline" className="flex-1">
@@ -701,7 +740,8 @@ function AutomationPage() {
               <Sparkles className="h-4 w-4 text-primary" /> New Automation Rule
             </DialogTitle>
             <DialogDescription>
-              Define name, trigger, conditions, actions, and delivery policy. Drag-and-drop editor arrives in Module 5.2.
+              Define name, trigger, conditions, actions, and delivery policy. Drag-and-drop editor
+              arrives in Module 5.2.
             </DialogDescription>
           </DialogHeader>
 
@@ -709,7 +749,10 @@ function AutomationPage() {
             <div className="grid grid-cols-1 gap-4 py-2 md:grid-cols-2">
               <div className="md:col-span-2">
                 <Label>Rule Name</Label>
-                <Input placeholder="e.g. GCC WhatsApp lead → auto-assign to Sara" className="mt-1.5" />
+                <Input
+                  placeholder="e.g. GCC WhatsApp lead → auto-assign to Sara"
+                  className="mt-1.5"
+                />
               </div>
               <div className="md:col-span-2">
                 <Label>Description</Label>
@@ -798,7 +841,8 @@ function AutomationPage() {
           <div className="rounded-md border border-info/30 bg-info/5 p-3 text-xs text-info">
             <div className="flex items-start gap-1.5">
               <Info className="mt-0.5 h-3.5 w-3.5" />
-              This builder captures the rule contract. Rule persistence and execution ship with Module 5.2.
+              This builder captures the rule contract. Rule persistence and execution ship with
+              Module 5.2.
             </div>
           </div>
 
@@ -870,7 +914,13 @@ function RuleFlow({ rule, expanded = false }: { rule: AutomationRule; expanded?:
   const cat = CATEGORY_MAP[rule.category];
 
   const nodes = [
-    { kind: "trigger" as const, label: trig.label, sub: trig.source, icon: TIcon, tone: "primary" as const },
+    {
+      kind: "trigger" as const,
+      label: trig.label,
+      sub: trig.source,
+      icon: TIcon,
+      tone: "primary" as const,
+    },
     ...(rule.conditions.length > 0
       ? [
           {
@@ -924,12 +974,7 @@ function RuleFlow({ rule, expanded = false }: { rule: AutomationRule; expanded?:
             } as const;
             return (
               <div key={i} className="flex items-center gap-2">
-                <div
-                  className={cn(
-                    "min-w-[160px] rounded-lg border p-2.5",
-                    toneMap[n.tone],
-                  )}
-                >
+                <div className={cn("min-w-[160px] rounded-lg border p-2.5", toneMap[n.tone])}>
                   <div className="flex items-center gap-1.5">
                     <Icon className="h-3.5 w-3.5" />
                     <span className="text-[10px] font-semibold uppercase tracking-wider opacity-80">

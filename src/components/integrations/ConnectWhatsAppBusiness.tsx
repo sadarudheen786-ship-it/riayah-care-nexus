@@ -47,7 +47,12 @@ function loadSdk(): Promise<void> {
     if (window.FB) return resolve();
     const existing = document.getElementById("facebook-jssdk") as HTMLScriptElement | null;
     const onReady = () => {
-      window.FB?.init({ appId: META_APP_ID, autoLogAppEvents: true, xfbml: false, version: "v21.0" });
+      window.FB?.init({
+        appId: META_APP_ID,
+        autoLogAppEvents: true,
+        xfbml: false,
+        version: "v21.0",
+      });
       resolve();
     };
     if (existing) {
@@ -205,7 +210,9 @@ export function ConnectWhatsAppBusiness() {
 
       const lines: string[] = [];
       if (result.waba) {
-        lines.push(`Business account: ${result.waba.name ?? result.waba.id} (${result.waba.status ?? "status unknown"})`);
+        lines.push(
+          `Business account: ${result.waba.name ?? result.waba.id} (${result.waba.status ?? "status unknown"})`,
+        );
       }
       for (const phone of result.phones) {
         lines.push(
@@ -215,9 +222,7 @@ export function ConnectWhatsAppBusiness() {
       if (result.readError) lines.push(result.readError);
       setDetails(lines);
       setMessage(
-        result.saved
-          ? "WhatsApp Business account connected and saved."
-          : result.exchange.message,
+        result.saved ? "WhatsApp Business account connected and saved." : result.exchange.message,
       );
       if (result.saved) setConnection(result.saved);
       else await refresh();
@@ -258,8 +263,9 @@ export function ConnectWhatsAppBusiness() {
               </li>
               <li className="text-xs text-muted-foreground">
                 Platform: {connection.platform_type ?? "unknown"}
-                {connection.coexistence ? " (coexistence with the WhatsApp Business app)" : ""} ·{" "}
-                {connection.phone_status ?? "status unknown"}
+                {connection.coexistence
+                  ? " (coexistence with the WhatsApp Business app)"
+                  : ""} · {connection.phone_status ?? "status unknown"}
               </li>
               {connection.last_error && (
                 <li className="text-xs text-warning">{connection.last_error}</li>
@@ -278,18 +284,13 @@ export function ConnectWhatsAppBusiness() {
           ) : (
             <p className="mt-0.5 text-xs text-muted-foreground">
               Opens Meta&apos;s official signup window. Choose the existing Riayah Care business
-              account, then scan the QR code shown there with the WhatsApp Business app to keep using
-              both together.
+              account, then scan the QR code shown there with the WhatsApp Business app to keep
+              using both together.
             </p>
           )}
 
           <div className="mt-3 flex items-center gap-2">
-            <Button
-              size="sm"
-              className="gap-1.5"
-              onClick={start}
-              disabled={busy || loadingStatus}
-            >
+            <Button size="sm" className="gap-1.5" onClick={start} disabled={busy || loadingStatus}>
               {busy ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (

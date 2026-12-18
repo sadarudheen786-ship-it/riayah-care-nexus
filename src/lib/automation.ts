@@ -79,15 +79,69 @@ export interface RuleCategory {
 }
 
 export const RULE_CATEGORIES: RuleCategory[] = [
-  { id: "patient_management", label: "Patient Management", icon: Users, description: "Person, case, and lifecycle automations.", accent: "primary" },
-  { id: "medical_reports", label: "Medical Reports", icon: FileCheck2, description: "Report ingestion, tagging, AI review.", accent: "info" },
-  { id: "hospital_coordination", label: "Hospital Coordination", icon: Building2, description: "Hospital opinions, quotations, SLA.", accent: "primary" },
-  { id: "finance", label: "Finance", icon: Wallet, description: "Payments, invoices, revenue events.", accent: "success" },
-  { id: "travel", label: "Travel", icon: Plane, description: "Visa, flight, hotel logistics.", accent: "info" },
-  { id: "communication", label: "Communication", icon: MessageSquare, description: "Outbound WhatsApp, email, notifications.", accent: "accent" },
-  { id: "ai", label: "AI", icon: Brain, description: "Model calls, summaries, risk scoring.", accent: "accent" },
-  { id: "marketing", label: "Marketing", icon: Sparkles, description: "Meta, website, campaign automations.", accent: "warning" },
-  { id: "system", label: "System", icon: Workflow, description: "Housekeeping, escalations, admin.", accent: "primary" },
+  {
+    id: "patient_management",
+    label: "Patient Management",
+    icon: Users,
+    description: "Person, case, and lifecycle automations.",
+    accent: "primary",
+  },
+  {
+    id: "medical_reports",
+    label: "Medical Reports",
+    icon: FileCheck2,
+    description: "Report ingestion, tagging, AI review.",
+    accent: "info",
+  },
+  {
+    id: "hospital_coordination",
+    label: "Hospital Coordination",
+    icon: Building2,
+    description: "Hospital opinions, quotations, SLA.",
+    accent: "primary",
+  },
+  {
+    id: "finance",
+    label: "Finance",
+    icon: Wallet,
+    description: "Payments, invoices, revenue events.",
+    accent: "success",
+  },
+  {
+    id: "travel",
+    label: "Travel",
+    icon: Plane,
+    description: "Visa, flight, hotel logistics.",
+    accent: "info",
+  },
+  {
+    id: "communication",
+    label: "Communication",
+    icon: MessageSquare,
+    description: "Outbound WhatsApp, email, notifications.",
+    accent: "accent",
+  },
+  {
+    id: "ai",
+    label: "AI",
+    icon: Brain,
+    description: "Model calls, summaries, risk scoring.",
+    accent: "accent",
+  },
+  {
+    id: "marketing",
+    label: "Marketing",
+    icon: Sparkles,
+    description: "Meta, website, campaign automations.",
+    accent: "warning",
+  },
+  {
+    id: "system",
+    label: "System",
+    icon: Workflow,
+    description: "Housekeeping, escalations, admin.",
+    accent: "primary",
+  },
 ];
 
 export const CATEGORY_MAP: Record<RuleCategoryId, RuleCategory> = RULE_CATEGORIES.reduce(
@@ -126,32 +180,159 @@ export interface TriggerDef {
   id: TriggerId;
   label: string;
   icon: LucideIcon;
-  source: "Evolution API" | "OpenAI" | "Meta" | "Website" | "Email" | "n8n" | "Internal" | "Scheduler";
+  source:
+    "Evolution API" | "OpenAI" | "Meta" | "Website" | "Email" | "n8n" | "Internal" | "Scheduler";
   description: string;
 }
 
 export const TRIGGERS: TriggerDef[] = [
-  { id: "whatsapp_message", label: "New WhatsApp Message", icon: MessageCircle, source: "Evolution API", description: "Inbound WhatsApp message on the operations line." },
-  { id: "person_created", label: "New Patient Created", icon: UserPlus, source: "Internal", description: "Person record created in the system." },
-  { id: "case_created", label: "Case Created", icon: FileText, source: "Internal", description: "A case is opened for a patient." },
-  { id: "medical_report_uploaded", label: "Medical Report Uploaded", icon: FileCheck2, source: "Internal", description: "Report added to the case repository." },
-  { id: "voice_note_uploaded", label: "Voice Note Uploaded", icon: Mic, source: "Internal", description: "Voice note ready for transcription." },
-  { id: "passport_uploaded", label: "Passport Uploaded", icon: BookUser, source: "Internal", description: "Passport captured for visa/logistics." },
-  { id: "hospital_opinion_received", label: "Hospital Opinion Received", icon: Stethoscope, source: "Internal", description: "Hospital returned an opinion." },
-  { id: "quotation_created", label: "Quotation Created", icon: Receipt, source: "Internal", description: "New treatment quotation issued." },
-  { id: "patient_accepted", label: "Patient Accepted", icon: BadgeCheck, source: "Internal", description: "Patient accepted the treatment plan." },
-  { id: "patient_declined", label: "Patient Declined", icon: X, source: "Internal", description: "Patient declined or lost." },
-  { id: "payment_received", label: "Payment Received", icon: CreditCard, source: "Internal", description: "Payment recorded against a case." },
-  { id: "flight_booked", label: "Flight Booked", icon: PlaneTakeoff, source: "Internal", description: "Flight itinerary confirmed." },
-  { id: "patient_arrived", label: "Patient Arrived", icon: Plane, source: "Internal", description: "Patient landed / arrived at hospital." },
-  { id: "patient_discharged", label: "Patient Discharged", icon: HandCoins, source: "Internal", description: "Patient discharged from hospital." },
-  { id: "followup_due", label: "Follow-up Due", icon: CalendarClock, source: "Scheduler", description: "Scheduled follow-up reached its due time." },
-  { id: "meta_lead", label: "Meta Lead Received", icon: Radio, source: "Meta", description: "Facebook / Instagram lead form submission." },
-  { id: "website_lead", label: "Website Lead Received", icon: Globe, source: "Website", description: "riayahcare.com inbound enquiry." },
-  { id: "email_received", label: "Email Received", icon: Mail, source: "Email", description: "Inbound email to the ops mailbox." },
-  { id: "ai_analysis_completed", label: "AI Analysis Completed", icon: Brain, source: "OpenAI", description: "AI pipeline finished producing output." },
-  { id: "manual", label: "Manual Trigger", icon: Play, source: "Internal", description: "Fired by a coordinator from the UI." },
-  { id: "scheduled", label: "Scheduled Trigger", icon: Clock, source: "Scheduler", description: "Cron-style time-based execution." },
+  {
+    id: "whatsapp_message",
+    label: "New WhatsApp Message",
+    icon: MessageCircle,
+    source: "Evolution API",
+    description: "Inbound WhatsApp message on the operations line.",
+  },
+  {
+    id: "person_created",
+    label: "New Patient Created",
+    icon: UserPlus,
+    source: "Internal",
+    description: "Person record created in the system.",
+  },
+  {
+    id: "case_created",
+    label: "Case Created",
+    icon: FileText,
+    source: "Internal",
+    description: "A case is opened for a patient.",
+  },
+  {
+    id: "medical_report_uploaded",
+    label: "Medical Report Uploaded",
+    icon: FileCheck2,
+    source: "Internal",
+    description: "Report added to the case repository.",
+  },
+  {
+    id: "voice_note_uploaded",
+    label: "Voice Note Uploaded",
+    icon: Mic,
+    source: "Internal",
+    description: "Voice note ready for transcription.",
+  },
+  {
+    id: "passport_uploaded",
+    label: "Passport Uploaded",
+    icon: BookUser,
+    source: "Internal",
+    description: "Passport captured for visa/logistics.",
+  },
+  {
+    id: "hospital_opinion_received",
+    label: "Hospital Opinion Received",
+    icon: Stethoscope,
+    source: "Internal",
+    description: "Hospital returned an opinion.",
+  },
+  {
+    id: "quotation_created",
+    label: "Quotation Created",
+    icon: Receipt,
+    source: "Internal",
+    description: "New treatment quotation issued.",
+  },
+  {
+    id: "patient_accepted",
+    label: "Patient Accepted",
+    icon: BadgeCheck,
+    source: "Internal",
+    description: "Patient accepted the treatment plan.",
+  },
+  {
+    id: "patient_declined",
+    label: "Patient Declined",
+    icon: X,
+    source: "Internal",
+    description: "Patient declined or lost.",
+  },
+  {
+    id: "payment_received",
+    label: "Payment Received",
+    icon: CreditCard,
+    source: "Internal",
+    description: "Payment recorded against a case.",
+  },
+  {
+    id: "flight_booked",
+    label: "Flight Booked",
+    icon: PlaneTakeoff,
+    source: "Internal",
+    description: "Flight itinerary confirmed.",
+  },
+  {
+    id: "patient_arrived",
+    label: "Patient Arrived",
+    icon: Plane,
+    source: "Internal",
+    description: "Patient landed / arrived at hospital.",
+  },
+  {
+    id: "patient_discharged",
+    label: "Patient Discharged",
+    icon: HandCoins,
+    source: "Internal",
+    description: "Patient discharged from hospital.",
+  },
+  {
+    id: "followup_due",
+    label: "Follow-up Due",
+    icon: CalendarClock,
+    source: "Scheduler",
+    description: "Scheduled follow-up reached its due time.",
+  },
+  {
+    id: "meta_lead",
+    label: "Meta Lead Received",
+    icon: Radio,
+    source: "Meta",
+    description: "Facebook / Instagram lead form submission.",
+  },
+  {
+    id: "website_lead",
+    label: "Website Lead Received",
+    icon: Globe,
+    source: "Website",
+    description: "riayahcare.com inbound enquiry.",
+  },
+  {
+    id: "email_received",
+    label: "Email Received",
+    icon: Mail,
+    source: "Email",
+    description: "Inbound email to the ops mailbox.",
+  },
+  {
+    id: "ai_analysis_completed",
+    label: "AI Analysis Completed",
+    icon: Brain,
+    source: "OpenAI",
+    description: "AI pipeline finished producing output.",
+  },
+  {
+    id: "manual",
+    label: "Manual Trigger",
+    icon: Play,
+    source: "Internal",
+    description: "Fired by a coordinator from the UI.",
+  },
+  {
+    id: "scheduled",
+    label: "Scheduled Trigger",
+    icon: Clock,
+    source: "Scheduler",
+    description: "Cron-style time-based execution.",
+  },
 ];
 
 export const TRIGGER_MAP: Record<TriggerId, TriggerDef> = TRIGGERS.reduce(
@@ -192,24 +373,132 @@ export interface ActionDef {
 }
 
 export const ACTIONS: ActionDef[] = [
-  { id: "create_person", label: "Create Person", icon: UserPlus, target: "Internal", description: "Insert a new person record." },
-  { id: "create_case", label: "Create Case", icon: FileText, target: "Internal", description: "Open a case for a patient." },
-  { id: "update_timeline", label: "Update Timeline", icon: Activity, target: "Internal", description: "Post an entry to the case timeline." },
-  { id: "upload_document", label: "Upload Document", icon: Upload, target: "Internal", description: "Attach a document to the repository." },
-  { id: "assign_coordinator", label: "Assign Coordinator", icon: Headphones, target: "Internal", description: "Route the case to a coordinator." },
-  { id: "create_task", label: "Create Task", icon: ListChecks, target: "Internal", description: "Add a task to the operations board." },
-  { id: "create_followup", label: "Create Follow-up", icon: Calendar, target: "Internal", description: "Schedule a future follow-up." },
-  { id: "generate_notification", label: "Generate Notification", icon: Bell, target: "Internal", description: "Push a notification to the app." },
-  { id: "run_ai_analysis", label: "Run AI Analysis", icon: Brain, target: "OpenAI", description: "Kick off an AI pipeline." },
-  { id: "send_email", label: "Send Email", icon: Mail, target: "Email", description: "Send an email via configured SMTP." },
-  { id: "send_whatsapp", label: "Send WhatsApp", icon: Send, target: "Evolution API", description: "Send a WhatsApp message." },
-  { id: "generate_quotation", label: "Generate Quotation", icon: Receipt, target: "Internal", description: "Build a quotation from templates." },
-  { id: "update_revenue", label: "Update Revenue", icon: Wallet, target: "Internal", description: "Refresh revenue projections." },
-  { id: "create_finance_record", label: "Create Finance Record", icon: HandCoins, target: "Internal", description: "Record a financial transaction." },
-  { id: "move_workflow_stage", label: "Move Workflow Stage", icon: Move3d, target: "Internal", description: "Advance the case in the workflow engine." },
-  { id: "create_logistics_task", label: "Create Logistics Task", icon: Plane, target: "Internal", description: "Add visa/flight/hotel task." },
-  { id: "close_case", label: "Close Case", icon: X, target: "Internal", description: "Mark case as closed." },
-  { id: "archive_case", label: "Archive Case", icon: Archive, target: "Internal", description: "Move case to long-term archive." },
+  {
+    id: "create_person",
+    label: "Create Person",
+    icon: UserPlus,
+    target: "Internal",
+    description: "Insert a new person record.",
+  },
+  {
+    id: "create_case",
+    label: "Create Case",
+    icon: FileText,
+    target: "Internal",
+    description: "Open a case for a patient.",
+  },
+  {
+    id: "update_timeline",
+    label: "Update Timeline",
+    icon: Activity,
+    target: "Internal",
+    description: "Post an entry to the case timeline.",
+  },
+  {
+    id: "upload_document",
+    label: "Upload Document",
+    icon: Upload,
+    target: "Internal",
+    description: "Attach a document to the repository.",
+  },
+  {
+    id: "assign_coordinator",
+    label: "Assign Coordinator",
+    icon: Headphones,
+    target: "Internal",
+    description: "Route the case to a coordinator.",
+  },
+  {
+    id: "create_task",
+    label: "Create Task",
+    icon: ListChecks,
+    target: "Internal",
+    description: "Add a task to the operations board.",
+  },
+  {
+    id: "create_followup",
+    label: "Create Follow-up",
+    icon: Calendar,
+    target: "Internal",
+    description: "Schedule a future follow-up.",
+  },
+  {
+    id: "generate_notification",
+    label: "Generate Notification",
+    icon: Bell,
+    target: "Internal",
+    description: "Push a notification to the app.",
+  },
+  {
+    id: "run_ai_analysis",
+    label: "Run AI Analysis",
+    icon: Brain,
+    target: "OpenAI",
+    description: "Kick off an AI pipeline.",
+  },
+  {
+    id: "send_email",
+    label: "Send Email",
+    icon: Mail,
+    target: "Email",
+    description: "Send an email via configured SMTP.",
+  },
+  {
+    id: "send_whatsapp",
+    label: "Send WhatsApp",
+    icon: Send,
+    target: "Evolution API",
+    description: "Send a WhatsApp message.",
+  },
+  {
+    id: "generate_quotation",
+    label: "Generate Quotation",
+    icon: Receipt,
+    target: "Internal",
+    description: "Build a quotation from templates.",
+  },
+  {
+    id: "update_revenue",
+    label: "Update Revenue",
+    icon: Wallet,
+    target: "Internal",
+    description: "Refresh revenue projections.",
+  },
+  {
+    id: "create_finance_record",
+    label: "Create Finance Record",
+    icon: HandCoins,
+    target: "Internal",
+    description: "Record a financial transaction.",
+  },
+  {
+    id: "move_workflow_stage",
+    label: "Move Workflow Stage",
+    icon: Move3d,
+    target: "Internal",
+    description: "Advance the case in the workflow engine.",
+  },
+  {
+    id: "create_logistics_task",
+    label: "Create Logistics Task",
+    icon: Plane,
+    target: "Internal",
+    description: "Add visa/flight/hotel task.",
+  },
+  {
+    id: "close_case",
+    label: "Close Case",
+    icon: X,
+    target: "Internal",
+    description: "Mark case as closed.",
+  },
+  {
+    id: "archive_case",
+    label: "Archive Case",
+    icon: Archive,
+    target: "Internal",
+    description: "Move case to long-term archive.",
+  },
 ];
 
 export const ACTION_MAP: Record<ActionId, ActionDef> = ACTIONS.reduce(
@@ -316,7 +605,8 @@ export const SYSTEM_RULES: AutomationRule[] = [
   {
     id: "sys-whatsapp-create-person",
     name: "New WhatsApp → Create Person",
-    description: "When a new WhatsApp message arrives from an unknown number, create a Person record and open a lead.",
+    description:
+      "When a new WhatsApp message arrives from an unknown number, create a Person record and open a lead.",
     category: "patient_management",
     trigger: "whatsapp_message",
     conditions: [{ field: "lead_source", operator: "equals", value: "WhatsApp" }],
@@ -339,7 +629,8 @@ export const SYSTEM_RULES: AutomationRule[] = [
   {
     id: "sys-report-ai-analysis",
     name: "Medical Report → AI Analysis",
-    description: "Every uploaded medical report is queued for OpenAI extraction and clinical summarisation.",
+    description:
+      "Every uploaded medical report is queued for OpenAI extraction and clinical summarisation.",
     category: "medical_reports",
     trigger: "medical_report_uploaded",
     conditions: [{ field: "medical_report_type", operator: "is_not_empty" }],
@@ -362,7 +653,8 @@ export const SYSTEM_RULES: AutomationRule[] = [
   {
     id: "sys-ai-update-case",
     name: "AI Analysis → Update Case",
-    description: "When an AI analysis completes, update case metadata, timeline, and intelligence scores.",
+    description:
+      "When an AI analysis completes, update case metadata, timeline, and intelligence scores.",
     category: "ai",
     trigger: "ai_analysis_completed",
     conditions: [],
@@ -385,7 +677,8 @@ export const SYSTEM_RULES: AutomationRule[] = [
   {
     id: "sys-opinion-notify",
     name: "Hospital Opinion → Notify Coordinator",
-    description: "When a hospital returns an opinion, notify the assigned coordinator and stage the reply for review.",
+    description:
+      "When a hospital returns an opinion, notify the assigned coordinator and stage the reply for review.",
     category: "hospital_coordination",
     trigger: "hospital_opinion_received",
     conditions: [],
@@ -408,7 +701,8 @@ export const SYSTEM_RULES: AutomationRule[] = [
   {
     id: "sys-quotation-revenue",
     name: "Quotation → Update Revenue",
-    description: "Every new quotation refreshes expected revenue, FX conversion, and forecast dashboards.",
+    description:
+      "Every new quotation refreshes expected revenue, FX conversion, and forecast dashboards.",
     category: "finance",
     trigger: "quotation_created",
     conditions: [],
@@ -431,11 +725,17 @@ export const SYSTEM_RULES: AutomationRule[] = [
   {
     id: "sys-accepted-logistics",
     name: "Patient Accepted → Logistics",
-    description: "When a patient accepts the treatment plan, spin up visa, flight, and hotel logistics tasks.",
+    description:
+      "When a patient accepts the treatment plan, spin up visa, flight, and hotel logistics tasks.",
     category: "travel",
     trigger: "patient_accepted",
     conditions: [],
-    actions: ["create_logistics_task", "assign_coordinator", "move_workflow_stage", "generate_notification"],
+    actions: [
+      "create_logistics_task",
+      "assign_coordinator",
+      "move_workflow_stage",
+      "generate_notification",
+    ],
     status: "inactive",
     priority: "critical",
     delaySeconds: 0,
@@ -454,7 +754,8 @@ export const SYSTEM_RULES: AutomationRule[] = [
   {
     id: "sys-declined-close",
     name: "Patient Declined → Close Case",
-    description: "When a patient declines, capture the reason, notify the team, and close the case.",
+    description:
+      "When a patient declines, capture the reason, notify the team, and close the case.",
     category: "patient_management",
     trigger: "patient_declined",
     conditions: [],
@@ -477,11 +778,17 @@ export const SYSTEM_RULES: AutomationRule[] = [
   {
     id: "sys-payment-finance",
     name: "Payment Received → Finance",
-    description: "Every incoming payment posts to Finance, updates revenue, and issues an internal notification.",
+    description:
+      "Every incoming payment posts to Finance, updates revenue, and issues an internal notification.",
     category: "finance",
     trigger: "payment_received",
     conditions: [],
-    actions: ["create_finance_record", "update_revenue", "generate_notification", "update_timeline"],
+    actions: [
+      "create_finance_record",
+      "update_revenue",
+      "generate_notification",
+      "update_timeline",
+    ],
     status: "inactive",
     priority: "high",
     delaySeconds: 0,
@@ -562,7 +869,7 @@ export const INTEGRATION_HOOKS: IntegrationHook[] = [
 
 export function formatCondition(c: Condition): string {
   const field = CONDITION_FIELDS.find((f) => f.id === c.field)?.label ?? c.field;
-  const val = Array.isArray(c.value) ? c.value.join(", ") : c.value ?? "";
+  const val = Array.isArray(c.value) ? c.value.join(", ") : (c.value ?? "");
   const op = c.operator.replace(/_/g, " ");
   return `${field} ${op}${val !== "" ? ` ${val}` : ""}`.trim();
 }

@@ -190,7 +190,15 @@ function LeadManagement() {
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(term));
     });
-  }, [leads, search, stageFilter, priorityFilter, sourceFilter, seriousnessFilter, temperatureFilter]);
+  }, [
+    leads,
+    search,
+    stageFilter,
+    priorityFilter,
+    sourceFilter,
+    seriousnessFilter,
+    temperatureFilter,
+  ]);
 
   const k = data?.kpis;
   const maxFunnel = Math.max(1, ...(data?.funnel ?? []).map((f) => f.count));
@@ -326,76 +334,76 @@ function LeadManagement() {
             contentClassName="p-0"
           >
             <div className="flex flex-wrap items-center gap-2 border-b border-border p-4">
-                <div className="relative w-full min-w-0 sm:w-44">
-                  <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                  <Input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search leads"
-                    className="h-9 w-full pl-8"
-                  />
-                </div>
-                <Select value={stageFilter} onValueChange={setStageFilter}>
-                  <SelectTrigger className="h-9 w-36">
-                    <SelectValue placeholder="Stage" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All stages</SelectItem>
-                    {data?.funnel.map((f) => (
-                      <SelectItem key={f.stage} value={f.stage}>
-                        {f.stage}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                  <SelectTrigger className="h-9 w-32">
-                    <SelectValue placeholder="Priority" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All priority</SelectItem>
-                    <SelectItem value="critical">Critical</SelectItem>
-                    <SelectItem value="high">High</SelectItem>
-                    <SelectItem value="medium">Medium</SelectItem>
-                    <SelectItem value="low">Low</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={seriousnessFilter} onValueChange={setSeriousnessFilter}>
-                  <SelectTrigger className="h-9 w-36">
-                    <SelectValue placeholder="Seriousness" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All seriousness</SelectItem>
-                    <SelectItem value="critical">Critical</SelectItem>
-                    <SelectItem value="high">High</SelectItem>
-                    <SelectItem value="moderate">Moderate</SelectItem>
-                    <SelectItem value="low">Low</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={temperatureFilter} onValueChange={setTemperatureFilter}>
-                  <SelectTrigger className="h-9 w-40">
-                    <SelectValue placeholder="Temperature" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All temperatures</SelectItem>
-                    <SelectItem value="hot">Hot</SelectItem>
-                    <SelectItem value="warm">Warm</SelectItem>
-                    <SelectItem value="cold">Cold</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Select value={sourceFilter} onValueChange={setSourceFilter}>
-                  <SelectTrigger className="h-9 w-36">
-                    <SelectValue placeholder="Source" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All sources</SelectItem>
-                    {data?.bySource.map((s) => (
-                      <SelectItem key={s.source} value={s.source}>
-                        {titleCase(s.source)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="relative w-full min-w-0 sm:w-44">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search leads"
+                  className="h-9 w-full pl-8"
+                />
+              </div>
+              <Select value={stageFilter} onValueChange={setStageFilter}>
+                <SelectTrigger className="h-9 w-36">
+                  <SelectValue placeholder="Stage" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All stages</SelectItem>
+                  {data?.funnel.map((f) => (
+                    <SelectItem key={f.stage} value={f.stage}>
+                      {f.stage}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                <SelectTrigger className="h-9 w-32">
+                  <SelectValue placeholder="Priority" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All priority</SelectItem>
+                  <SelectItem value="critical">Critical</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="low">Low</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={seriousnessFilter} onValueChange={setSeriousnessFilter}>
+                <SelectTrigger className="h-9 w-36">
+                  <SelectValue placeholder="Seriousness" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All seriousness</SelectItem>
+                  <SelectItem value="critical">Critical</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="moderate">Moderate</SelectItem>
+                  <SelectItem value="low">Low</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={temperatureFilter} onValueChange={setTemperatureFilter}>
+                <SelectTrigger className="h-9 w-40">
+                  <SelectValue placeholder="Temperature" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All temperatures</SelectItem>
+                  <SelectItem value="hot">Hot</SelectItem>
+                  <SelectItem value="warm">Warm</SelectItem>
+                  <SelectItem value="cold">Cold</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={sourceFilter} onValueChange={setSourceFilter}>
+                <SelectTrigger className="h-9 w-36">
+                  <SelectValue placeholder="Source" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All sources</SelectItem>
+                  {data?.bySource.map((s) => (
+                    <SelectItem key={s.source} value={s.source}>
+                      {titleCase(s.source)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             {dashboard.isLoading ? (
               <div className="flex items-center justify-center py-12 text-sm text-muted-foreground">
@@ -468,19 +476,21 @@ function LeadManagement() {
                             <Badge className={cn("border", seriousnessTone[lead.aiSeriousness])}>
                               {titleCase(lead.aiSeriousness)}
                             </Badge>
-                          ) : <span className="text-sm text-muted-foreground">—</span>}
+                          ) : (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           {lead.aiTemperature ? (
                             <Badge className={cn("border", temperatureTone[lead.aiTemperature])}>
                               {titleCase(lead.aiTemperature)}
                             </Badge>
-                          ) : <span className="text-sm text-muted-foreground">—</span>}
+                          ) : (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                         <TableCell className="text-sm">
-                          {lead.coordinator ?? (
-                            <span className="text-warning">Unassigned</span>
-                          )}
+                          {lead.coordinator ?? <span className="text-warning">Unassigned</span>}
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {relativeTime(lead.lastContactAt)}
@@ -500,11 +510,15 @@ function LeadManagement() {
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Events today</dt>
-                <dd className="font-numeric font-semibold">{data?.intakeHealth.receivedToday ?? 0}</dd>
+                <dd className="font-numeric font-semibold">
+                  {data?.intakeHealth.receivedToday ?? 0}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Needs review</dt>
-                <dd className="font-numeric font-semibold">{data?.intakeHealth.needsReview ?? 0}</dd>
+                <dd className="font-numeric font-semibold">
+                  {data?.intakeHealth.needsReview ?? 0}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Failed</dt>
@@ -520,7 +534,10 @@ function LeadManagement() {
 
           <Widget title="Enquiries by Source" description="Attribution from real captured events.">
             {(data?.bySource.length ?? 0) === 0 ? (
-              <EmptyState title="No attribution yet" hint="Source data appears as enquiries arrive." />
+              <EmptyState
+                title="No attribution yet"
+                hint="Source data appears as enquiries arrive."
+              />
             ) : (
               <ul className="space-y-2 text-sm">
                 {data?.bySource.map((s) => (
@@ -535,7 +552,10 @@ function LeadManagement() {
 
           <Widget title="Recent Enquiries" description="Newest genuine leads first.">
             {leads.length === 0 ? (
-              <EmptyState title="Nothing captured yet" hint="New enquiries will appear here instantly." />
+              <EmptyState
+                title="Nothing captured yet"
+                hint="New enquiries will appear here instantly."
+              />
             ) : (
               <ul className="space-y-3">
                 {leads.slice(0, 6).map((lead) => (
@@ -770,7 +790,9 @@ function LeadDetailSheet({
       text: message.text,
       attachments: parseMessageAttachments(message.attachments),
     })),
-  ].sort((left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime());
+  ].sort(
+    (left, right) => new Date(right.occurredAt).getTime() - new Date(left.occurredAt).getTime(),
+  );
 
   return (
     <Sheet open={Boolean(lead)} onOpenChange={(v) => !v && onClose()}>
@@ -778,8 +800,7 @@ function LeadDetailSheet({
         <SheetHeader className="border-b border-border px-6 py-4">
           <SheetTitle>{lead?.name ?? "Lead"}</SheetTitle>
           <p className="text-xs text-muted-foreground">
-            {titleCase(lead?.source)} · {lead?.country ?? "Country not stated"} ·{" "}
-            {lead?.stage}
+            {titleCase(lead?.source)} · {lead?.country ?? "Country not stated"} · {lead?.stage}
           </p>
         </SheetHeader>
 
@@ -824,7 +845,8 @@ function LeadDetailSheet({
                               {titleCase(currentTriage.recommended_priority)}
                             </Badge>
                             <span className="text-xs text-muted-foreground">
-                              decided by {currentTriage.decided_by_type === "human" ? "your team" : "AI"}
+                              decided by{" "}
+                              {currentTriage.decided_by_type === "human" ? "your team" : "AI"}
                             </span>
                           </div>
                           <p className="mt-2 text-sm text-muted-foreground">
@@ -1013,7 +1035,9 @@ function BriefList({ title, items }: { title: string; items: string[] }) {
     <section className="mt-3">
       <h4 className="text-xs font-semibold text-foreground">{title}</h4>
       <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-        {items.map((item, index) => <li key={`${title}-${index}`}>{item}</li>)}
+        {items.map((item, index) => (
+          <li key={`${title}-${index}`}>{item}</li>
+        ))}
       </ul>
     </section>
   );
@@ -1037,10 +1061,22 @@ function AiCaseBriefPanel({
         </div>
         {brief && (
           <div className="flex flex-wrap gap-2">
-            <Badge className={cn("border", seriousnessTone[brief.seriousness] ?? "bg-muted text-muted-foreground border-border")}>
+            <Badge
+              className={cn(
+                "border",
+                seriousnessTone[brief.seriousness] ??
+                  "bg-muted text-muted-foreground border-border",
+              )}
+            >
               {titleCase(brief.seriousness)} seriousness
             </Badge>
-            <Badge className={cn("border", temperatureTone[brief.temperature] ?? "bg-muted text-muted-foreground border-border")}>
+            <Badge
+              className={cn(
+                "border",
+                temperatureTone[brief.temperature] ??
+                  "bg-muted text-muted-foreground border-border",
+              )}
+            >
               {titleCase(brief.temperature)}
             </Badge>
             <Badge variant="outline">Score {brief.score}</Badge>
@@ -1049,7 +1085,9 @@ function AiCaseBriefPanel({
       </div>
 
       {!brief ? (
-        <p className="mt-4 text-sm text-muted-foreground">No AI case brief has been received for this lead.</p>
+        <p className="mt-4 text-sm text-muted-foreground">
+          No AI case brief has been received for this lead.
+        </p>
       ) : (
         <>
           <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/5 p-3">
@@ -1058,18 +1096,26 @@ function AiCaseBriefPanel({
             </div>
             {brief.red_flags.length > 0 ? (
               <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-destructive">
-                {brief.red_flags.map((item, index) => <li key={`red-flag-${index}`}>{item}</li>)}
+                {brief.red_flags.map((item, index) => (
+                  <li key={`red-flag-${index}`}>{item}</li>
+                ))}
               </ul>
-            ) : <p className="mt-2 text-sm text-destructive">No red flags supplied.</p>}
+            ) : (
+              <p className="mt-2 text-sm text-destructive">No red flags supplied.</p>
+            )}
           </div>
 
           <div className="mt-4">
             <h4 className="text-xs font-semibold text-foreground">Summary</h4>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{brief.summary}</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+              {brief.summary}
+            </p>
           </div>
           <div className="mt-3">
             <h4 className="text-xs font-semibold text-foreground">Seriousness reason</h4>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{brief.seriousness_reason}</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+              {brief.seriousness_reason}
+            </p>
           </div>
           <BriefList title="Key findings" items={brief.key_findings} />
           <BriefList title="Suggested hospitals" items={brief.suggested_hospitals} />
@@ -1079,7 +1125,9 @@ function AiCaseBriefPanel({
           <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm">
             <div>
               <dt className="text-xs text-muted-foreground">Likely specialty</dt>
-              <dd className="mt-0.5 font-medium text-foreground">{brief.likely_specialty || "—"}</dd>
+              <dd className="mt-0.5 font-medium text-foreground">
+                {brief.likely_specialty || "—"}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Residence</dt>
@@ -1089,11 +1137,15 @@ function AiCaseBriefPanel({
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Language</dt>
-              <dd className="mt-0.5 font-medium text-foreground">{brief.language === "ar" ? "Arabic" : "English"}</dd>
+              <dd className="mt-0.5 font-medium text-foreground">
+                {brief.language === "ar" ? "Arabic" : "English"}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Generated</dt>
-              <dd className="mt-0.5 font-medium text-foreground">{new Date(brief.generated_at).toLocaleString()}</dd>
+              <dd className="mt-0.5 font-medium text-foreground">
+                {new Date(brief.generated_at).toLocaleString()}
+              </dd>
             </div>
           </dl>
           {history.length > 1 && (
@@ -1105,10 +1157,22 @@ function AiCaseBriefPanel({
                 {history.slice(1).map((previous) => (
                   <div key={previous.id} className="border-l-2 border-border pl-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge className={cn("border", seriousnessTone[previous.seriousness] ?? "bg-muted text-muted-foreground border-border")}>
+                      <Badge
+                        className={cn(
+                          "border",
+                          seriousnessTone[previous.seriousness] ??
+                            "bg-muted text-muted-foreground border-border",
+                        )}
+                      >
                         {titleCase(previous.seriousness)}
                       </Badge>
-                      <Badge className={cn("border", temperatureTone[previous.temperature] ?? "bg-muted text-muted-foreground border-border")}>
+                      <Badge
+                        className={cn(
+                          "border",
+                          temperatureTone[previous.temperature] ??
+                            "bg-muted text-muted-foreground border-border",
+                        )}
+                      >
                         {titleCase(previous.temperature)}
                       </Badge>
                       <span className="text-xs text-muted-foreground">
@@ -1146,11 +1210,17 @@ function IntakeReports({
       ) : (
         <ul className="mt-3 divide-y divide-border">
           {attachments.map((attachment) => (
-            <li key={attachment.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+            <li
+              key={attachment.id}
+              className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+            >
               <div className="min-w-0">
-                <div className="break-all text-sm font-medium text-foreground">{attachment.file_name}</div>
+                <div className="break-all text-sm font-medium text-foreground">
+                  {attachment.file_name}
+                </div>
                 <div className="mt-0.5 text-xs text-muted-foreground">
-                  {titleCase(attachment.attachment_type)} · {attachment.mime_type} · {Math.max(1, Math.round(attachment.size_bytes / 1024))} KB
+                  {titleCase(attachment.attachment_type)} · {attachment.mime_type} ·{" "}
+                  {Math.max(1, Math.round(attachment.size_bytes / 1024))} KB
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -1162,7 +1232,11 @@ function IntakeReports({
                   disabled={openingReportId === attachment.id}
                   onClick={() => onOpenReport(attachment.id, false)}
                 >
-                  {openingReportId === attachment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
+                  {openingReportId === attachment.id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
                   <span className="ml-1.5">View</span>
                 </Button>
                 <Button

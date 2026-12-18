@@ -67,13 +67,7 @@ export type WorkflowStageId =
   | "case_completed";
 
 export type StageCategory =
-  | "Lead"
-  | "Medical"
-  | "Commercial"
-  | "Travel"
-  | "Clinical"
-  | "Recovery"
-  | "Post-care";
+  "Lead" | "Medical" | "Commercial" | "Travel" | "Clinical" | "Recovery" | "Post-care";
 
 export interface WorkflowStage {
   id: WorkflowStageId;
@@ -104,13 +98,18 @@ export const WORKFLOW_STAGES: WorkflowStage[] = [
     icon: Sparkles,
     slaHours: 2,
     requiredDocuments: [],
-    requiredTasks: ["Acknowledge enquiry within 30 min", "Assign coordinator", "Capture patient basics"],
+    requiredTasks: [
+      "Acknowledge enquiry within 30 min",
+      "Assign coordinator",
+      "Capture patient basics",
+    ],
     nextBestAction: "Contact patient within 30 minutes to acknowledge the enquiry.",
   },
   {
     id: "contacted",
     name: "Contacted",
-    description: "First conversation completed — language, timezone and preferred channel confirmed.",
+    description:
+      "First conversation completed — language, timezone and preferred channel confirmed.",
     category: "Lead",
     icon: Phone,
     slaHours: 24,
@@ -192,10 +191,7 @@ export const WORKFLOW_STAGES: WorkflowStage[] = [
     icon: Reply,
     slaHours: 24,
     requiredDocuments: ["Hospital Opinion"],
-    requiredTasks: [
-      "Translate opinion to patient language",
-      "Prepare cost estimate request",
-    ],
+    requiredTasks: ["Translate opinion to patient language", "Prepare cost estimate request"],
     entryRequirements: ["Hospital opinion document uploaded"],
     nextBestAction: "Request detailed quotation from hospital finance desk.",
   },
@@ -272,11 +268,7 @@ export const WORKFLOW_STAGES: WorkflowStage[] = [
     icon: PlaneLanding,
     slaHours: 12,
     requiredDocuments: ["Arrival Confirmation"],
-    requiredTasks: [
-      "Airport pickup",
-      "Hotel check-in",
-      "Assign on-ground translator",
-    ],
+    requiredTasks: ["Airport pickup", "Hotel check-in", "Assign on-ground translator"],
     entryRequirements: ["Flight booked"],
     nextBestAction: "Confirm hospital appointment for next morning.",
   },
@@ -554,10 +546,7 @@ export function getPreviousStage(state: WorkflowState): WorkflowStage | null {
 }
 
 export function computePipelineHours(state: WorkflowState): number {
-  return Object.values(state.progress).reduce(
-    (sum, p) => sum + (p?.waitingHours ?? 0),
-    0,
-  );
+  return Object.values(state.progress).reduce((sum, p) => sum + (p?.waitingHours ?? 0), 0);
 }
 
 export interface AdvanceValidation {

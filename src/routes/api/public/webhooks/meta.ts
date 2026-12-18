@@ -139,7 +139,9 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
               (lead?.field_data ?? []).map((f) => [f.name ?? "", f.values?.[0] ?? ""]),
             );
             const channel: IntakeChannel =
-              (value.platform ?? lead?.platform) === "ig" ? "instagram_lead_ad" : "facebook_lead_ad";
+              (value.platform ?? lead?.platform) === "ig"
+                ? "instagram_lead_ad"
+                : "facebook_lead_ad";
 
             await ingestIntakeEvent({
               channel,

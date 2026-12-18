@@ -10,16 +10,7 @@
  */
 
 export type CurrencyCode =
-  | "INR"
-  | "AED"
-  | "OMR"
-  | "SAR"
-  | "USD"
-  | "KWD"
-  | "QAR"
-  | "BHD"
-  | "EUR"
-  | "GBP";
+  "INR" | "AED" | "OMR" | "SAR" | "USD" | "KWD" | "QAR" | "BHD" | "EUR" | "GBP";
 
 export interface MoneyAmount {
   /** Three-letter currency code as received from the source document. */

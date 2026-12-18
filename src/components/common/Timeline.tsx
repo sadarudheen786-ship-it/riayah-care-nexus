@@ -35,12 +35,8 @@ export function Timeline({ items }: { items: TimelineItem[] }) {
             </div>
             <div className="min-w-0 flex-1 pt-1">
               <div className="flex items-center justify-between gap-2">
-                <div className="truncate text-sm font-medium text-foreground">
-                  {item.title}
-                </div>
-                <span className="shrink-0 text-[11px] text-muted-foreground">
-                  {item.time}
-                </span>
+                <div className="truncate text-sm font-medium text-foreground">{item.title}</div>
+                <span className="shrink-0 text-[11px] text-muted-foreground">{item.time}</span>
               </div>
               {item.description && (
                 <p className="mt-0.5 text-xs text-muted-foreground">{item.description}</p>

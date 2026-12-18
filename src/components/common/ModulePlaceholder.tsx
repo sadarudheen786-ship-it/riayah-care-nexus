@@ -20,9 +20,8 @@ export function ModulePlaceholder({ title, description, eyebrow }: Props) {
             Module ready for build
           </h2>
           <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-            This workspace is wired into the RiayahOS foundation. The design system,
-            navigation, and component library are ready — feature modules will plug in
-            here next.
+            This workspace is wired into the RiayahOS foundation. The design system, navigation, and
+            component library are ready — feature modules will plug in here next.
           </p>
         </div>
       </div>

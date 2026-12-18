@@ -26,9 +26,7 @@ export function PageHeader({ title, subtitle, eyebrow, actions, className }: Pro
         <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           {title}
         </h1>
-        {subtitle && (
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{subtitle}</p>
-        )}
+        {subtitle && <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>

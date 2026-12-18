@@ -186,13 +186,17 @@ export function normalizePhoneToE164(
   } else if (trimmed.startsWith("011")) {
     internationalDigits = digits.slice(3);
   } else {
-    const countryKey = (country ?? "").trim().replace(/[._-]+/g, " ").toUpperCase();
+    const countryKey = (country ?? "")
+      .trim()
+      .replace(/[._-]+/g, " ")
+      .toUpperCase();
     const callingCode = COUNTRY_CALLING_CODES[countryKey];
     if (!callingCode) return null;
 
-    const nationalDigits = digits.startsWith(callingCode) && digits.length > callingCode.length + 6
-      ? digits
-      : digits.replace(/^0+/, "");
+    const nationalDigits =
+      digits.startsWith(callingCode) && digits.length > callingCode.length + 6
+        ? digits
+        : digits.replace(/^0+/, "");
     internationalDigits = nationalDigits.startsWith(callingCode)
       ? nationalDigits
       : `${callingCode}${nationalDigits}`;
@@ -201,7 +205,10 @@ export function normalizePhoneToE164(
   return validE164(internationalDigits) ? `+${internationalDigits}` : null;
 }
 
-export function intakeSecretMatches(provided: string | null, expected: string | undefined): boolean {
+export function intakeSecretMatches(
+  provided: string | null,
+  expected: string | undefined,
+): boolean {
   if (!provided || !expected) return false;
   const encoder = new TextEncoder();
   const providedBytes = encoder.encode(provided);
@@ -234,7 +241,9 @@ export function findDuplicateLead(
   if (senderMatch) return senderMatch.lead_id;
 
   if (!normalizedPhone) return null;
-  return candidates.find((candidate) => candidate.normalized_phone === normalizedPhone)?.lead_id ?? null;
+  return (
+    candidates.find((candidate) => candidate.normalized_phone === normalizedPhone)?.lead_id ?? null
+  );
 }
 
 export function newLeadCaseFields(source: N8nLeadSource, receivedAt: string) {

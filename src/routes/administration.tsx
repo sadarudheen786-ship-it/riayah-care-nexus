@@ -116,19 +116,91 @@ interface Section {
 }
 
 const SECTIONS: Section[] = [
-  { id: "general", label: "General", icon: Settings2, group: "Platform", description: "System-wide preferences" },
-  { id: "company", label: "Company", icon: Building2, group: "Platform", description: "Organization profile" },
-  { id: "ai", label: "AI Configuration", icon: Sparkles, group: "Intelligence", description: "Model & feature toggles" },
-  { id: "whatsapp", label: "WhatsApp", icon: MessageCircle, group: "Integrations", description: "Evolution API" },
-  { id: "meta", label: "Meta Business", icon: Facebook, group: "Integrations", description: "Meta / WhatsApp / IG" },
+  {
+    id: "general",
+    label: "General",
+    icon: Settings2,
+    group: "Platform",
+    description: "System-wide preferences",
+  },
+  {
+    id: "company",
+    label: "Company",
+    icon: Building2,
+    group: "Platform",
+    description: "Organization profile",
+  },
+  {
+    id: "ai",
+    label: "AI Configuration",
+    icon: Sparkles,
+    group: "Intelligence",
+    description: "Model & feature toggles",
+  },
+  {
+    id: "whatsapp",
+    label: "WhatsApp",
+    icon: MessageCircle,
+    group: "Integrations",
+    description: "Evolution API",
+  },
+  {
+    id: "meta",
+    label: "Meta Business",
+    icon: Facebook,
+    group: "Integrations",
+    description: "Meta / WhatsApp / IG",
+  },
   { id: "openai", label: "OpenAI", icon: Brain, group: "Integrations", description: "OpenAI API" },
-  { id: "n8n", label: "n8n Automation", icon: Workflow, group: "Integrations", description: "Workflow automation" },
-  { id: "email", label: "Email (SMTP)", icon: Mail, group: "Integrations", description: "Transactional email" },
-  { id: "website", label: "Website API", icon: Globe, group: "Integrations", description: "Inbound leads" },
-  { id: "notifications", label: "Notifications", icon: Bell, group: "Governance", description: "Alert channels" },
-  { id: "security", label: "Security", icon: ShieldCheck, group: "Governance", description: "Access & policies" },
-  { id: "backup", label: "Backup & Recovery", icon: DatabaseBackup, group: "Governance", description: "Data protection" },
-  { id: "audit", label: "Audit Logs", icon: ScrollText, group: "Governance", description: "Configuration history" },
+  {
+    id: "n8n",
+    label: "n8n Automation",
+    icon: Workflow,
+    group: "Integrations",
+    description: "Workflow automation",
+  },
+  {
+    id: "email",
+    label: "Email (SMTP)",
+    icon: Mail,
+    group: "Integrations",
+    description: "Transactional email",
+  },
+  {
+    id: "website",
+    label: "Website API",
+    icon: Globe,
+    group: "Integrations",
+    description: "Inbound leads",
+  },
+  {
+    id: "notifications",
+    label: "Notifications",
+    icon: Bell,
+    group: "Governance",
+    description: "Alert channels",
+  },
+  {
+    id: "security",
+    label: "Security",
+    icon: ShieldCheck,
+    group: "Governance",
+    description: "Access & policies",
+  },
+  {
+    id: "backup",
+    label: "Backup & Recovery",
+    icon: DatabaseBackup,
+    group: "Governance",
+    description: "Data protection",
+  },
+  {
+    id: "audit",
+    label: "Audit Logs",
+    icon: ScrollText,
+    group: "Governance",
+    description: "Configuration history",
+  },
 ];
 
 const GROUPS: Section["group"][] = ["Platform", "Intelligence", "Integrations", "Governance"];
@@ -195,9 +267,7 @@ function SectionCard({
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-6 py-4">
         <div className="min-w-0">
           <h3 className="font-display text-base font-semibold text-foreground">{title}</h3>
-          {description && (
-            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
-          )}
+          {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </header>
@@ -221,7 +291,10 @@ function Field({
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <Label htmlFor={htmlFor} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <Label
+        htmlFor={htmlFor}
+        className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+      >
         {label}
       </Label>
       {children}
@@ -293,9 +366,7 @@ function ToggleRow({
     <div className="flex items-start justify-between gap-4 rounded-xl border border-border/60 bg-muted/30 px-4 py-3">
       <div className="min-w-0">
         <div className="text-sm font-semibold text-foreground">{title}</div>
-        {description && (
-          <div className="mt-0.5 text-xs text-muted-foreground">{description}</div>
-        )}
+        {description && <div className="mt-0.5 text-xs text-muted-foreground">{description}</div>}
       </div>
       <Switch checked={checked} onCheckedChange={setChecked} />
     </div>
@@ -314,16 +385,29 @@ function IntegrationMeta({
   return (
     <div className="grid gap-3 rounded-xl border border-border/60 bg-muted/30 p-4 sm:grid-cols-3">
       <div>
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Status</div>
-        <div className="mt-1"><StatusChip status={status} /></div>
+        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Status
+        </div>
+        <div className="mt-1">
+          <StatusChip status={status} />
+        </div>
       </div>
       <div>
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Last Tested</div>
+        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Last Tested
+        </div>
         <div className="mt-1 text-sm font-medium text-foreground">{lastTested}</div>
       </div>
       <div>
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Last Error</div>
-        <div className={cn("mt-1 truncate text-sm font-medium", lastError ? "text-destructive" : "text-foreground")}>
+        <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Last Error
+        </div>
+        <div
+          className={cn(
+            "mt-1 truncate text-sm font-medium",
+            lastError ? "text-destructive" : "text-foreground",
+          )}
+        >
           {lastError ?? "—"}
         </div>
       </div>
@@ -396,8 +480,8 @@ function FormFooter({
               Confirm configuration change
             </AlertDialogTitle>
             <AlertDialogDescription>
-              You are about to update sensitive system configuration. This action will be
-              logged in the audit trail and may impact live integrations. Continue?
+              You are about to update sensitive system configuration. This action will be logged in
+              the audit trail and may impact live integrations. Continue?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -427,7 +511,9 @@ function GeneralSection() {
         </Field>
         <Field label="Company Time Zone" htmlFor="tz">
           <Select defaultValue="Asia/Kolkata">
-            <SelectTrigger id="tz"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="tz">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="Asia/Kolkata">Asia/Kolkata (IST)</SelectItem>
               <SelectItem value="Asia/Dubai">Asia/Dubai (GST)</SelectItem>
@@ -439,7 +525,9 @@ function GeneralSection() {
         </Field>
         <Field label="Default Currency" htmlFor="cur">
           <Select defaultValue="INR">
-            <SelectTrigger id="cur"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="cur">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="INR">INR — Indian Rupee</SelectItem>
               <SelectItem value="AED">AED — UAE Dirham</SelectItem>
@@ -451,7 +539,9 @@ function GeneralSection() {
         </Field>
         <Field label="Default Language" htmlFor="lang">
           <Select defaultValue="en">
-            <SelectTrigger id="lang"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="lang">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="en">English</SelectItem>
               <SelectItem value="ar">Arabic</SelectItem>
@@ -462,7 +552,9 @@ function GeneralSection() {
         </Field>
         <Field label="Date Format" htmlFor="datefmt">
           <Select defaultValue="dd-mm-yyyy">
-            <SelectTrigger id="datefmt"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="datefmt">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="dd-mm-yyyy">DD-MM-YYYY</SelectItem>
               <SelectItem value="mm-dd-yyyy">MM-DD-YYYY</SelectItem>
@@ -472,7 +564,9 @@ function GeneralSection() {
         </Field>
         <Field label="Number Format" htmlFor="numfmt">
           <Select defaultValue="in">
-            <SelectTrigger id="numfmt"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="numfmt">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="in">Indian (1,23,456.78)</SelectItem>
               <SelectItem value="intl">International (123,456.78)</SelectItem>
@@ -482,7 +576,9 @@ function GeneralSection() {
         </Field>
         <Field label="Working Days" htmlFor="days">
           <Select defaultValue="mon-sat">
-            <SelectTrigger id="days"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="days">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="mon-fri">Monday — Friday</SelectItem>
               <SelectItem value="mon-sat">Monday — Saturday</SelectItem>
@@ -493,7 +589,9 @@ function GeneralSection() {
         </Field>
         <Field label="Business Start Day" htmlFor="startday">
           <Select defaultValue="monday">
-            <SelectTrigger id="startday"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="startday">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="sunday">Sunday</SelectItem>
               <SelectItem value="monday">Monday</SelectItem>
@@ -517,7 +615,8 @@ function GeneralSection() {
           <div>
             <div className="text-sm font-semibold text-foreground">Maintenance Mode</div>
             <div className="mt-0.5 text-xs text-muted-foreground">
-              When enabled, only administrators can access RiayahOS. All other users see a maintenance page.
+              When enabled, only administrators can access RiayahOS. All other users see a
+              maintenance page.
             </div>
           </div>
         </div>
@@ -541,7 +640,9 @@ function CompanySection() {
         </div>
         <div className="flex-1">
           <div className="text-sm font-semibold text-foreground">Company Logo</div>
-          <div className="text-xs text-muted-foreground">PNG or SVG, transparent background, minimum 512×512.</div>
+          <div className="text-xs text-muted-foreground">
+            PNG or SVG, transparent background, minimum 512×512.
+          </div>
         </div>
         <Button variant="outline" size="sm">
           <Upload className="mr-1.5 h-3.5 w-3.5" />
@@ -558,7 +659,9 @@ function CompanySection() {
         </Field>
         <Field label="Country" htmlFor="cnt">
           <Select defaultValue="IN">
-            <SelectTrigger id="cnt"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="cnt">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="IN">India</SelectItem>
               <SelectItem value="AE">United Arab Emirates</SelectItem>
@@ -634,12 +737,28 @@ function AIConfigSection() {
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <ToggleRow title="Medical AI" description="Report analysis, extraction, summaries." defaultChecked />
-        <ToggleRow title="Translation AI" description="Multi-language patient communication." defaultChecked />
-        <ToggleRow title="Case Summary AI" description="Executive summaries per case." defaultChecked />
+        <ToggleRow
+          title="Medical AI"
+          description="Report analysis, extraction, summaries."
+          defaultChecked
+        />
+        <ToggleRow
+          title="Translation AI"
+          description="Multi-language patient communication."
+          defaultChecked
+        />
+        <ToggleRow
+          title="Case Summary AI"
+          description="Executive summaries per case."
+          defaultChecked
+        />
         <ToggleRow title="Revenue Prediction AI" description="Probability & forecast models." />
         <ToggleRow title="Lead Scoring AI" description="Automatic lead qualification." />
-        <ToggleRow title="Case Health Score AI" description="Real-time case health monitoring." defaultChecked />
+        <ToggleRow
+          title="Case Health Score AI"
+          description="Real-time case health monitoring."
+          defaultChecked
+        />
         <ToggleRow title="Daily Brief AI" description="Morning operational summary." />
       </div>
 
@@ -648,7 +767,9 @@ function AIConfigSection() {
       <div className="grid gap-5 md:grid-cols-2">
         <Field label="Default AI Model" htmlFor="model">
           <Select defaultValue="gpt-4.1">
-            <SelectTrigger id="model"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="model">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="gpt-4.1">GPT-4.1</SelectItem>
               <SelectItem value="gpt-4o">GPT-4o</SelectItem>
@@ -659,7 +780,9 @@ function AIConfigSection() {
         </Field>
         <Field label="Prompt Version" htmlFor="pv">
           <Select defaultValue="v1.2">
-            <SelectTrigger id="pv"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="pv">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="v1.0">v1.0 — Baseline</SelectItem>
               <SelectItem value="v1.1">v1.1 — Refined</SelectItem>
@@ -667,7 +790,11 @@ function AIConfigSection() {
             </SelectContent>
           </Select>
         </Field>
-        <Field label={`Temperature (${temp[0].toFixed(2)})`} htmlFor="temp" hint="Lower = deterministic, higher = creative.">
+        <Field
+          label={`Temperature (${temp[0].toFixed(2)})`}
+          htmlFor="temp"
+          hint="Lower = deterministic, higher = creative."
+        >
           <Slider id="temp" min={0} max={1} step={0.05} value={temp} onValueChange={setTemp} />
         </Field>
         <Field label="Max Tokens" htmlFor="mt">
@@ -743,15 +870,33 @@ function MetaSection() {
       <IntegrationMeta status="disconnected" lastTested="Never" />
 
       <div className="mt-6 grid gap-5 md:grid-cols-2">
-        <Field label="Meta App ID" htmlFor="m-app"><Input id="m-app" placeholder="App ID" /></Field>
-        <Field label="Meta App Secret" htmlFor="m-sec"><SecretInput id="m-sec" placeholder="App secret" /></Field>
-        <Field label="Business Manager ID" htmlFor="m-bm"><Input id="m-bm" placeholder="BM ID" /></Field>
-        <Field label="WhatsApp Business ID" htmlFor="m-wa"><Input id="m-wa" placeholder="WABA ID" /></Field>
-        <Field label="Instagram Business ID" htmlFor="m-ig"><Input id="m-ig" placeholder="IG ID" /></Field>
-        <Field label="Facebook Page ID" htmlFor="m-fb"><Input id="m-fb" placeholder="Page ID" /></Field>
-        <Field label="Access Token" htmlFor="m-tok"><SecretInput id="m-tok" placeholder="Long-lived access token" /></Field>
-        <Field label="Webhook Verify Token" htmlFor="m-ver"><SecretInput id="m-ver" placeholder="Verify token" /></Field>
-        <Field label="Token Expiry" htmlFor="m-exp"><Input id="m-exp" value="—" readOnly /></Field>
+        <Field label="Meta App ID" htmlFor="m-app">
+          <Input id="m-app" placeholder="App ID" />
+        </Field>
+        <Field label="Meta App Secret" htmlFor="m-sec">
+          <SecretInput id="m-sec" placeholder="App secret" />
+        </Field>
+        <Field label="Business Manager ID" htmlFor="m-bm">
+          <Input id="m-bm" placeholder="BM ID" />
+        </Field>
+        <Field label="WhatsApp Business ID" htmlFor="m-wa">
+          <Input id="m-wa" placeholder="WABA ID" />
+        </Field>
+        <Field label="Instagram Business ID" htmlFor="m-ig">
+          <Input id="m-ig" placeholder="IG ID" />
+        </Field>
+        <Field label="Facebook Page ID" htmlFor="m-fb">
+          <Input id="m-fb" placeholder="Page ID" />
+        </Field>
+        <Field label="Access Token" htmlFor="m-tok">
+          <SecretInput id="m-tok" placeholder="Long-lived access token" />
+        </Field>
+        <Field label="Webhook Verify Token" htmlFor="m-ver">
+          <SecretInput id="m-ver" placeholder="Verify token" />
+        </Field>
+        <Field label="Token Expiry" htmlFor="m-exp">
+          <Input id="m-exp" value="—" readOnly />
+        </Field>
       </div>
 
       <FormFooter
@@ -778,12 +923,20 @@ function OpenAISection() {
       <IntegrationMeta status="disconnected" lastTested="Never" />
 
       <div className="mt-6 grid gap-5 md:grid-cols-2">
-        <Field label="API Key" htmlFor="oa-key"><SecretInput id="oa-key" placeholder="sk-…" /></Field>
-        <Field label="Organization ID" htmlFor="oa-org"><Input id="oa-org" placeholder="org-…" /></Field>
-        <Field label="Project ID" htmlFor="oa-proj"><Input id="oa-proj" placeholder="proj_…" /></Field>
+        <Field label="API Key" htmlFor="oa-key">
+          <SecretInput id="oa-key" placeholder="sk-…" />
+        </Field>
+        <Field label="Organization ID" htmlFor="oa-org">
+          <Input id="oa-org" placeholder="org-…" />
+        </Field>
+        <Field label="Project ID" htmlFor="oa-proj">
+          <Input id="oa-proj" placeholder="proj_…" />
+        </Field>
         <Field label="Default Model" htmlFor="oa-model">
           <Select defaultValue="gpt-4.1">
-            <SelectTrigger id="oa-model"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="oa-model">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="gpt-4.1">GPT-4.1</SelectItem>
               <SelectItem value="gpt-4o">GPT-4o</SelectItem>
@@ -794,9 +947,15 @@ function OpenAISection() {
         <Field label={`Temperature (${temp[0].toFixed(2)})`} htmlFor="oa-t">
           <Slider id="oa-t" min={0} max={1} step={0.05} value={temp} onValueChange={setTemp} />
         </Field>
-        <Field label="Max Tokens" htmlFor="oa-mt"><Input id="oa-mt" type="number" defaultValue={2048} /></Field>
-        <Field label="Monthly Budget (USD)" htmlFor="oa-b"><Input id="oa-b" type="number" placeholder="0" /></Field>
-        <Field label="Usage (this month)" htmlFor="oa-u"><Input id="oa-u" value="$0.00 / month" readOnly /></Field>
+        <Field label="Max Tokens" htmlFor="oa-mt">
+          <Input id="oa-mt" type="number" defaultValue={2048} />
+        </Field>
+        <Field label="Monthly Budget (USD)" htmlFor="oa-b">
+          <Input id="oa-b" type="number" placeholder="0" />
+        </Field>
+        <Field label="Usage (this month)" htmlFor="oa-u">
+          <Input id="oa-u" value="$0.00 / month" readOnly />
+        </Field>
       </div>
 
       <FormFooter
@@ -821,11 +980,21 @@ function N8nSection() {
     >
       <IntegrationMeta status="disconnected" lastTested="Never" />
       <div className="mt-6 grid gap-5 md:grid-cols-2">
-        <Field label="Base URL" htmlFor="n-base"><Input id="n-base" placeholder="https://n8n.yourdomain.com" /></Field>
-        <Field label="Webhook URL" htmlFor="n-hook"><Input id="n-hook" placeholder="https://n8n.…/webhook/…" /></Field>
-        <Field label="Secret" htmlFor="n-sec"><SecretInput id="n-sec" placeholder="Signing secret" /></Field>
-        <Field label="Last Execution" htmlFor="n-le"><Input id="n-le" value="Never" readOnly /></Field>
-        <Field label="Running Workflows" htmlFor="n-run"><Input id="n-run" value="0" readOnly /></Field>
+        <Field label="Base URL" htmlFor="n-base">
+          <Input id="n-base" placeholder="https://n8n.yourdomain.com" />
+        </Field>
+        <Field label="Webhook URL" htmlFor="n-hook">
+          <Input id="n-hook" placeholder="https://n8n.…/webhook/…" />
+        </Field>
+        <Field label="Secret" htmlFor="n-sec">
+          <SecretInput id="n-sec" placeholder="Signing secret" />
+        </Field>
+        <Field label="Last Execution" htmlFor="n-le">
+          <Input id="n-le" value="Never" readOnly />
+        </Field>
+        <Field label="Running Workflows" htmlFor="n-run">
+          <Input id="n-run" value="0" readOnly />
+        </Field>
       </div>
       <FormFooter
         sensitive
@@ -849,13 +1018,23 @@ function EmailSection() {
     >
       <IntegrationMeta status="disconnected" lastTested="Never" />
       <div className="mt-6 grid gap-5 md:grid-cols-2">
-        <Field label="SMTP Host" htmlFor="s-host"><Input id="s-host" placeholder="smtp.provider.com" /></Field>
-        <Field label="SMTP Port" htmlFor="s-port"><Input id="s-port" type="number" defaultValue={587} /></Field>
-        <Field label="Username" htmlFor="s-user"><Input id="s-user" placeholder="SMTP username" /></Field>
-        <Field label="Password" htmlFor="s-pass"><SecretInput id="s-pass" placeholder="SMTP password" /></Field>
+        <Field label="SMTP Host" htmlFor="s-host">
+          <Input id="s-host" placeholder="smtp.provider.com" />
+        </Field>
+        <Field label="SMTP Port" htmlFor="s-port">
+          <Input id="s-port" type="number" defaultValue={587} />
+        </Field>
+        <Field label="Username" htmlFor="s-user">
+          <Input id="s-user" placeholder="SMTP username" />
+        </Field>
+        <Field label="Password" htmlFor="s-pass">
+          <SecretInput id="s-pass" placeholder="SMTP password" />
+        </Field>
         <Field label="Encryption" htmlFor="s-enc">
           <Select defaultValue="tls">
-            <SelectTrigger id="s-enc"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="s-enc">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="none">None</SelectItem>
               <SelectItem value="ssl">SSL</SelectItem>
@@ -863,9 +1042,15 @@ function EmailSection() {
             </SelectContent>
           </Select>
         </Field>
-        <Field label="Sender Name" htmlFor="s-sn"><Input id="s-sn" placeholder="Riayah Care" /></Field>
-        <Field label="Sender Email" htmlFor="s-se"><Input id="s-se" type="email" placeholder="noreply@riayahcare.com" /></Field>
-        <Field label="Reply-To Email" htmlFor="s-re"><Input id="s-re" type="email" placeholder="support@riayahcare.com" /></Field>
+        <Field label="Sender Name" htmlFor="s-sn">
+          <Input id="s-sn" placeholder="Riayah Care" />
+        </Field>
+        <Field label="Sender Email" htmlFor="s-se">
+          <Input id="s-se" type="email" placeholder="noreply@riayahcare.com" />
+        </Field>
+        <Field label="Reply-To Email" htmlFor="s-re">
+          <Input id="s-re" type="email" placeholder="support@riayahcare.com" />
+        </Field>
       </div>
       <FormFooter
         sensitive
@@ -889,11 +1074,21 @@ function WebsiteSection() {
     >
       <IntegrationMeta status="disconnected" lastTested="Never" />
       <div className="mt-6 grid gap-5 md:grid-cols-2">
-        <Field label="Website URL" htmlFor="w-url"><Input id="w-url" placeholder="https://riayahcare.com" /></Field>
-        <Field label="API Endpoint" htmlFor="w-api"><Input id="w-api" placeholder="https://riayahcare.com/api/leads" /></Field>
-        <Field label="API Secret" htmlFor="w-sec"><SecretInput id="w-sec" placeholder="Shared secret" /></Field>
-        <Field label="Webhook URL" htmlFor="w-hook"><Input id="w-hook" placeholder="https://…/webhooks/website" /></Field>
-        <Field label="Last Lead Received" htmlFor="w-last"><Input id="w-last" value="Never" readOnly /></Field>
+        <Field label="Website URL" htmlFor="w-url">
+          <Input id="w-url" placeholder="https://riayahcare.com" />
+        </Field>
+        <Field label="API Endpoint" htmlFor="w-api">
+          <Input id="w-api" placeholder="https://riayahcare.com/api/leads" />
+        </Field>
+        <Field label="API Secret" htmlFor="w-sec">
+          <SecretInput id="w-sec" placeholder="Shared secret" />
+        </Field>
+        <Field label="Webhook URL" htmlFor="w-hook">
+          <Input id="w-hook" placeholder="https://…/webhooks/website" />
+        </Field>
+        <Field label="Last Lead Received" htmlFor="w-last">
+          <Input id="w-last" value="Never" readOnly />
+        </Field>
       </div>
       <FormFooter
         sensitive
@@ -934,7 +1129,11 @@ function NotificationsSection() {
         <ToggleRow title="Task Alerts" defaultChecked />
         <ToggleRow title="Hospital Reply Alerts" defaultChecked />
         <ToggleRow title="Lead Alerts" defaultChecked />
-        <ToggleRow title="Daily Summary" description="Delivered every morning at 08:00." defaultChecked />
+        <ToggleRow
+          title="Daily Summary"
+          description="Delivered every morning at 08:00."
+          defaultChecked
+        />
         <ToggleRow title="Weekly Summary" description="Delivered every Monday." />
       </div>
 
@@ -956,7 +1155,9 @@ function SecuritySection() {
         </Field>
         <Field label="API Secret Rotation" htmlFor="sec-rot">
           <Select defaultValue="90">
-            <SelectTrigger id="sec-rot"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="sec-rot">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="30">Every 30 days</SelectItem>
               <SelectItem value="60">Every 60 days</SelectItem>
@@ -968,7 +1169,9 @@ function SecuritySection() {
         </Field>
         <Field label="Password Policy" htmlFor="sec-pass">
           <Select defaultValue="strong">
-            <SelectTrigger id="sec-pass"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="sec-pass">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="basic">Basic — 8+ characters</SelectItem>
               <SelectItem value="strong">Strong — 12+, mixed case, numbers, symbols</SelectItem>
@@ -979,13 +1182,29 @@ function SecuritySection() {
         <Field label="Encryption Status" htmlFor="sec-enc">
           <div className="flex h-10 items-center gap-2 rounded-md border border-border bg-muted/40 px-3">
             <ShieldCheck className="h-4 w-4 text-success" />
-            <span className="text-sm font-medium text-foreground">AES-256 at rest, TLS 1.3 in transit</span>
+            <span className="text-sm font-medium text-foreground">
+              AES-256 at rest, TLS 1.3 in transit
+            </span>
           </div>
         </Field>
-        <Field label="Allowed Domains" htmlFor="sec-dom" className="md:col-span-2" hint="One per line. Leave empty to allow all.">
-          <Textarea id="sec-dom" rows={3} placeholder="riayahcare.com&#10;partner.example.com" />
+        <Field
+          label="Allowed Domains"
+          htmlFor="sec-dom"
+          className="md:col-span-2"
+          hint="One per line. Leave empty to allow all."
+        >
+          <Textarea
+            id="sec-dom"
+            rows={3}
+            placeholder="riayahcare.com&#10;partner.example.com"
+          />
         </Field>
-        <Field label="IP Restrictions" htmlFor="sec-ip" className="md:col-span-2" hint="CIDR ranges, one per line.">
+        <Field
+          label="IP Restrictions"
+          htmlFor="sec-ip"
+          className="md:col-span-2"
+          hint="CIDR ranges, one per line."
+        >
           <Textarea id="sec-ip" rows={3} placeholder="203.0.113.0/24" />
         </Field>
       </div>
@@ -1026,15 +1245,21 @@ function BackupSection() {
     >
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <div className="surface-card p-4">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Last Backup</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Last Backup
+          </div>
           <div className="mt-1 text-sm font-semibold text-foreground">—</div>
         </div>
         <div className="surface-card p-4">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Backup Size</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Backup Size
+          </div>
           <div className="mt-1 text-sm font-semibold text-foreground">—</div>
         </div>
         <div className="surface-card p-4">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Restore Points</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Restore Points
+          </div>
           <div className="mt-1 text-sm font-semibold text-foreground">0 available</div>
         </div>
       </div>
@@ -1050,7 +1275,9 @@ function BackupSection() {
       <div className="grid gap-5 md:grid-cols-2">
         <Field label="Backup Frequency" htmlFor="b-freq">
           <Select defaultValue="daily">
-            <SelectTrigger id="b-freq"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="b-freq">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="hourly">Every hour</SelectItem>
               <SelectItem value="6h">Every 6 hours</SelectItem>
@@ -1061,7 +1288,9 @@ function BackupSection() {
         </Field>
         <Field label="Backup Storage" htmlFor="b-store">
           <Select defaultValue="cloud">
-            <SelectTrigger id="b-store"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="b-store">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="cloud">Managed Cloud Storage</SelectItem>
               <SelectItem value="s3">Amazon S3</SelectItem>
@@ -1072,7 +1301,9 @@ function BackupSection() {
         </Field>
         <Field label="Restore Point" htmlFor="b-rp">
           <Select defaultValue="latest">
-            <SelectTrigger id="b-rp"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="b-rp">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="latest">Latest snapshot</SelectItem>
               <SelectItem value="none">— No restore points —</SelectItem>
@@ -1081,7 +1312,9 @@ function BackupSection() {
         </Field>
         <Field label="Retention" htmlFor="b-ret">
           <Select defaultValue="30">
-            <SelectTrigger id="b-ret"><SelectValue /></SelectTrigger>
+            <SelectTrigger id="b-ret">
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="7">7 days</SelectItem>
               <SelectItem value="30">30 days</SelectItem>
@@ -1139,9 +1372,12 @@ function AuditSection() {
               <TableCell colSpan={5} className="py-16 text-center">
                 <div className="mx-auto max-w-sm">
                   <ScrollText className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-                  <div className="text-sm font-medium text-foreground">No configuration changes yet</div>
+                  <div className="text-sm font-medium text-foreground">
+                    No configuration changes yet
+                  </div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    Every save action across administration modules will be recorded here with actor, timestamp, module, and originating IP.
+                    Every save action across administration modules will be recorded here with
+                    actor, timestamp, module, and originating IP.
                   </div>
                 </div>
               </TableCell>
@@ -1163,19 +1399,32 @@ function SystemAdministration() {
 
   const renderSection = () => {
     switch (active) {
-      case "general": return <GeneralSection />;
-      case "company": return <CompanySection />;
-      case "ai": return <AIConfigSection />;
-      case "whatsapp": return <WhatsAppSection />;
-      case "meta": return <MetaSection />;
-      case "openai": return <OpenAISection />;
-      case "n8n": return <N8nSection />;
-      case "email": return <EmailSection />;
-      case "website": return <WebsiteSection />;
-      case "notifications": return <NotificationsSection />;
-      case "security": return <SecuritySection />;
-      case "backup": return <BackupSection />;
-      case "audit": return <AuditSection />;
+      case "general":
+        return <GeneralSection />;
+      case "company":
+        return <CompanySection />;
+      case "ai":
+        return <AIConfigSection />;
+      case "whatsapp":
+        return <WhatsAppSection />;
+      case "meta":
+        return <MetaSection />;
+      case "openai":
+        return <OpenAISection />;
+      case "n8n":
+        return <N8nSection />;
+      case "email":
+        return <EmailSection />;
+      case "website":
+        return <WebsiteSection />;
+      case "notifications":
+        return <NotificationsSection />;
+      case "security":
+        return <SecuritySection />;
+      case "backup":
+        return <BackupSection />;
+      case "audit":
+        return <AuditSection />;
     }
   };
 
@@ -1198,10 +1447,14 @@ function SystemAdministration() {
         <aside className="surface-card h-fit p-3 lg:sticky lg:top-20">
           <div className="mb-2 px-2 py-1.5 lg:hidden">
             <Select value={active} onValueChange={(v) => setActive(v as SectionId)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
                 {SECTIONS.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>{s.label}</SelectItem>
+                  <SelectItem key={s.id} value={s.id}>
+                    {s.label}
+                  </SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -1233,7 +1486,12 @@ function SystemAdministration() {
                             {isActive && (
                               <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-primary" />
                             )}
-                            <Icon className={cn("h-[16px] w-[16px] shrink-0", isActive ? "text-primary" : "text-muted-foreground")} />
+                            <Icon
+                              className={cn(
+                                "h-[16px] w-[16px] shrink-0",
+                                isActive ? "text-primary" : "text-muted-foreground",
+                              )}
+                            />
                             <span className="truncate">{s.label}</span>
                           </button>
                         </li>

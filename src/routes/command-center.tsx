@@ -195,12 +195,7 @@ function OpsTile({ label, value, icon: Icon, tone, status, onClick }: OpsTilePro
       className="surface-card group relative w-full overflow-hidden p-4 text-left transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-elegant)] focus:outline-none focus:ring-2 focus:ring-primary/40"
     >
       <div className="flex items-start justify-between gap-2">
-        <div
-          className={cn(
-            "grid h-9 w-9 shrink-0 place-items-center rounded-xl",
-            TONE_ICON[tone],
-          )}
-        >
+        <div className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", TONE_ICON[tone])}>
           <Icon className="h-[18px] w-[18px]" />
         </div>
         {status && (
@@ -235,7 +230,13 @@ const OPS_TILES: OpsTileProps[] = [
   { label: "Surgeries", value: 2, icon: Scissors, tone: "warning", status: "Today" },
   { label: "Discharges", value: 4, icon: LogOut, tone: "success" },
   { label: "Return Flights", value: 3, icon: PlaneTakeoff, tone: "info" },
-  { label: "Hospital Opinions Due", value: 9, icon: MessageSquareQuote, tone: "warning", status: "SLA" },
+  {
+    label: "Hospital Opinions Due",
+    value: 9,
+    icon: MessageSquareQuote,
+    tone: "warning",
+    status: "SLA",
+  },
   { label: "Quotations Pending", value: 7, icon: FileText, tone: "accent" },
   { label: "Today's Follow-ups", value: 18, icon: CalendarClock, tone: "primary" },
   { label: "Critical Cases", value: 3, icon: AlertTriangle, tone: "danger", status: "Alert" },
@@ -341,13 +342,76 @@ interface ScheduleItem {
 }
 
 const SCHEDULE: ScheduleItem[] = [
-  { time: "08:30", title: "Airport Pickup", patient: "Ahmed Al-Mansoori", location: "Cochin Airport T3", coordinator: "Sneha P.", tone: "info", icon: CarFront, status: "En route" },
-  { time: "10:00", title: "Hospital Registration", patient: "Ahmed Al-Mansoori", location: "Aster Medcity", coordinator: "Anjali R.", tone: "primary", icon: Building2, status: "On time" },
-  { time: "11:15", title: "OP Consultation", patient: "Noura Al-Zahrani", location: "Dr. Suresh · Amrita", coordinator: "Rahul M.", tone: "info", icon: Stethoscope, status: "Confirmed" },
-  { time: "13:30", title: "MRI Scan", patient: "Yousef Al-Rashidi", location: "VPS Lakeshore Imaging", coordinator: "Sneha P.", tone: "accent", icon: Activity, status: "Booked" },
-  { time: "15:00", title: "Surgery", patient: "Salem Al-Habsi", location: "Amrita OT-4", coordinator: "Anjali R.", tone: "warning", icon: Scissors, status: "Prep" },
-  { time: "17:00", title: "Discharge", patient: "Mariam Hassan", location: "KIMS Health", coordinator: "Rahul M.", tone: "success", icon: LogOut, status: "Cleared" },
-  { time: "20:00", title: "Airport Drop", patient: "Fatima Al-Sayed", location: "Cochin Airport T3", coordinator: "Sneha P.", tone: "info", icon: PlaneTakeoff, status: "Scheduled" },
+  {
+    time: "08:30",
+    title: "Airport Pickup",
+    patient: "Ahmed Al-Mansoori",
+    location: "Cochin Airport T3",
+    coordinator: "Sneha P.",
+    tone: "info",
+    icon: CarFront,
+    status: "En route",
+  },
+  {
+    time: "10:00",
+    title: "Hospital Registration",
+    patient: "Ahmed Al-Mansoori",
+    location: "Aster Medcity",
+    coordinator: "Anjali R.",
+    tone: "primary",
+    icon: Building2,
+    status: "On time",
+  },
+  {
+    time: "11:15",
+    title: "OP Consultation",
+    patient: "Noura Al-Zahrani",
+    location: "Dr. Suresh · Amrita",
+    coordinator: "Rahul M.",
+    tone: "info",
+    icon: Stethoscope,
+    status: "Confirmed",
+  },
+  {
+    time: "13:30",
+    title: "MRI Scan",
+    patient: "Yousef Al-Rashidi",
+    location: "VPS Lakeshore Imaging",
+    coordinator: "Sneha P.",
+    tone: "accent",
+    icon: Activity,
+    status: "Booked",
+  },
+  {
+    time: "15:00",
+    title: "Surgery",
+    patient: "Salem Al-Habsi",
+    location: "Amrita OT-4",
+    coordinator: "Anjali R.",
+    tone: "warning",
+    icon: Scissors,
+    status: "Prep",
+  },
+  {
+    time: "17:00",
+    title: "Discharge",
+    patient: "Mariam Hassan",
+    location: "KIMS Health",
+    coordinator: "Rahul M.",
+    tone: "success",
+    icon: LogOut,
+    status: "Cleared",
+  },
+  {
+    time: "20:00",
+    title: "Airport Drop",
+    patient: "Fatima Al-Sayed",
+    location: "Cochin Airport T3",
+    coordinator: "Sneha P.",
+    tone: "info",
+    icon: PlaneTakeoff,
+    status: "Scheduled",
+  },
 ];
 
 interface TravelRow {
@@ -526,11 +590,56 @@ interface FollowUp {
 }
 
 const FOLLOW_UPS: FollowUp[] = [
-  { id: "RY-2189", patient: "Mariam Hassan", last: "Yesterday", next: "Today 16:00", channel: "WhatsApp", coordinator: "Anjali R.", priority: "High", status: { label: "Due", tone: "warning" } },
-  { id: "RY-2201", patient: "Yousef Al-Rashidi", last: "2h ago", next: "Today 18:30", channel: "Call", coordinator: "Sneha P.", priority: "Critical", status: { label: "Overdue", tone: "danger" } },
-  { id: "RY-2176", patient: "Khalid Al-Otaibi", last: "3d ago", next: "Today 19:00", channel: "WhatsApp", coordinator: "Rahul M.", priority: "High", status: { label: "Due", tone: "warning" } },
-  { id: "RY-2098", patient: "Aisha Al-Nuaimi", last: "Today 09:12", next: "Tomorrow 10:00", channel: "Email", coordinator: "Anjali R.", priority: "Medium", status: { label: "Scheduled", tone: "info" } },
-  { id: "RY-2074", patient: "Omar Al-Farsi", last: "Today 11:40", next: "Fri 12:00", channel: "Call", coordinator: "Sneha P.", priority: "Low", status: { label: "Scheduled", tone: "muted" } },
+  {
+    id: "RY-2189",
+    patient: "Mariam Hassan",
+    last: "Yesterday",
+    next: "Today 16:00",
+    channel: "WhatsApp",
+    coordinator: "Anjali R.",
+    priority: "High",
+    status: { label: "Due", tone: "warning" },
+  },
+  {
+    id: "RY-2201",
+    patient: "Yousef Al-Rashidi",
+    last: "2h ago",
+    next: "Today 18:30",
+    channel: "Call",
+    coordinator: "Sneha P.",
+    priority: "Critical",
+    status: { label: "Overdue", tone: "danger" },
+  },
+  {
+    id: "RY-2176",
+    patient: "Khalid Al-Otaibi",
+    last: "3d ago",
+    next: "Today 19:00",
+    channel: "WhatsApp",
+    coordinator: "Rahul M.",
+    priority: "High",
+    status: { label: "Due", tone: "warning" },
+  },
+  {
+    id: "RY-2098",
+    patient: "Aisha Al-Nuaimi",
+    last: "Today 09:12",
+    next: "Tomorrow 10:00",
+    channel: "Email",
+    coordinator: "Anjali R.",
+    priority: "Medium",
+    status: { label: "Scheduled", tone: "info" },
+  },
+  {
+    id: "RY-2074",
+    patient: "Omar Al-Farsi",
+    last: "Today 11:40",
+    next: "Fri 12:00",
+    channel: "Call",
+    coordinator: "Sneha P.",
+    priority: "Low",
+    status: { label: "Scheduled", tone: "muted" },
+  },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -560,7 +669,11 @@ function CommandCenter() {
         if (country !== "All" && c.country !== country) return false;
         if (coordinator !== "All" && c.coordinator !== coordinator) return false;
         if (priority !== "All" && c.priority !== priority) return false;
-        if (search && !`${c.patient} ${c.disease} ${c.id}`.toLowerCase().includes(search.toLowerCase())) return false;
+        if (
+          search &&
+          !`${c.patient} ${c.disease} ${c.id}`.toLowerCase().includes(search.toLowerCase())
+        )
+          return false;
         return true;
       }),
     [country, coordinator, priority, search],
@@ -633,8 +746,18 @@ function CommandCenter() {
           </div>
 
           <FilterSelect label="Country" value={country} options={COUNTRIES} onChange={setCountry} />
-          <FilterSelect label="Coordinator" value={coordinator} options={COORDINATORS} onChange={setCoordinator} />
-          <FilterSelect label="Priority" value={priority} options={PRIORITIES} onChange={setPriority} />
+          <FilterSelect
+            label="Coordinator"
+            value={coordinator}
+            options={COORDINATORS}
+            onChange={setCoordinator}
+          />
+          <FilterSelect
+            label="Priority"
+            value={priority}
+            options={PRIORITIES}
+            onChange={setPriority}
+          />
 
           <div className="relative ml-auto w-full sm:w-72">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -712,7 +835,9 @@ function CommandCenter() {
                         </Avatar>
                         <div className="min-w-0">
                           <div className="truncate font-medium text-foreground">{c.patient}</div>
-                          <div className="font-numeric text-[11px] text-muted-foreground">{c.id}</div>
+                          <div className="font-numeric text-[11px] text-muted-foreground">
+                            {c.id}
+                          </div>
                         </div>
                       </div>
                     </TableCell>
@@ -773,7 +898,10 @@ function CommandCenter() {
               ))}
               {urgent.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={10} className="py-10 text-center text-sm text-muted-foreground">
+                  <TableCell
+                    colSpan={10}
+                    className="py-10 text-center text-sm text-muted-foreground"
+                  >
                     No cases match the current filters.
                   </TableCell>
                 </TableRow>
@@ -791,7 +919,11 @@ function CommandCenter() {
         className="mt-10"
       />
       <div className="grid gap-4 xl:grid-cols-3">
-        <Widget title="Today's Schedule" description="Chronological coordination plan" className="xl:col-span-2">
+        <Widget
+          title="Today's Schedule"
+          description="Chronological coordination plan"
+          className="xl:col-span-2"
+        >
           <ol className="space-y-3">
             {SCHEDULE.map((s) => {
               const Icon = s.icon;
@@ -803,13 +935,23 @@ function CommandCenter() {
                   <div className="w-14 shrink-0 text-right font-numeric text-sm font-semibold text-foreground">
                     {s.time}
                   </div>
-                  <div className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", TONE_ICON[s.tone])}>
+                  <div
+                    className={cn(
+                      "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
+                      TONE_ICON[s.tone],
+                    )}
+                  >
                     <Icon className="h-[18px] w-[18px]" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-foreground">{s.title}</span>
-                      <Badge variant="outline" className={cn("h-5 px-1.5 text-[10px] font-semibold", TONE_BADGE[s.tone])}>
+                      <span className="truncate text-sm font-medium text-foreground">
+                        {s.title}
+                      </span>
+                      <Badge
+                        variant="outline"
+                        className={cn("h-5 px-1.5 text-[10px] font-semibold", TONE_BADGE[s.tone])}
+                      >
                         {s.status}
                       </Badge>
                     </div>
@@ -883,18 +1025,30 @@ function CommandCenter() {
                       {t.country}
                     </span>
                   </TableCell>
-                  <TableCell><StatusDot tone={t.visa.tone} label={t.visa.label} /></TableCell>
+                  <TableCell>
+                    <StatusDot tone={t.visa.tone} label={t.visa.label} />
+                  </TableCell>
                   <TableCell className="font-numeric text-xs text-foreground">{t.flight}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{t.arrival}</TableCell>
-                  <TableCell><StatusDot tone={t.pickup.tone} label={t.pickup.label} /></TableCell>
-                  <TableCell><StatusDot tone={t.hotel.tone} label={t.hotel.label} /></TableCell>
+                  <TableCell>
+                    <StatusDot tone={t.pickup.tone} label={t.pickup.label} />
+                  </TableCell>
+                  <TableCell>
+                    <StatusDot tone={t.hotel.tone} label={t.hotel.label} />
+                  </TableCell>
                   <TableCell>
                     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
                       <Languages className="h-3 w-3" /> {t.translator}
                     </span>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={cn("h-5 px-2 text-[11px] font-semibold", TONE_BADGE[t.status.tone === "muted" ? "info" : t.status.tone])}>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "h-5 px-2 text-[11px] font-semibold",
+                        TONE_BADGE[t.status.tone === "muted" ? "info" : t.status.tone],
+                      )}
+                    >
                       {t.status.label}
                     </Badge>
                   </TableCell>
@@ -914,7 +1068,11 @@ function CommandCenter() {
         description="Track every hospital communication with a live SLA timer."
         className="mt-10"
       />
-      <Widget title="Hospital Communication Board" description="Live SLA — late responses turn red" contentClassName="p-0">
+      <Widget
+        title="Hospital Communication Board"
+        description="Live SLA — late responses turn red"
+        contentClassName="p-0"
+      >
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
@@ -938,8 +1096,12 @@ function CommandCenter() {
                   </TableCell>
                   <TableCell className="text-sm text-foreground">{h.hospital}</TableCell>
                   <TableCell className="text-xs text-muted-foreground">{h.doctor}</TableCell>
-                  <TableCell><StatusDot tone={h.opinion.tone} label={h.opinion.label} /></TableCell>
-                  <TableCell><StatusDot tone={h.quotation.tone} label={h.quotation.label} /></TableCell>
+                  <TableCell>
+                    <StatusDot tone={h.opinion.tone} label={h.opinion.label} />
+                  </TableCell>
+                  <TableCell>
+                    <StatusDot tone={h.quotation.tone} label={h.quotation.label} />
+                  </TableCell>
                   <TableCell>
                     <span
                       className={cn(
@@ -998,8 +1160,12 @@ function CommandCenter() {
                     </Badge>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{f.coordinator}</TableCell>
-                  <TableCell><PriorityBadge level={f.priority} /></TableCell>
-                  <TableCell><StatusDot tone={f.status.tone} label={f.status.label} /></TableCell>
+                  <TableCell>
+                    <PriorityBadge level={f.priority} />
+                  </TableCell>
+                  <TableCell>
+                    <StatusDot tone={f.status.tone} label={f.status.label} />
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-1">
                       <Button variant="ghost" size="icon" className="h-7 w-7" title="WhatsApp">
@@ -1011,7 +1177,12 @@ function CommandCenter() {
                       <Button variant="ghost" size="icon" className="h-7 w-7" title="Email">
                         <Mail className="h-3.5 w-3.5 text-muted-foreground" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" title="Schedule reminder">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        title="Schedule reminder"
+                      >
                         <CalendarClock className="h-3.5 w-3.5 text-primary" />
                       </Button>
                       <Button variant="ghost" size="icon" className="h-7 w-7" title="Mark complete">
@@ -1034,15 +1205,36 @@ function CommandCenter() {
         className="mt-10"
       />
       <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
-        <OpsTile label="Today's Collections" value="₹ 12.4 L" icon={Wallet} tone="success" status="INR" />
-        <OpsTile label="Outstanding Payments" value="₹ 38.2 L" icon={Receipt} tone="warning" status="4 cases" />
+        <OpsTile
+          label="Today's Collections"
+          value="₹ 12.4 L"
+          icon={Wallet}
+          tone="success"
+          status="INR"
+        />
+        <OpsTile
+          label="Outstanding Payments"
+          value="₹ 38.2 L"
+          icon={Receipt}
+          tone="warning"
+          status="4 cases"
+        />
         <OpsTile label="Hospital Commission Pending" value="₹ 6.8 L" icon={Building2} tone="info" />
         <OpsTile label="Invoices To Generate" value={7} icon={FileText} tone="accent" />
         <OpsTile label="Service Charges Pending" value="₹ 2.1 L" icon={Wallet} tone="primary" />
-        <OpsTile label="Expected Collections Today" value="₹ 18.6 L" icon={Sparkles} tone="success" status="Forecast" />
+        <OpsTile
+          label="Expected Collections Today"
+          value="₹ 18.6 L"
+          icon={Sparkles}
+          tone="success"
+          status="Forecast"
+        />
       </div>
       <div className="mt-3 rounded-xl border border-dashed border-border bg-muted/30 p-4 text-xs text-muted-foreground">
-        <span className="font-semibold text-foreground">Future architecture reserved:</span> Hospital Bill · Original Currency · Exchange Rate · INR Converted Value · Hospital Commission · Riayah Service Charges · Partner Commissions · Expenses · Net Profit. Wired via <code className="font-numeric">src/lib/finance.ts</code>.
+        <span className="font-semibold text-foreground">Future architecture reserved:</span>{" "}
+        Hospital Bill · Original Currency · Exchange Rate · INR Converted Value · Hospital
+        Commission · Riayah Service Charges · Partner Commissions · Expenses · Net Profit. Wired via{" "}
+        <code className="font-numeric">src/lib/finance.ts</code>.
       </div>
 
       {/* Section: AI Placeholders */}
@@ -1054,7 +1246,11 @@ function CommandCenter() {
       />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {[
-          { icon: BrainCircuit, label: "Operations Assistant", hint: "Ask anything about today's ops" },
+          {
+            icon: BrainCircuit,
+            label: "Operations Assistant",
+            hint: "Ask anything about today's ops",
+          },
           { icon: ShieldAlert, label: "Delay Detection", hint: "Auto-flag stalled cases" },
           { icon: Sparkles, label: "Follow-up Recommendations", hint: "Suggest next best action" },
           { icon: Users, label: "Coordinator Workload", hint: "Rebalance in one click" },
@@ -1062,10 +1258,7 @@ function CommandCenter() {
         ].map((a) => {
           const Icon = a.icon;
           return (
-            <div
-              key={a.label}
-              className="surface-card relative overflow-hidden p-4 opacity-90"
-            >
+            <div key={a.label} className="surface-card relative overflow-hidden p-4 opacity-90">
               <div className="flex items-center gap-3">
                 <div className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
                   <Icon className="h-[18px] w-[18px]" />
@@ -1161,12 +1354,16 @@ function CaseCommandCard({ urgent }: { urgent: UrgentCase }) {
         <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
           Case
         </div>
-        <div className="mt-1 font-display text-base font-semibold text-foreground">{urgent.patient}</div>
+        <div className="mt-1 font-display text-base font-semibold text-foreground">
+          {urgent.patient}
+        </div>
         <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
           <span>{countryFlag(urgent.country)}</span> {urgent.country} · {urgent.disease}
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <Badge variant="secondary" className="font-normal">{urgent.stage}</Badge>
+          <Badge variant="secondary" className="font-normal">
+            {urgent.stage}
+          </Badge>
           <PriorityBadge level={urgent.priority} />
         </div>
       </div>
@@ -1176,9 +1373,18 @@ function CaseCommandCard({ urgent }: { urgent: UrgentCase }) {
           Team
         </div>
         <div className="mt-2 space-y-1.5 text-xs">
-          <div><span className="text-muted-foreground">Coordinator:</span> <span className="font-medium text-foreground">{urgent.coordinator}</span></div>
-          <div><span className="text-muted-foreground">Hospital:</span> <span className="font-medium text-foreground">Amrita Hospital</span></div>
-          <div><span className="text-muted-foreground">Doctor:</span> <span className="font-medium text-foreground">Dr. Suresh</span></div>
+          <div>
+            <span className="text-muted-foreground">Coordinator:</span>{" "}
+            <span className="font-medium text-foreground">{urgent.coordinator}</span>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Hospital:</span>{" "}
+            <span className="font-medium text-foreground">Amrita Hospital</span>
+          </div>
+          <div>
+            <span className="text-muted-foreground">Doctor:</span>{" "}
+            <span className="font-medium text-foreground">Dr. Suresh</span>
+          </div>
         </div>
       </div>
 
@@ -1231,15 +1437,81 @@ function CaseCommandCard({ urgent }: { urgent: UrgentCase }) {
 /* ------------------------------------------------------------------ */
 
 const LIVE_ACTIVITY: TimelineItem[] = [
-  { icon: Upload, title: "MRI uploaded", description: "RY-2214 · Fatima Al-Sayed · by Family", time: "2m", tone: "info" },
-  { icon: MessageSquareQuote, title: "Hospital opinion received", description: "Dr. Menon · VPS Lakeshore · RY-2201", time: "18m", tone: "primary" },
-  { icon: FileText, title: "Proposal generated", description: "Aster Medcity · by Anjali", time: "42m", tone: "info" },
-  { icon: CheckCircle2, title: "Patient confirmed", description: "Al-Mansoori family approved plan", time: "1h", tone: "success" },
-  { icon: Plane, title: "Visa approved", description: "RY-2214 · cleared by VFS Dubai", time: "2h", tone: "success" },
-  { icon: PlaneTakeoff, title: "Flight booked", description: "EK 534 · Tue 09:40 · RY-2176", time: "3h", tone: "warning" },
-  { icon: CarFront, title: "Pickup assigned", description: "Kochi driver · RY-2214", time: "4h", tone: "info" },
-  { icon: PlaneLanding, title: "Patient arrived", description: "Noura Al-Zahrani · Cochin T3", time: "5h", tone: "success" },
-  { icon: Stethoscope, title: "OP consultation completed", description: "Dr. Suresh · RY-2098", time: "6h", tone: "success" },
-  { icon: Scissors, title: "Surgery started", description: "Salem Al-Habsi · Amrita OT-4", time: "7h", tone: "warning" },
-  { icon: LogOut, title: "Discharged", description: "Mariam Hassan · KIMS Health", time: "9h", tone: "success" },
+  {
+    icon: Upload,
+    title: "MRI uploaded",
+    description: "RY-2214 · Fatima Al-Sayed · by Family",
+    time: "2m",
+    tone: "info",
+  },
+  {
+    icon: MessageSquareQuote,
+    title: "Hospital opinion received",
+    description: "Dr. Menon · VPS Lakeshore · RY-2201",
+    time: "18m",
+    tone: "primary",
+  },
+  {
+    icon: FileText,
+    title: "Proposal generated",
+    description: "Aster Medcity · by Anjali",
+    time: "42m",
+    tone: "info",
+  },
+  {
+    icon: CheckCircle2,
+    title: "Patient confirmed",
+    description: "Al-Mansoori family approved plan",
+    time: "1h",
+    tone: "success",
+  },
+  {
+    icon: Plane,
+    title: "Visa approved",
+    description: "RY-2214 · cleared by VFS Dubai",
+    time: "2h",
+    tone: "success",
+  },
+  {
+    icon: PlaneTakeoff,
+    title: "Flight booked",
+    description: "EK 534 · Tue 09:40 · RY-2176",
+    time: "3h",
+    tone: "warning",
+  },
+  {
+    icon: CarFront,
+    title: "Pickup assigned",
+    description: "Kochi driver · RY-2214",
+    time: "4h",
+    tone: "info",
+  },
+  {
+    icon: PlaneLanding,
+    title: "Patient arrived",
+    description: "Noura Al-Zahrani · Cochin T3",
+    time: "5h",
+    tone: "success",
+  },
+  {
+    icon: Stethoscope,
+    title: "OP consultation completed",
+    description: "Dr. Suresh · RY-2098",
+    time: "6h",
+    tone: "success",
+  },
+  {
+    icon: Scissors,
+    title: "Surgery started",
+    description: "Salem Al-Habsi · Amrita OT-4",
+    time: "7h",
+    tone: "warning",
+  },
+  {
+    icon: LogOut,
+    title: "Discharged",
+    description: "Mariam Hassan · KIMS Health",
+    time: "9h",
+    tone: "success",
+  },
 ];

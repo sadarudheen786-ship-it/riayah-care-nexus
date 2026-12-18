@@ -26,7 +26,7 @@ Follow-through is the real problem: a recent ad test brought 68 patients who sen
 - [x] Dashboard (`src/routes/index.tsx`): remove all hard-coded sample numbers, patients, activity and the fake "System Health" panel. Show real counts (active leads, active cases, opinions pending, follow-ups due today/overdue), with clean empty states where there is no data.
 - [x] Remove the hard-coded greeting/name and other fake header/notification data; use the signed-in user's profile and real notifications (or an empty state).
 - [x] Fix the lint error in `src/components/workflow/WorkflowEngine.tsx` (`no-unused-expressions`) and the `react-hooks/exhaustive-deps` warning in `src/routes/leads.tsx`.
-- [ ] Separate commit: run `npm run format` and confirm `npm run lint` is clean.
+- [x] Separate commit: run `npm run format` and confirm `npm run lint` is clean.
 
 ## Phase 2: Lead intake health check (read-only plus docs)
 

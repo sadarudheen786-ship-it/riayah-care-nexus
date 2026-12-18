@@ -270,11 +270,7 @@ const CASE = {
     expensesInr: 80_000,
     expectedProfitInr: 405_625,
     outstandingInr: 1_856_250,
-    paymentStatus: "Not Started" as
-      | "Not Started"
-      | "Partial"
-      | "Paid"
-      | "Refunded",
+    paymentStatus: "Not Started" as "Not Started" | "Partial" | "Paid" | "Refunded",
     collectionStatus: "Pending" as "Pending" | "In Progress" | "Complete",
   },
   forecast: {
@@ -431,18 +427,13 @@ function CaseWorkspace() {
             <TabsContent value="timeline" className="m-0">
               <TimelineTab />
             </TabsContent>
-            {[
-              "hospital-opinions",
-              "proposal",
-              "travel",
-              "treatment",
-              "finance",
-              "followup",
-            ].map((v) => (
-              <TabsContent key={v} value={v} className="m-0">
-                <LockedModule />
-              </TabsContent>
-            ))}
+            {["hospital-opinions", "proposal", "travel", "treatment", "finance", "followup"].map(
+              (v) => (
+                <TabsContent key={v} value={v} className="m-0">
+                  <LockedModule />
+                </TabsContent>
+              ),
+            )}
           </Tabs>
         </div>
 
@@ -488,15 +479,7 @@ interface BannerKpiProps {
   className?: string;
 }
 
-function BannerKpi({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  onClick,
-  accent,
-  className,
-}: BannerKpiProps) {
+function BannerKpi({ icon: Icon, label, value, hint, onClick, accent, className }: BannerKpiProps) {
   return (
     <button
       type="button"
@@ -810,7 +793,11 @@ function ExecutiveIntelligence({ onNavigate }: { onNavigate: (tab: string) => vo
                   <span
                     className={cn(
                       "h-1.5 w-1.5 rounded-full",
-                      c.score >= 75 ? "bg-success" : c.score >= 55 ? "bg-warning" : "bg-destructive",
+                      c.score >= 75
+                        ? "bg-success"
+                        : c.score >= 55
+                          ? "bg-warning"
+                          : "bg-destructive",
                     )}
                   />
                 </div>
@@ -828,7 +815,10 @@ function ExecutiveIntelligence({ onNavigate }: { onNavigate: (tab: string) => vo
                 Revenue Probability
               </span>
             </div>
-            <Badge variant="outline" className="border-primary/30 bg-primary/5 text-[10px] text-primary">
+            <Badge
+              variant="outline"
+              className="border-primary/30 bg-primary/5 text-[10px] text-primary"
+            >
               <Percent className="mr-1 h-3 w-3" /> Live
             </Badge>
           </div>
@@ -930,7 +920,10 @@ function ExecutiveIntelligence({ onNavigate }: { onNavigate: (tab: string) => vo
                 SLA Summary
               </span>
             </div>
-            <Badge variant="outline" className="border-border/70 bg-background/60 text-[10px] text-muted-foreground">
+            <Badge
+              variant="outline"
+              className="border-border/70 bg-background/60 text-[10px] text-muted-foreground"
+            >
               6 tracked
             </Badge>
           </div>
@@ -938,9 +931,18 @@ function ExecutiveIntelligence({ onNavigate }: { onNavigate: (tab: string) => vo
             {CASE.sla.map((s) => (
               <li key={s.label} className="flex items-center justify-between gap-2 py-1.5">
                 <div className="flex items-center gap-2">
-                  <span className={cn("h-1.5 w-1.5 rounded-full", HEALTH_TONE[
-                    s.tone === "green" ? "Healthy" : s.tone === "yellow" ? "Attention" : "Critical"
-                  ].dot)} />
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      HEALTH_TONE[
+                        s.tone === "green"
+                          ? "Healthy"
+                          : s.tone === "yellow"
+                            ? "Attention"
+                            : "Critical"
+                      ].dot,
+                    )}
+                  />
                   <span className="text-foreground">{s.label}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -963,22 +965,38 @@ function ExecutiveIntelligence({ onNavigate }: { onNavigate: (tab: string) => vo
                 Financial Snapshot
               </span>
             </div>
-            <Badge variant="outline" className="border-success/25 bg-success/5 text-[10px] text-success">
+            <Badge
+              variant="outline"
+              className="border-success/25 bg-success/5 text-[10px] text-success"
+            >
               INR reporting
             </Badge>
           </div>
           <div className="grid grid-cols-2 gap-1.5 text-[10px]">
             <MiniStat label="Currency" value={q.originalCurrency} />
-            <MiniStat label="Original" value={originalCurrencyFormatter(q.originalCurrency).format(q.originalAmount)} />
+            <MiniStat
+              label="Original"
+              value={originalCurrencyFormatter(q.originalCurrency).format(q.originalAmount)}
+            />
             <MiniStat label="FX Rate" value={q.exchangeRate.toFixed(2)} />
             <MiniStat label="Converted INR" value={inrFormatter.format(q.convertedInr)} />
             <MiniStat label="Hospital Bill" value={inrFormatter.format(fs.hospitalBillInr)} />
             <MiniStat label="Riayah Fee" value={inrFormatter.format(rb.riayahServiceChargeInr)} />
-            <MiniStat label="Hospital Comm." value={inrFormatter.format(rb.expectedHospitalCommissionInr)} />
-            <MiniStat label="Referral Comm." value={inrFormatter.format(rb.expectedReferralCommissionInr)} />
+            <MiniStat
+              label="Hospital Comm."
+              value={inrFormatter.format(rb.expectedHospitalCommissionInr)}
+            />
+            <MiniStat
+              label="Referral Comm."
+              value={inrFormatter.format(rb.expectedReferralCommissionInr)}
+            />
             <MiniStat label="Other Revenue" value={inrFormatter.format(rb.otherRevenueInr)} />
             <MiniStat label="Expenses" value={inrFormatter.format(fs.expensesInr)} />
-            <MiniStat label="Expected Profit" value={inrFormatter.format(fs.expectedProfitInr)} strong />
+            <MiniStat
+              label="Expected Profit"
+              value={inrFormatter.format(fs.expectedProfitInr)}
+              strong
+            />
             <MiniStat label="Outstanding" value={inrFormatter.format(fs.outstandingInr)} />
           </div>
           <div className="flex items-center justify-between border-t border-dashed border-border pt-2 text-[10px]">
@@ -1006,7 +1024,10 @@ function ExecutiveIntelligence({ onNavigate }: { onNavigate: (tab: string) => vo
                 Executive Revenue Forecast
               </span>
             </div>
-            <Badge variant="outline" className="border-success/25 bg-success/5 text-[10px] text-success">
+            <Badge
+              variant="outline"
+              className="border-success/25 bg-success/5 text-[10px] text-success"
+            >
               <Timer className="mr-1 h-3 w-3" /> {fc.confidence}% confidence
             </Badge>
           </div>
@@ -1022,11 +1043,7 @@ function ExecutiveIntelligence({ onNavigate }: { onNavigate: (tab: string) => vo
         </div>
       </section>
 
-      <CaseHealthSheet
-        open={healthOpen}
-        onOpenChange={setHealthOpen}
-        detail={hs}
-      />
+      <CaseHealthSheet open={healthOpen} onOpenChange={setHealthOpen} detail={hs} />
     </>
   );
 }
@@ -1091,15 +1108,7 @@ function ForecastBlock({
   );
 }
 
-function ForecastRow({
-  label,
-  value,
-  strong,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-}) {
+function ForecastRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-2">
       <dt className="text-muted-foreground">{label}</dt>
@@ -1151,7 +1160,9 @@ function CaseHealthSheet({
                     ) : (
                       <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
                     )}
-                    <span className={it.ok ? "text-foreground" : "text-destructive"}>{it.text}</span>
+                    <span className={it.ok ? "text-foreground" : "text-destructive"}>
+                      {it.text}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -1166,7 +1177,6 @@ function CaseHealthSheet({
 // ────────────────────────────────────────────────────────────────
 // Lifecycle tracker
 // ────────────────────────────────────────────────────────────────
-
 
 function LifecycleTracker({ current }: { current: Stage }) {
   const idx = LIFECYCLE.indexOf(current);
@@ -1197,8 +1207,7 @@ function LifecycleTracker({ current }: { current: Stage }) {
                     className={cn(
                       "grid h-7 w-7 place-items-center rounded-full border text-[11px] font-semibold transition",
                       done && "border-primary bg-primary text-primary-foreground",
-                      active &&
-                        "border-primary bg-primary/10 text-primary ring-4 ring-primary/15",
+                      active && "border-primary bg-primary/10 text-primary ring-4 ring-primary/15",
                       !done && !active && "border-border bg-muted text-muted-foreground",
                     )}
                   >
@@ -1344,15 +1353,7 @@ function LeftPanel() {
   );
 }
 
-function Field({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: React.ReactNode;
-  mono?: boolean;
-}) {
+function Field({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <dt className="shrink-0 text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -1623,12 +1624,36 @@ function SumField({ label, value }: { label: string; value: React.ReactNode }) {
 // ────────────────────────────────────────────────────────────────
 
 const REPORTS = [
-  { name: "Cardiac MRI — 12 Jun 2026", type: "MRI", by: "Muscat Diagnostics", size: "24 MB", icon: FileImage },
-  { name: "Coronary CT Angio — 15 Jun 2026", type: "CT", by: "Muscat Diagnostics", size: "48 MB", icon: FileImage },
-  { name: "Blood Panel — 16 Jun 2026", type: "Blood", by: "Al-Nahda Lab", size: "310 KB", icon: FileText },
+  {
+    name: "Cardiac MRI — 12 Jun 2026",
+    type: "MRI",
+    by: "Muscat Diagnostics",
+    size: "24 MB",
+    icon: FileImage,
+  },
+  {
+    name: "Coronary CT Angio — 15 Jun 2026",
+    type: "CT",
+    by: "Muscat Diagnostics",
+    size: "48 MB",
+    icon: FileImage,
+  },
+  {
+    name: "Blood Panel — 16 Jun 2026",
+    type: "Blood",
+    by: "Al-Nahda Lab",
+    size: "310 KB",
+    icon: FileText,
+  },
   { name: "ECG Recording", type: "ECG", by: "Patient upload", size: "1.2 MB", icon: Activity },
   { name: "Surgeon consult (voice)", type: "Voice", by: "Fatima R.", size: "6 MB", icon: Mic },
-  { name: "Angiogram clip", type: "Video", by: "Muscat Diagnostics", size: "112 MB", icon: FileVideo },
+  {
+    name: "Angiogram clip",
+    type: "Video",
+    by: "Muscat Diagnostics",
+    size: "112 MB",
+    icon: FileVideo,
+  },
 ];
 
 function MedicalTab() {
@@ -1681,11 +1706,36 @@ function MedicalTab() {
 // ────────────────────────────────────────────────────────────────
 
 const COMMS = [
-  { channel: "WhatsApp", when: "Today · 09:12", by: "Fatima R.", summary: "Sent Aster Medcity quotation in Arabic. Awaiting decision." },
-  { channel: "Call", when: "Yesterday · 17:40", by: "Fatima R.", summary: "Discussed surgeon preferences with son. Length: 12 min." },
-  { channel: "Email", when: "28 Jun · 14:02", by: "Anitha V.", summary: "Received opinion from Aster cardio team + attachments." },
-  { channel: "WhatsApp", when: "20 Jun · 11:15", by: "Patient", summary: "Sent MRI scan images (4 files)." },
-  { channel: "Internal", when: "18 Jun · 10:33", by: "Dr. Menon", summary: "Reviewed reports. Recommends CABG." },
+  {
+    channel: "WhatsApp",
+    when: "Today · 09:12",
+    by: "Fatima R.",
+    summary: "Sent Aster Medcity quotation in Arabic. Awaiting decision.",
+  },
+  {
+    channel: "Call",
+    when: "Yesterday · 17:40",
+    by: "Fatima R.",
+    summary: "Discussed surgeon preferences with son. Length: 12 min.",
+  },
+  {
+    channel: "Email",
+    when: "28 Jun · 14:02",
+    by: "Anitha V.",
+    summary: "Received opinion from Aster cardio team + attachments.",
+  },
+  {
+    channel: "WhatsApp",
+    when: "20 Jun · 11:15",
+    by: "Patient",
+    summary: "Sent MRI scan images (4 files).",
+  },
+  {
+    channel: "Internal",
+    when: "18 Jun · 10:33",
+    by: "Dr. Menon",
+    summary: "Reviewed reports. Recommends CABG.",
+  },
 ];
 
 function CommunicationTab() {
@@ -1809,10 +1859,30 @@ function DocumentsTab() {
 // ────────────────────────────────────────────────────────────────
 
 const NOTES = [
-  { cat: "Coordinator", when: "Today · 09:20", by: "Fatima R.", body: "Patient's son prefers Aster over Amrita — cost sensitivity mentioned." },
-  { cat: "Medical", when: "18 Jun · 10:33", by: "Dr. Menon", body: "Triple-vessel disease. Recommend on-pump CABG." },
-  { cat: "Travel", when: "22 Jun · 15:04", by: "Ravi K.", body: "Family of 3 will travel. Prefer direct Muscat–Kochi flight." },
-  { cat: "Finance", when: "28 Jun · 12:10", by: "Nisha P.", body: "Quotation OMR 6,400. INR estimate ≈ ₹13.8L." },
+  {
+    cat: "Coordinator",
+    when: "Today · 09:20",
+    by: "Fatima R.",
+    body: "Patient's son prefers Aster over Amrita — cost sensitivity mentioned.",
+  },
+  {
+    cat: "Medical",
+    when: "18 Jun · 10:33",
+    by: "Dr. Menon",
+    body: "Triple-vessel disease. Recommend on-pump CABG.",
+  },
+  {
+    cat: "Travel",
+    when: "22 Jun · 15:04",
+    by: "Ravi K.",
+    body: "Family of 3 will travel. Prefer direct Muscat–Kochi flight.",
+  },
+  {
+    cat: "Finance",
+    when: "28 Jun · 12:10",
+    by: "Nisha P.",
+    body: "Quotation OMR 6,400. INR estimate ≈ ₹13.8L.",
+  },
 ];
 
 function NotesTab() {
@@ -1852,10 +1922,25 @@ const EVENTS = [
   { icon: UserPlus, when: "12 Jun · 08:04", title: "Lead Created", by: "WhatsApp inbound" },
   { icon: MessageCircle, when: "12 Jun · 09:10", title: "WhatsApp Received", by: "Patient" },
   { icon: Upload, when: "15 Jun · 14:22", title: "MRI Uploaded", by: "Patient" },
-  { icon: MessageSquareQuote, when: "20 Jun · 11:45", title: "Hospital Request Sent — Aster Medcity", by: "Fatima R." },
-  { icon: FileText, when: "28 Jun · 14:02", title: "Hospital Opinion Received", by: "Aster Medcity" },
+  {
+    icon: MessageSquareQuote,
+    when: "20 Jun · 11:45",
+    title: "Hospital Request Sent — Aster Medcity",
+    by: "Fatima R.",
+  },
+  {
+    icon: FileText,
+    when: "28 Jun · 14:02",
+    title: "Hospital Opinion Received",
+    by: "Aster Medcity",
+  },
   { icon: Wallet, when: "28 Jun · 15:30", title: "Quotation Generated", by: "System" },
-  { icon: MessageCircle, when: "2 Jul · 09:12", title: "Follow-up sent to patient", by: "Fatima R." },
+  {
+    icon: MessageCircle,
+    when: "2 Jul · 09:12",
+    title: "Follow-up sent to patient",
+    by: "Fatima R.",
+  },
 ];
 
 function TimelineTab() {
@@ -1888,15 +1973,16 @@ function LockedModule() {
       <div className="grid h-12 w-12 place-items-center rounded-full bg-muted text-muted-foreground">
         <Lock className="h-5 w-5" />
       </div>
-      <h3 className="mt-3 font-display text-base font-semibold text-foreground">
-        Module locked
-      </h3>
+      <h3 className="mt-3 font-display text-base font-semibold text-foreground">Module locked</h3>
       <p className="mt-1 max-w-md text-sm text-muted-foreground">
         This module unlocks automatically when the case reaches the required stage.
       </p>
       <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
         <Building2 className="h-3.5 w-3.5" />
-        <span>Case must be activated to unlock Hospital Opinions, Proposal, Travel, Treatment, Finance & Follow-up.</span>
+        <span>
+          Case must be activated to unlock Hospital Opinions, Proposal, Travel, Treatment, Finance &
+          Follow-up.
+        </span>
       </div>
     </div>
   );

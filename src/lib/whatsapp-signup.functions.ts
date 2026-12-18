@@ -119,7 +119,10 @@ export const completeWhatsAppSignup = createServerFn({ method: "POST" })
         signupToken = body.access_token;
         exchange = { ok: true, message: "Meta returned a business access token for this signup." };
       } else {
-        exchange = { ok: false, message: body.error?.message ?? "Meta rejected the signup code exchange." };
+        exchange = {
+          ok: false,
+          message: body.error?.message ?? "Meta rejected the signup code exchange.",
+        };
       }
     }
 

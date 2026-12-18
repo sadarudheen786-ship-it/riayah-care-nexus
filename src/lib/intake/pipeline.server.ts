@@ -107,7 +107,8 @@ export async function resolveIdentity(
   const email = (contact.email ?? "").trim().toLowerCase();
 
   const filters: string[] = [];
-  if (phoneKey) filters.push(`primary_phone.ilike.%${phoneKey}`, `whatsapp_number.ilike.%${phoneKey}`);
+  if (phoneKey)
+    filters.push(`primary_phone.ilike.%${phoneKey}`, `whatsapp_number.ilike.%${phoneKey}`);
   if (waKey && waKey !== phoneKey)
     filters.push(`whatsapp_number.ilike.%${waKey}`, `primary_phone.ilike.%${waKey}`);
   if (email) filters.push(`email.eq.${email}`);
@@ -134,7 +135,8 @@ export async function resolveIdentity(
 
   const strong = matches.filter(
     (m) =>
-      (phoneKey && (last9(m.primary_phone) === phoneKey || last9(m.whatsapp_number) === phoneKey)) ||
+      (phoneKey &&
+        (last9(m.primary_phone) === phoneKey || last9(m.whatsapp_number) === phoneKey)) ||
       (waKey && (last9(m.whatsapp_number) === waKey || last9(m.primary_phone) === waKey)) ||
       (email && (m.email ?? "").toLowerCase() === email),
   );
@@ -152,7 +154,13 @@ export async function resolveIdentity(
     if (Object.keys(patch).length > 0) {
       await admin.from("persons").update(patch).eq("id", strong[0].id);
     }
-    return { personId: strong[0].id, created: false, needsReview: false, candidateIds: [], matchedOn };
+    return {
+      personId: strong[0].id,
+      created: false,
+      needsReview: false,
+      candidateIds: [],
+      matchedOn,
+    };
   }
 
   const { first, last } = splitName(contact.name);
@@ -203,7 +211,9 @@ export async function assignCoordinator(
   if (error) throw error;
 
   const matchesList = (list: string[] | null, value: string | null | undefined) =>
-    !list || list.length === 0 || (!!value && list.some((v) => v.toLowerCase() === value.toLowerCase()));
+    !list ||
+    list.length === 0 ||
+    (!!value && list.some((v) => v.toLowerCase() === value.toLowerCase()));
 
   for (const rule of rules ?? []) {
     if (!matchesList(rule.match_countries, criteria.country)) continue;
@@ -251,7 +261,8 @@ export async function assignCoordinator(
         .not("status", "in", "(completed,cancelled,lost)");
       const load = new Map<string, number>(staffIds.map((id) => [id, 0]));
       for (const row of openCases ?? []) {
-        if (row.coordinator_id) load.set(row.coordinator_id, (load.get(row.coordinator_id) ?? 0) + 1);
+        if (row.coordinator_id)
+          load.set(row.coordinator_id, (load.get(row.coordinator_id) ?? 0) + 1);
       }
       const eligible = staffIds.filter(
         (id) => !rule.max_open_cases || (load.get(id) ?? 0) < rule.max_open_cases,
@@ -475,7 +486,8 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
     let mediaBytes: Uint8Array | null = null;
     if (input.media) {
       mediaBytes = base64ToBytes(input.media.base64);
-      const ext = input.media.fileName?.split(".").pop() ?? input.media.mimeType.split("/")[1] ?? "bin";
+      const ext =
+        input.media.fileName?.split(".").pop() ?? input.media.mimeType.split("/")[1] ?? "bin";
       mediaPath = `${isDemo ? "demo" : "intake"}/${intakeEventId}/${input.media.kind}.${ext}`;
       const { error: uploadError } = await admin.storage
         .from(BUCKET)
@@ -526,7 +538,8 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
           notes.push("Voice note stored; transcription unavailable.");
         }
       } catch (error) {
-        const message = error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
+        const message =
+          error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
         if (voiceRow)
           await admin
             .from("voice_transcripts")
@@ -550,7 +563,8 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
           notes.push("AI extraction unavailable — enquiry stored as received.");
         }
       } catch (error) {
-        const message = error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
+        const message =
+          error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
         notes.push(`AI extraction failed (${message.slice(0, 120)}).`);
       }
     }
@@ -574,7 +588,11 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
           new_person_id: identity.personId,
           candidate_person_id: candidateId,
           match_score: 0.6,
-          matched_on: toJson({ phone: contact.phone, whatsapp: contact.whatsapp, email: contact.email }),
+          matched_on: toJson({
+            phone: contact.phone,
+            whatsapp: contact.whatsapp,
+            email: contact.email,
+          }),
           resolution: "pending",
           note: "Multiple possible existing patients — human confirmation required before merging.",
         })),
@@ -653,7 +671,8 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
         .insert({
           case_id: caseId,
           person_id: identity.personId,
-          channel: input.media?.kind === "audio" ? "voice_note" : (channelMap[input.channel] ?? "note"),
+          channel:
+            input.media?.kind === "audio" ? "voice_note" : (channelMap[input.channel] ?? "note"),
           direction: "incoming",
           subject: `Enquiry via ${input.channel.replace(/_/g, " ")}`,
           body: corpus || null,
@@ -672,11 +691,14 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
           .from("lead_intake_events")
           .update({ communication_id: communicationId })
           .eq("id", intakeEventId);
-        await admin.from("voice_transcripts").update({
-          communication_id: communicationId,
-          person_id: identity.personId,
-          case_id: caseId,
-        }).eq("intake_event_id", intakeEventId);
+        await admin
+          .from("voice_transcripts")
+          .update({
+            communication_id: communicationId,
+            person_id: identity.personId,
+            case_id: caseId,
+          })
+          .eq("intake_event_id", intakeEventId);
       }
     }
 
@@ -738,7 +760,9 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
             },
             confidence: assessment.confidence,
             model: assessment.model,
-            changeReason: caseCreated ? "Initial enquiry received" : "New information received on existing case",
+            changeReason: caseCreated
+              ? "Initial enquiry received"
+              : "New information received on existing case",
           });
 
           if (assessment.summary) {
@@ -771,7 +795,8 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
           notes.push("AI triage unavailable for this enquiry.");
         }
       } catch (error) {
-        const message = error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
+        const message =
+          error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
         notes.push(`AI triage failed (${message.slice(0, 120)}).`);
       }
     }

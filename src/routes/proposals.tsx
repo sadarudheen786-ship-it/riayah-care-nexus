@@ -7,7 +7,10 @@ export const Route = createFileRoute("/proposals")({
       { title: "Proposal Center — RiayahOS" },
       { name: "description", content: "Build, send and track personalized treatment proposals." },
       { property: "og:title", content: "Proposal Center — RiayahOS" },
-      { property: "og:description", content: "Build, send and track personalized treatment proposals." },
+      {
+        property: "og:description",
+        content: "Build, send and track personalized treatment proposals.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

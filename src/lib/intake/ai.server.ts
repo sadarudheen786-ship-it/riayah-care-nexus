@@ -59,7 +59,11 @@ async function chatJson(
     choices?: Array<{ message?: { content?: string } }>;
   };
   const text = payload.choices?.[0]?.message?.content ?? "";
-  const cleaned = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
+  const cleaned = text
+    .trim()
+    .replace(/^```(?:json)?/i, "")
+    .replace(/```$/, "")
+    .trim();
   if (!cleaned) return null;
   try {
     return { data: JSON.parse(cleaned) as unknown, model: TEXT_MODEL };
@@ -103,7 +107,10 @@ export async function extractEnquiryFields(text: string): Promise<{
   model: string;
 } | null> {
   if (!text.trim()) return null;
-  const result = await chatJson(EXTRACTION_SYSTEM, `Patient message:\n"""\n${text.slice(0, 12000)}\n"""`);
+  const result = await chatJson(
+    EXTRACTION_SYSTEM,
+    `Patient message:\n"""\n${text.slice(0, 12000)}\n"""`,
+  );
   if (!result) return null;
   const data = result.data as {
     fields?: ExtractedField[];
@@ -131,20 +138,26 @@ export async function transcribeAudio(
   if (!key) return null;
 
   const ext =
-    ({
-      "audio/wav": "wav",
-      "audio/x-wav": "wav",
-      "audio/mpeg": "mp3",
-      "audio/mp3": "mp3",
-      "audio/mp4": "mp4",
-      "audio/m4a": "m4a",
-      "audio/webm": "webm",
-      "audio/ogg": "ogg",
-    } as Record<string, string>)[mimeType.split(";")[0]] ?? "mp3";
+    (
+      {
+        "audio/wav": "wav",
+        "audio/x-wav": "wav",
+        "audio/mpeg": "mp3",
+        "audio/mp3": "mp3",
+        "audio/mp4": "mp4",
+        "audio/m4a": "m4a",
+        "audio/webm": "webm",
+        "audio/ogg": "ogg",
+      } as Record<string, string>
+    )[mimeType.split(";")[0]] ?? "mp3";
 
   const form = new FormData();
   form.append("model", TRANSCRIBE_MODEL);
-  form.append("file", new Blob([bytes as unknown as BlobPart], { type: mimeType }), `${fileName}.${ext}`);
+  form.append(
+    "file",
+    new Blob([bytes as unknown as BlobPart], { type: mimeType }),
+    `${fileName}.${ext}`,
+  );
 
   const response = await fetch(`${GATEWAY}/audio/transcriptions`, {
     method: "POST",

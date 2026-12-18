@@ -139,8 +139,7 @@ export async function processStoredDocument(params: {
       };
     }
 
-    const quoteFor = (key: string) =>
-      result.evidence.find((e) => e.field === key)?.quote ?? null;
+    const quoteFor = (key: string) => result.evidence.find((e) => e.field === key)?.quote ?? null;
 
     const facts = flatten(result.extraction).map((f) => ({
       fieldKey: f.key,
@@ -191,7 +190,8 @@ export async function processStoredDocument(params: {
       conflicts: recorded.conflicts,
     };
   } catch (error) {
-    const message = error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
+    const message =
+      error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
     await admin
       .from("document_extractions")
       .update({ status: "failed", error_message: message.slice(0, 500) })

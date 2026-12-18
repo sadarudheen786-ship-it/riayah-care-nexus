@@ -86,7 +86,12 @@ export const Route = createFileRoute("/api/public/intake/lead")({
         }
         const body = parsed.data;
 
-        if (!body.contact.phone && !body.contact.whatsapp && !body.contact.email && !body.contact.handle) {
+        if (
+          !body.contact.phone &&
+          !body.contact.whatsapp &&
+          !body.contact.email &&
+          !body.contact.handle
+        ) {
           return json({ error: "At least one contact identifier is required" }, 400);
         }
 

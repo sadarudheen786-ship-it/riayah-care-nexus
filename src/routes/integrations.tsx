@@ -55,10 +55,7 @@ export const Route = createFileRoute("/integrations")({
 
 type Status = "connected" | "disconnected" | "pending" | "degraded";
 
-const STATUS: Record<
-  Status,
-  { label: string; dot: string; chip: string }
-> = {
+const STATUS: Record<Status, { label: string; dot: string; chip: string }> = {
   connected: {
     label: "Connected",
     dot: "bg-success",
@@ -138,9 +135,7 @@ function IntegrationCard({
             <Icon className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h3 className="font-display text-base font-semibold text-foreground">
-              {title}
-            </h3>
+            <h3 className="font-display text-base font-semibold text-foreground">{title}</h3>
             <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
           </div>
         </div>
@@ -170,7 +165,6 @@ function IntegrationCard({
     </div>
   );
 }
-
 
 interface HealthCardProps {
   icon: LucideIcon;

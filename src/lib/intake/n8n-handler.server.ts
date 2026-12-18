@@ -39,7 +39,8 @@ type PreparedAttachment = {
 
 function supportedMimeType(value: string | null): SupportedMimeType | null {
   const normalized = value?.split(";")[0]?.trim().toLowerCase();
-  if (!normalized || !Object.prototype.hasOwnProperty.call(MIME_EXTENSIONS, normalized)) return null;
+  if (!normalized || !Object.prototype.hasOwnProperty.call(MIME_EXTENSIONS, normalized))
+    return null;
   return normalized as SupportedMimeType;
 }
 
@@ -58,11 +59,12 @@ function attachmentFileName(urlValue: string, mimeType: SupportedMimeType): stri
   } catch {
     decodedName = lastPathSegment;
   }
-  const stem = decodedName
-    .replace(/\.[^.]*$/, "")
-    .replace(/[^a-zA-Z0-9_-]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80) || "report";
+  const stem =
+    decodedName
+      .replace(/\.[^.]*$/, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "report";
   return `${stem}.${MIME_EXTENSIONS[mimeType]}`;
 }
 
@@ -120,14 +122,21 @@ async function prepareAttachments(
     });
     if (!response.ok) throw new Error("Attachment could not be fetched.");
 
-    const responseType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? null;
+    const responseType =
+      response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() ?? null;
     let mimeType = supportedMimeType(responseType);
     if (!mimeType) {
-      if (responseType && responseType !== "application/octet-stream" && responseType !== "binary/octet-stream") {
+      if (
+        responseType &&
+        responseType !== "application/octet-stream" &&
+        responseType !== "binary/octet-stream"
+      ) {
         throw new Error("Attachment file type is not supported.");
       }
       const declaredType = supportedMimeType(attachment.type);
-      const extensionType = mimeTypeForExtension(new URL(attachment.url).pathname.split(".").pop() ?? "");
+      const extensionType = mimeTypeForExtension(
+        new URL(attachment.url).pathname.split(".").pop() ?? "",
+      );
       mimeType = declaredType ?? extensionType;
     }
     if (!mimeType) throw new Error("Attachment file type is not supported.");
@@ -161,12 +170,16 @@ async function persistAttachments(
       "SHA-256",
       new TextEncoder().encode(`${source}\u0000${externalId}\u0000${attachment.sourceUrl}`),
     );
-    const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const hash = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
     const storagePath = `n8n-reports/${leadId}/${hash}.${MIME_EXTENSIONS[attachment.mimeType]}`;
-    const { error: uploadError } = await admin.storage.from(REPORT_BUCKET).upload(storagePath, attachment.bytes, {
-      contentType: attachment.mimeType,
-      upsert: true,
-    });
+    const { error: uploadError } = await admin.storage
+      .from(REPORT_BUCKET)
+      .upload(storagePath, attachment.bytes, {
+        contentType: attachment.mimeType,
+        upsert: true,
+      });
     if (uploadError) throw uploadError;
 
     const { error: metadataError } = await admin.from("lead_intake_attachments").upsert(
@@ -348,7 +361,13 @@ export async function handleN8nLeadIntake(request: Request): Promise<Response> {
 
     const result = data?.[0];
     if (!result) return json({ error: "Intake could not be completed" }, 500);
-    await persistAttachments(admin, result.lead_id, payload.source, payload.external_id, preparedAttachments);
+    await persistAttachments(
+      admin,
+      result.lead_id,
+      payload.source,
+      payload.external_id,
+      preparedAttachments,
+    );
     return json({ lead_id: result.lead_id, created: result.created });
   } catch {
     console.error("[api/intake/lead] Intake processing failed.");

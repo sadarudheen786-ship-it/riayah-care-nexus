@@ -73,14 +73,16 @@ function messageText(message: WhatsAppMessage): string | null {
   if (message.type === "text") return message.text?.body ?? null;
   if (message.type === "image") return message.image?.caption ?? null;
   if (message.type === "video") return message.video?.caption ?? null;
-  if (message.type === "document") return message.document?.caption ?? message.document?.filename ?? null;
+  if (message.type === "document")
+    return message.document?.caption ?? message.document?.filename ?? null;
   return null;
 }
 
 function bytesToBase64(bytes: Uint8Array): string {
   let binary = "";
   const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  for (let i = 0; i < bytes.length; i += chunk)
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
   return btoa(binary);
 }
 
@@ -97,7 +99,11 @@ async function downloadMedia(
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!metaResponse.ok) return null;
-  const meta = (await metaResponse.json()) as { url?: string; mime_type?: string; file_size?: number };
+  const meta = (await metaResponse.json()) as {
+    url?: string;
+    mime_type?: string;
+    file_size?: number;
+  };
   if (!meta.url) return null;
   if (meta.file_size && meta.file_size > MAX_MEDIA_BYTES) return null;
 
@@ -176,7 +182,8 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
 
         // META_APP_SECRET is required and every POST must carry a valid Meta signature.
         const signature = await verifyMetaSignature(request, rawBody);
-        if (signature === "unconfigured") return json({ error: "Webhook signature is not configured" }, 503);
+        if (signature === "unconfigured")
+          return json({ error: "Webhook signature is not configured" }, 503);
         if (signature === "invalid") return json({ error: "Invalid signature" }, 401);
 
         let payload: WhatsAppWebhookPayload;
@@ -202,7 +209,8 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
 
             for (const message of value.messages ?? []) {
               if (!message.id || !message.from) continue;
-              const profileName = value.contacts?.find((c) => c.wa_id === message.from)?.profile?.name;
+              const profileName = value.contacts?.find((c) => c.wa_id === message.from)?.profile
+                ?.name;
               const media = await resolveMedia(message);
 
               await ingestIntakeEvent({

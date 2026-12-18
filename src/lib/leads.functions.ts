@@ -8,11 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
-import {
-  sortLeadsByAiBrief,
-  type AiBriefSeriousness,
-  type AiBriefTemperature,
-} from "./intake/n8n";
+import { sortLeadsByAiBrief, type AiBriefSeriousness, type AiBriefTemperature } from "./intake/n8n";
 
 type Urgency = Database["public"]["Enums"]["urgency_level"];
 export type LeadAiBrief = Database["public"]["Tables"]["lead_ai_briefs"]["Row"];
@@ -143,50 +139,57 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
 
     const caseIds = (cases ?? []).map((c) => c.id);
 
-    const [triage, comms, leadMessages, facts, docs, intake, identity, latestBriefs] = await Promise.all([
-      caseIds.length
-        ? supabase
-            .from("ai_triage_assessments")
-            .select("case_id, recommended_priority, reason, decided_by_type, created_at")
-            .in("case_id", caseIds)
-            .eq("is_current", true)
-        : Promise.resolve({ data: [], error: null }),
-      caseIds.length
-        ? supabase
-            .from("communications")
-            .select("case_id, occurred_at, direction")
-            .in("case_id", caseIds)
-            .is("deleted_at", null)
-            .order("occurred_at", { ascending: false })
-        : Promise.resolve({ data: [], error: null }),
-      caseIds.length
-        ? supabase
-            .from("lead_messages")
-            .select("lead_id, created_at")
-            .in("lead_id", caseIds)
-            .order("created_at", { ascending: false })
-        : Promise.resolve({ data: [], error: null }),
-      caseIds.length
-        ? supabase.from("extracted_facts").select("case_id").in("case_id", caseIds).eq("status", "conflicted")
-        : Promise.resolve({ data: [], error: null }),
-      caseIds.length
-        ? supabase.from("documents").select("case_id").in("case_id", caseIds).is("deleted_at", null)
-        : Promise.resolve({ data: [], error: null }),
-      supabase
-        .from("lead_intake_events")
-        .select("id, status, received_at")
-        .eq("is_demo", false)
-        .order("received_at", { ascending: false })
-        .limit(200),
-      supabase.from("identity_match_candidates").select("id").eq("resolution", "pending"),
-      caseIds.length
-        ? supabase.rpc("get_latest_lead_ai_briefs", { p_lead_ids: caseIds })
-        : Promise.resolve({ data: [], error: null }),
-    ]);
+    const [triage, comms, leadMessages, facts, docs, intake, identity, latestBriefs] =
+      await Promise.all([
+        caseIds.length
+          ? supabase
+              .from("ai_triage_assessments")
+              .select("case_id, recommended_priority, reason, decided_by_type, created_at")
+              .in("case_id", caseIds)
+              .eq("is_current", true)
+          : Promise.resolve({ data: [], error: null }),
+        caseIds.length
+          ? supabase
+              .from("communications")
+              .select("case_id, occurred_at, direction")
+              .in("case_id", caseIds)
+              .is("deleted_at", null)
+              .order("occurred_at", { ascending: false })
+          : Promise.resolve({ data: [], error: null }),
+        caseIds.length
+          ? supabase
+              .from("lead_messages")
+              .select("lead_id, created_at")
+              .in("lead_id", caseIds)
+              .order("created_at", { ascending: false })
+          : Promise.resolve({ data: [], error: null }),
+        caseIds.length
+          ? supabase
+              .from("extracted_facts")
+              .select("case_id")
+              .in("case_id", caseIds)
+              .eq("status", "conflicted")
+          : Promise.resolve({ data: [], error: null }),
+        caseIds.length
+          ? supabase
+              .from("documents")
+              .select("case_id")
+              .in("case_id", caseIds)
+              .is("deleted_at", null)
+          : Promise.resolve({ data: [], error: null }),
+        supabase
+          .from("lead_intake_events")
+          .select("id, status, received_at")
+          .eq("is_demo", false)
+          .order("received_at", { ascending: false })
+          .limit(200),
+        supabase.from("identity_match_candidates").select("id").eq("resolution", "pending"),
+        caseIds.length
+          ? supabase.rpc("get_latest_lead_ai_briefs", { p_lead_ids: caseIds })
+          : Promise.resolve({ data: [], error: null }),
+      ]);
 
-    const triageByCase = new Map(
-      (triage.data ?? []).map((t) => [t.case_id ?? "", t]),
-    );
+    const triageByCase = new Map((triage.data ?? []).map((t) => [t.case_id ?? "", t]));
     const lastContact = new Map<string, string>();
     const contacted = new Set<string>();
     for (const comm of comms.data ?? []) {
@@ -201,53 +204,54 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
       }
     }
     const conflictCases = new Set((facts.data ?? []).map((f) => f.case_id ?? ""));
-    const aiBriefByCase = new Map(
-      (latestBriefs.data ?? []).map((brief) => [brief.lead_id, brief]),
-    );
+    const aiBriefByCase = new Map((latestBriefs.data ?? []).map((brief) => [brief.lead_id, brief]));
     const docCount = new Map<string, number>();
     for (const doc of docs.data ?? []) {
       if (doc.case_id) docCount.set(doc.case_id, (docCount.get(doc.case_id) ?? 0) + 1);
     }
 
-    const leads: LeadRow[] = sortLeadsByAiBrief((cases ?? []).map((c) => {
-      const person = c.persons as unknown as {
-        first_name: string;
-        last_name: string | null;
-        country_of_residence: string | null;
-        primary_phone: string | null;
-        whatsapp_number: string | null;
-      } | null;
-      const coordinator = c.users as unknown as { full_name: string } | null;
-      const t = triageByCase.get(c.id);
-      const aiBrief = aiBriefByCase.get(c.id);
-      return {
-        caseId: c.id,
-        personId: c.person_id,
-        name: [person?.first_name, person?.last_name].filter(Boolean).join(" ") || "Unnamed enquiry",
-        country: person?.country_of_residence ?? null,
-        phone: person?.primary_phone ?? null,
-        whatsapp: person?.whatsapp_number ?? null,
-        source: c.lead_source,
-        channelLabel: c.lead_source ? c.lead_source.replace(/_/g, " ") : null,
-        condition: c.disease,
-        specialty: c.specialty,
-        stage: funnelStageFor(c.workflow_stage, c.status, contacted.has(c.id)),
-        workflowStage: c.workflow_stage,
-        status: c.status,
-        urgency: c.urgency,
-        aiPriority: (t?.recommended_priority as Urgency | null) ?? null,
-        aiPriorityReason: t?.reason ?? null,
-        aiSeriousness: (aiBrief?.seriousness as AiBriefSeriousness | undefined) ?? null,
-        aiTemperature: (aiBrief?.temperature as AiBriefTemperature | undefined) ?? null,
-        aiScore: aiBrief?.score ?? null,
-        humanConfirmed: t?.decided_by_type === "human",
-        coordinator: coordinator?.full_name ?? null,
-        createdAt: c.created_at,
-        lastContactAt: lastContact.get(c.id) ?? null,
-        hasConflicts: conflictCases.has(c.id),
-        documentsCount: docCount.get(c.id) ?? 0,
-      };
-    }));
+    const leads: LeadRow[] = sortLeadsByAiBrief(
+      (cases ?? []).map((c) => {
+        const person = c.persons as unknown as {
+          first_name: string;
+          last_name: string | null;
+          country_of_residence: string | null;
+          primary_phone: string | null;
+          whatsapp_number: string | null;
+        } | null;
+        const coordinator = c.users as unknown as { full_name: string } | null;
+        const t = triageByCase.get(c.id);
+        const aiBrief = aiBriefByCase.get(c.id);
+        return {
+          caseId: c.id,
+          personId: c.person_id,
+          name:
+            [person?.first_name, person?.last_name].filter(Boolean).join(" ") || "Unnamed enquiry",
+          country: person?.country_of_residence ?? null,
+          phone: person?.primary_phone ?? null,
+          whatsapp: person?.whatsapp_number ?? null,
+          source: c.lead_source,
+          channelLabel: c.lead_source ? c.lead_source.replace(/_/g, " ") : null,
+          condition: c.disease,
+          specialty: c.specialty,
+          stage: funnelStageFor(c.workflow_stage, c.status, contacted.has(c.id)),
+          workflowStage: c.workflow_stage,
+          status: c.status,
+          urgency: c.urgency,
+          aiPriority: (t?.recommended_priority as Urgency | null) ?? null,
+          aiPriorityReason: t?.reason ?? null,
+          aiSeriousness: (aiBrief?.seriousness as AiBriefSeriousness | undefined) ?? null,
+          aiTemperature: (aiBrief?.temperature as AiBriefTemperature | undefined) ?? null,
+          aiScore: aiBrief?.score ?? null,
+          humanConfirmed: t?.decided_by_type === "human",
+          coordinator: coordinator?.full_name ?? null,
+          createdAt: c.created_at,
+          lastContactAt: lastContact.get(c.id) ?? null,
+          hasConflicts: conflictCases.has(c.id),
+          documentsCount: docCount.get(c.id) ?? 0,
+        };
+      }),
+    );
 
     const countStage = (stage: LeadFunnelStage) => leads.filter((l) => l.stage === stage).length;
     const bySourceMap = new Map<string, number>();
@@ -298,72 +302,83 @@ export const getLeadDetail = createServerFn({ method: "GET" })
   .handler(async ({ data, context }) => {
     const supabase = context.supabase;
 
-    const [facts, triage, comms, summary, tasks, attribution, transcripts, extractions, leadMessages, aiBriefs, intakeAttachments] =
-      await Promise.all([
-        supabase
-          .from("extracted_facts")
-          .select("*")
-          .eq("case_id", data.caseId)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("ai_triage_assessments")
-          .select("*")
-          .eq("case_id", data.caseId)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("communications")
-          .select("id, channel, direction, subject, body, occurred_at, attachment_path")
-          .eq("case_id", data.caseId)
-          .is("deleted_at", null)
-          .order("occurred_at", { ascending: false })
-          .limit(50),
-        supabase
-          .from("ai_analysis")
-          .select("summary, output, confidence, created_at")
-          .eq("case_id", data.caseId)
-          .eq("analysis_type", "lead_summary")
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
-        supabase
-          .from("tasks")
-          .select("id, title, status, priority, due_at")
-          .eq("case_id", data.caseId)
-          .is("deleted_at", null)
-          .order("created_at", { ascending: false })
-          .limit(10),
-        supabase
-          .from("lead_attribution")
-          .select("*")
-          .eq("case_id", data.caseId)
-          .order("created_at", { ascending: true }),
-        supabase
-          .from("voice_transcripts")
-          .select("id, transcript, status, audio_storage_path, created_at")
-          .eq("case_id", data.caseId)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("document_extractions")
-          .select("id, processor_key, status, detected_document_type, created_at")
-          .eq("case_id", data.caseId)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("lead_messages")
-          .select("id, source, direction, text, attachments, received_at")
-          .eq("lead_id", data.caseId)
-          .order("received_at", { ascending: false }),
-        supabase
-          .from("lead_ai_briefs")
-          .select("*")
-          .eq("lead_id", data.caseId)
-          .order("created_at", { ascending: false })
-          .limit(50),
-        supabase
-          .from("lead_intake_attachments")
-          .select("*")
-          .eq("lead_id", data.caseId)
-          .order("created_at", { ascending: false }),
-      ]);
+    const [
+      facts,
+      triage,
+      comms,
+      summary,
+      tasks,
+      attribution,
+      transcripts,
+      extractions,
+      leadMessages,
+      aiBriefs,
+      intakeAttachments,
+    ] = await Promise.all([
+      supabase
+        .from("extracted_facts")
+        .select("*")
+        .eq("case_id", data.caseId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("ai_triage_assessments")
+        .select("*")
+        .eq("case_id", data.caseId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("communications")
+        .select("id, channel, direction, subject, body, occurred_at, attachment_path")
+        .eq("case_id", data.caseId)
+        .is("deleted_at", null)
+        .order("occurred_at", { ascending: false })
+        .limit(50),
+      supabase
+        .from("ai_analysis")
+        .select("summary, output, confidence, created_at")
+        .eq("case_id", data.caseId)
+        .eq("analysis_type", "lead_summary")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("tasks")
+        .select("id, title, status, priority, due_at")
+        .eq("case_id", data.caseId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabase
+        .from("lead_attribution")
+        .select("*")
+        .eq("case_id", data.caseId)
+        .order("created_at", { ascending: true }),
+      supabase
+        .from("voice_transcripts")
+        .select("id, transcript, status, audio_storage_path, created_at")
+        .eq("case_id", data.caseId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("document_extractions")
+        .select("id, processor_key, status, detected_document_type, created_at")
+        .eq("case_id", data.caseId)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("lead_messages")
+        .select("id, source, direction, text, attachments, received_at")
+        .eq("lead_id", data.caseId)
+        .order("received_at", { ascending: false }),
+      supabase
+        .from("lead_ai_briefs")
+        .select("*")
+        .eq("lead_id", data.caseId)
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabase
+        .from("lead_intake_attachments")
+        .select("*")
+        .eq("lead_id", data.caseId)
+        .order("created_at", { ascending: false }),
+    ]);
 
     return {
       facts: facts.data ?? [],
@@ -383,7 +398,9 @@ export const getLeadDetail = createServerFn({ method: "GET" })
 export const getLeadReportSignedUrl = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ attachmentId: z.string().uuid(), download: z.boolean().default(false) }).parse(input),
+    z
+      .object({ attachmentId: z.string().uuid(), download: z.boolean().default(false) })
+      .parse(input),
   )
   .handler(async ({ data, context }) => {
     const { data: attachment, error } = await context.supabase
@@ -395,7 +412,9 @@ export const getLeadReportSignedUrl = createServerFn({ method: "POST" })
 
     const storage = context.supabase.storage.from("patient-intake");
     const signedResult = data.download
-      ? await storage.createSignedUrl(attachment.storage_path, 60, { download: attachment.file_name })
+      ? await storage.createSignedUrl(attachment.storage_path, 60, {
+          download: attachment.file_name,
+        })
       : await storage.createSignedUrl(attachment.storage_path, 60);
     if (signedResult.error || !signedResult.data?.signedUrl) {
       throw new Error("This private report is unavailable.");

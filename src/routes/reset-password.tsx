@@ -63,7 +63,9 @@ function ResetPasswordPage() {
     setState("saving");
     const { error } = await supabase.auth.updateUser({ password });
     if (error) {
-      setErrorMessage("The password could not be updated. Request a fresh reset link and try again.");
+      setErrorMessage(
+        "The password could not be updated. Request a fresh reset link and try again.",
+      );
       setState("ready");
       return;
     }
