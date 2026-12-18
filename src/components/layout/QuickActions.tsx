@@ -1,11 +1,12 @@
+import { Link } from "@tanstack/react-router";
 import {
   Plus,
   UserPlus,
-  Upload,
+  CalendarClock,
+  Users,
+  MessageSquareQuote,
   FileText,
-  Building2,
-  Receipt,
-  MessageCircle,
+  Wallet,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,13 +19,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 const ACTIONS = [
-  { icon: UserPlus, label: "New Lead" },
-  { icon: Upload, label: "Upload Medical Report" },
-  { icon: FileText, label: "Generate Proposal" },
-  { icon: Building2, label: "Assign Hospital" },
-  { icon: Receipt, label: "Create Invoice" },
-  { icon: MessageCircle, label: "Open WhatsApp" },
-];
+  { icon: UserPlus, label: "Leads", to: "/leads" },
+  { icon: CalendarClock, label: "Follow-ups", to: "/follow-ups" },
+  { icon: Users, label: "Patients", to: "/patients" },
+  { icon: MessageSquareQuote, label: "Hospital Opinions", to: "/hospital-opinions" },
+  { icon: FileText, label: "Proposals", to: "/proposals" },
+  { icon: Wallet, label: "Finance", to: "/finance" },
+] as const;
 
 export function QuickActions() {
   return (
@@ -36,14 +37,16 @@ export function QuickActions() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel>Create or jump to…</DropdownMenuLabel>
+        <DropdownMenuLabel>Jump to…</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {ACTIONS.map((a) => {
           const Icon = a.icon;
           return (
-            <DropdownMenuItem key={a.label}>
-              <Icon className="mr-2 h-4 w-4 text-primary" />
-              {a.label}
+            <DropdownMenuItem key={a.label} asChild>
+              <Link to={a.to}>
+                <Icon className="mr-2 h-4 w-4 text-primary" />
+                {a.label}
+              </Link>
             </DropdownMenuItem>
           );
         })}

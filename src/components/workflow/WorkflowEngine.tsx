@@ -535,7 +535,8 @@ export function useDemoWorkflowState(initial: WorkflowState) {
     setState((s) => {
       const p = s.progress[s.currentStageId] ?? { stageId: s.currentStageId, status: "in_progress" };
       const done = new Set(p.completedTasks ?? []);
-      done.has(task) ? done.delete(task) : done.add(task);
+      if (done.has(task)) done.delete(task);
+      else done.add(task);
       return {
         ...s,
         progress: {

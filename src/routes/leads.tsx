@@ -175,7 +175,7 @@ function LeadManagement() {
   });
 
   const data = dashboard.data;
-  const leads = data?.leads ?? [];
+  const leads = useMemo(() => data?.leads ?? [], [data]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();

@@ -1,38 +1,26 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useMemo } from "react";
+import { formatDistanceToNow } from "date-fns";
 import {
-  Users,
-  UserPlus,
+  AlertTriangle,
+  CalendarClock,
+  Inbox,
   MessageSquareQuote,
-  Wallet,
-  Plus,
-  Download,
-  FileText,
-  CheckCircle2,
-  Plane,
-  Activity,
-  Upload,
-  Stethoscope,
-  PlaneTakeoff,
-  CarFront,
-  Receipt,
+  RefreshCw,
+  UserPlus,
+  Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
 import { Widget } from "@/components/common/Widget";
-import { Timeline } from "@/components/common/Timeline";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { countryFlag } from "@/lib/flags";
 import { cn } from "@/lib/utils";
+import { getDashboardOverview } from "@/lib/dashboard.functions";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -41,387 +29,278 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Real-time overview of Riayah Care operations: leads, active cases, hospital opinions and revenue across GCC markets.",
+          "Live overview of RiayahCare leads, active cases, hospital opinions and follow-ups.",
       },
-      { property: "og:title", content: "Dashboard — RiayahOS" },
-      {
-        property: "og:description",
-        content:
-          "Real-time overview of Riayah Care operations: leads, active cases, hospital opinions and revenue across GCC markets.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Dashboard,
 });
 
-type Priority = "Critical" | "High" | "Medium" | "Low";
+/** `dayKey` is a local `Date#toDateString()` value, e.g. "Fri Dec 18 2026". */
+function endOfDayIso(dayKey: string): string {
+  const d = new Date(dayKey);
+  d.setHours(23, 59, 59, 999);
+  return d.toISOString();
+}
 
-const PRIORITY_STYLES: Record<Priority, string> = {
-  Critical: "bg-destructive/10 text-destructive border-destructive/20",
-  High: "bg-warning/10 text-warning border-warning/30",
-  Medium: "bg-info/10 text-info border-info/20",
-  Low: "bg-muted text-muted-foreground border-border",
-};
-
-function PriorityBadge({ level }: { level: Priority }) {
+function EmptyState({
+  icon: Icon,
+  title,
+  hint,
+}: {
+  icon: typeof Inbox;
+  title: string;
+  hint: string;
+}) {
   return (
-    <Badge
-      variant="outline"
-      className={cn("h-5 px-2 text-[11px] font-semibold", PRIORITY_STYLES[level])}
-    >
-      {level}
-    </Badge>
+    <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+      <div className="grid h-10 w-10 place-items-center rounded-xl bg-muted text-muted-foreground">
+        <Icon className="h-5 w-5" />
+      </div>
+      <div className="text-sm font-medium text-foreground">{title}</div>
+      <p className="max-w-xs text-xs text-muted-foreground">{hint}</p>
+    </div>
   );
 }
 
 function Dashboard() {
+  const fetchOverview = useServerFn(getDashboardOverview);
+  // Recompute "end of today" per calendar day so the due-today bucket follows the user's clock.
+  const dayKey = new Date().toDateString();
+  const dayEnd = useMemo(() => endOfDayIso(dayKey), [dayKey]);
+
+  const overview = useQuery({
+    queryKey: ["dashboard-overview", dayKey],
+    queryFn: () => fetchOverview({ data: { dayEnd } }),
+    refetchInterval: 60_000,
+  });
+
+  const data = overview.data;
+  const k = data?.kpis;
+  const loading = overview.isLoading;
+  const num = (n: number | undefined) => (loading || n === undefined ? "—" : n.toLocaleString());
+  const maxPipeline = Math.max(1, ...(data?.pipeline ?? []).map((p) => p.count));
+  const pipelineTotal = (data?.pipeline ?? []).reduce((sum, p) => sum + p.count, 0);
+
   return (
     <>
       <PageHeader
-        eyebrow="Executive Overview"
+        eyebrow="Overview"
         title="Operations Dashboard"
-        subtitle="Real-time overview of Riayah Care operations across GCC markets and partner hospitals in Kerala."
+        subtitle="Live numbers from RiayahOS: leads, active cases, hospital opinions and follow-ups."
         actions={
           <>
-            <Button variant="outline" size="sm">
-              <Download className="h-4 w-4" /> Export
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void overview.refetch()}
+              disabled={overview.isFetching}
+            >
+              <RefreshCw className={cn("h-4 w-4", overview.isFetching && "animate-spin")} /> Refresh
             </Button>
-            <Button size="sm">
-              <Plus className="h-4 w-4" /> New Lead
+            <Button size="sm" asChild>
+              <Link to="/leads">
+                <UserPlus className="h-4 w-4" /> Leads
+              </Link>
             </Button>
           </>
         }
       />
 
+      {overview.isError && (
+        <div className="mb-6 flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          The dashboard couldn't load. Check your connection and try Refresh.
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Active Leads"
-          value="248"
-          delta={{ value: "+12.4%", trend: "up" }}
-          hint="vs last 30 days"
+          value={num(k?.activeLeads)}
+          hint="open enquiries before confirmation"
           icon={UserPlus}
           tone="primary"
         />
         <StatCard
           label="Active Cases"
-          value="62"
-          delta={{ value: "+4", trend: "up" }}
-          hint="patients under coordination"
+          value={num(k?.activeCases)}
+          hint="confirmed patients in the journey"
           icon={Users}
           tone="info"
         />
         <StatCard
-          label="Hospital Opinions Pending"
-          value="18"
-          delta={{ value: "-3", trend: "down" }}
-          hint="awaiting specialist reply"
+          label="Opinions Pending"
+          value={num(k?.opinionsPending)}
+          hint="awaiting a hospital reply"
           icon={MessageSquareQuote}
           tone="accent"
         />
         <StatCard
-          label="Revenue (Month to Date)"
-          value="₹ 1.42 Cr"
-          delta={{ value: "+6.1%", trend: "up" }}
-          hint="reported in INR"
-          icon={Wallet}
-          tone="success"
+          label="Follow-ups Due Today"
+          value={num(k?.followUpsDueToday)}
+          hint={
+            loading || !k
+              ? "overdue: —"
+              : k.followUpsOverdue > 0
+                ? `${k.followUpsOverdue.toLocaleString()} overdue`
+                : "none overdue"
+          }
+          icon={CalendarClock}
+          tone={k && k.followUpsOverdue > 0 ? "warning" : "success"}
         />
       </div>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-3">
         <Widget
-          title="Patient Workflow"
-          description="Cases by current stage in the coordination journey"
+          title="Patient Pipeline"
+          description="Open leads and cases by journey stage"
           className="xl:col-span-2"
           actions={
-            <Button variant="ghost" size="sm">
-              View report
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/leads">Open leads</Link>
             </Button>
           }
         >
-          <div className="space-y-5">
-            {[
-              { label: "New Inquiry", value: 248, pct: 100, tone: "bg-primary" },
-              { label: "Medical Review", value: 162, pct: 65, tone: "bg-secondary" },
-              { label: "Hospital Opinion", value: 124, pct: 50, tone: "bg-info" },
-              { label: "Proposal Sent", value: 98, pct: 40, tone: "bg-accent" },
-              { label: "Patient Decision", value: 72, pct: 29, tone: "bg-warning" },
-              { label: "Travel Planning", value: 47, pct: 19, tone: "bg-info" },
-              { label: "Treatment Journey", value: 28, pct: 11, tone: "bg-success" },
-            ].map((row) => (
-              <div key={row.label}>
-                <div className="mb-1.5 flex items-center justify-between text-sm">
-                  <span className="font-medium text-foreground">{row.label}</span>
-                  <span className="font-numeric text-muted-foreground">{row.value}</span>
+          {loading ? (
+            <div className="space-y-5">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-8 w-full" />
+              ))}
+            </div>
+          ) : pipelineTotal === 0 ? (
+            <EmptyState
+              icon={Inbox}
+              title="No open leads or cases yet"
+              hint="New enquiries from WhatsApp, Meta, the website and n8n will appear here."
+            />
+          ) : (
+            <div className="space-y-5">
+              {(data?.pipeline ?? []).map((row) => (
+                <div key={row.key}>
+                  <div className="mb-1.5 flex items-center justify-between text-sm">
+                    <span className="font-medium text-foreground">{row.label}</span>
+                    <span className="font-numeric text-muted-foreground">{row.count}</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all duration-700"
+                      style={{ width: `${(row.count / maxPipeline) * 100}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={`h-full rounded-full ${row.tone} transition-all duration-700`}
-                    style={{ width: `${row.pct}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </Widget>
 
-        <Widget title="Recent Activity" description="Latest events across cases">
-          <Timeline
-            items={[
-              {
-                icon: Upload,
-                title: "MRI uploaded",
-                description: "Case RY-2104 · by Family · 2m",
-                time: "2m",
-                tone: "info",
-              },
-              {
-                icon: Stethoscope,
-                title: "Hospital opinion received",
-                description: "Dr. Suresh, Amrita · Oncology",
-                time: "1h",
-                tone: "primary",
-              },
-              {
-                icon: FileText,
-                title: "Proposal generated",
-                description: "Aster Medcity · by Anjali",
-                time: "2h",
-                tone: "info",
-              },
-              {
-                icon: CheckCircle2,
-                title: "Patient confirmed",
-                description: "Al-Mansoori family approved plan",
-                time: "3h",
-                tone: "success",
-              },
-              {
-                icon: Plane,
-                title: "Visa approved",
-                description: "RY-2104 cleared by Coordinator",
-                time: "5h",
-                tone: "success",
-              },
-              {
-                icon: PlaneTakeoff,
-                title: "Flight booked",
-                description: "BLR · Tomorrow 09:40",
-                time: "6h",
-                tone: "warning",
-              },
-              {
-                icon: CarFront,
-                title: "Pickup scheduled",
-                description: "Driver assigned · Kochi airport",
-                time: "8h",
-                tone: "info",
-              },
-              {
-                icon: Receipt,
-                title: "Payment received",
-                description: "INV-1042 · AED 18,500",
-                time: "1d",
-                tone: "success",
-              },
-            ]}
-          />
+        <Widget
+          title="Follow-ups Needing Action"
+          description="Overdue and due today"
+          contentClassName="p-0"
+          actions={
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/follow-ups">View all</Link>
+            </Button>
+          }
+        >
+          {loading ? (
+            <div className="space-y-3 p-5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : (data?.followUps ?? []).length === 0 ? (
+            <EmptyState
+              icon={CalendarClock}
+              title="Nothing due today"
+              hint="No follow-ups are overdue or scheduled for the rest of today."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {(data?.followUps ?? []).map((f) => (
+                <li key={f.id} className="flex items-start gap-3 px-5 py-3">
+                  <span aria-hidden className="mt-0.5 text-base leading-none">
+                    {f.country ? countryFlag(f.country) : "🏳️"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium text-foreground">
+                      {f.patientName}
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {[f.purpose, f.channel].filter(Boolean).join(" · ") || "Follow-up"}
+                    </div>
+                  </div>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "h-5 shrink-0 px-2 text-[11px] font-semibold",
+                      f.bucket === "overdue"
+                        ? "border-destructive/20 bg-destructive/10 text-destructive"
+                        : "border-warning/30 bg-warning/10 text-warning",
+                    )}
+                  >
+                    {f.bucket === "overdue"
+                      ? `${formatDistanceToNow(new Date(f.dueAt))} late`
+                      : new Date(f.dueAt).toLocaleTimeString([], {
+                          hour: "numeric",
+                          minute: "2-digit",
+                        })}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
         </Widget>
       </div>
 
-      <div className="mt-6 grid gap-4 xl:grid-cols-3">
+      <div className="mt-6">
         <Widget
-          title="Active Cases"
-          description="Cases requiring coordination action"
-          className="xl:col-span-2"
+          title="Newest Leads"
+          description="Most recent open enquiries"
+          contentClassName="p-0"
           actions={
-            <Button variant="ghost" size="sm">
-              See all
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/leads">See all</Link>
             </Button>
           }
-          contentClassName="p-0"
         >
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Patient</TableHead>
-                  <TableHead>Country</TableHead>
-                  <TableHead>Hospital</TableHead>
-                  <TableHead>Coordinator</TableHead>
-                  <TableHead>Stage</TableHead>
-                  <TableHead>Next Action</TableHead>
-                  <TableHead>Priority</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {[
-                  {
-                    name: "Ahmed Al-Mansoori",
-                    country: "UAE",
-                    hospital: "Aster Medcity",
-                    coordinator: { name: "Anjali R.", initials: "AR" },
-                    stage: "Treatment Journey",
-                    next: "Daily progress note",
-                    priority: "High" as Priority,
-                    status: "On Track",
-                    statusTone: "success" as const,
-                  },
-                  {
-                    name: "Fatima Al-Sayed",
-                    country: "KSA",
-                    hospital: "Amrita Hospital",
-                    coordinator: { name: "Rahul M.", initials: "RM" },
-                    stage: "Hospital Opinion",
-                    next: "Chase Dr. Suresh reply",
-                    priority: "Critical" as Priority,
-                    status: "Waiting",
-                    statusTone: "warning" as const,
-                  },
-                  {
-                    name: "Yousef Al-Rashidi",
-                    country: "Kuwait",
-                    hospital: "VPS Lakeshore",
-                    coordinator: { name: "Sneha P.", initials: "SP" },
-                    stage: "Travel Planning",
-                    next: "Confirm visa documents",
-                    priority: "Medium" as Priority,
-                    status: "In Progress",
-                    statusTone: "info" as const,
-                  },
-                  {
-                    name: "Mariam Hassan",
-                    country: "Oman",
-                    hospital: "KIMS Health",
-                    coordinator: { name: "Anjali R.", initials: "AR" },
-                    stage: "Proposal Sent",
-                    next: "Follow up on decision",
-                    priority: "Low" as Priority,
-                    status: "Awaiting Reply",
-                    statusTone: "muted" as const,
-                  },
-                ].map((p) => (
-                  <TableRow key={p.name}>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarFallback className="bg-muted text-xs font-medium">
-                            {p.name
-                              .split(" ")
-                              .map((s) => s[0])
-                              .slice(0, 2)
-                              .join("")}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="font-medium text-foreground">{p.name}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                        <span aria-hidden className="text-base leading-none">
-                          {countryFlag(p.country)}
-                        </span>
-                        {p.country}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{p.hospital}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Avatar className="h-6 w-6">
-                          <AvatarFallback className="bg-primary/10 text-[10px] font-semibold text-primary">
-                            {p.coordinator.initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="text-xs text-muted-foreground">
-                          {p.coordinator.name}
-                        </span>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="secondary" className="font-normal">
-                        {p.stage}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="max-w-[180px] truncate text-sm text-foreground">
-                      {p.next}
-                    </TableCell>
-                    <TableCell>
-                      <PriorityBadge level={p.priority} />
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1.5 text-xs font-medium",
-                          p.statusTone === "success" && "text-success",
-                          p.statusTone === "warning" && "text-warning",
-                          p.statusTone === "info" && "text-info",
-                          p.statusTone === "muted" && "text-muted-foreground",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "h-1.5 w-1.5 rounded-full",
-                            p.statusTone === "success" && "bg-success",
-                            p.statusTone === "warning" && "bg-warning animate-pulse",
-                            p.statusTone === "info" && "bg-info",
-                            p.statusTone === "muted" && "bg-muted-foreground/50",
-                          )}
-                        />
-                        {p.status}
-                      </span>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </Widget>
-
-        <Widget title="System Health" description="Platform & integrations">
-          <ul className="space-y-3">
-            {[
-              { label: "Lead intake API", status: "Operational", tone: "success" },
-              { label: "Hospital sync", status: "Operational", tone: "success" },
-              { label: "Document vault", status: "Operational", tone: "success" },
-              { label: "WhatsApp gateway", status: "Degraded", tone: "warning" },
-            ].map((s) => (
-              <li
-                key={s.label}
-                className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5"
-              >
-                <div className="flex items-center gap-2.5">
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      s.tone === "success" ? "bg-success" : "bg-warning"
-                    } ${s.tone === "warning" ? "animate-pulse" : ""}`}
-                  />
-                  <span className="text-sm text-foreground">{s.label}</span>
-                </div>
-                <span
-                  className={`text-xs font-medium ${
-                    s.tone === "success" ? "text-success" : "text-warning"
-                  }`}
-                >
-                  {s.status}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-5 rounded-xl border border-border bg-muted/30 p-4">
-            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-              <Activity className="h-4 w-4 text-primary" />
-              Uptime · last 30 days
+          {loading ? (
+            <div className="space-y-3 p-5">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-10 w-full" />
+              ))}
             </div>
-            <div className="mt-2 font-numeric text-2xl font-semibold text-foreground">
-              99.98%
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Riayah platform is performing within SLA.
-            </p>
-          </div>
+          ) : (data?.recentLeads ?? []).length === 0 ? (
+            <EmptyState
+              icon={Inbox}
+              title="No open leads"
+              hint="When a new enquiry arrives it will show up here."
+            />
+          ) : (
+            <ul className="divide-y divide-border">
+              {(data?.recentLeads ?? []).map((lead) => (
+                <li key={lead.caseId} className="flex items-center gap-3 px-5 py-3">
+                  <span aria-hidden className="text-base leading-none">
+                    {lead.country ? countryFlag(lead.country) : "🏳️"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium text-foreground">
+                      {lead.patientName}
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">
+                      {[lead.caseNumber, lead.country, lead.source?.replace(/_/g, " ")]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {formatDistanceToNow(new Date(lead.createdAt), { addSuffix: true })}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Widget>
       </div>
     </>

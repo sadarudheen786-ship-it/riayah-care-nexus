@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Calendar,
   ChevronDown,
@@ -7,12 +10,9 @@ import {
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  RefreshCw,
   Search,
   Settings,
   Sun,
-  LifeBuoy,
-  Globe,
   Command as CommandIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,9 @@ import { GlobalSearch } from "./GlobalSearch";
 import { NotificationsMenu } from "./NotificationsMenu";
 import { QuickActions } from "./QuickActions";
 import { cn } from "@/lib/utils";
+import { useSignOut } from "@/hooks/use-sign-out";
+import { getMyProfile } from "@/lib/me.functions";
+import { initialsFor, roleLabel } from "@/lib/dashboard";
 
 interface Props {
   collapsed: boolean;
@@ -48,14 +51,22 @@ function greetingFor(hour: number) {
 export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
   const { theme, toggleTheme } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
-  const [lang, setLang] = useState<"EN" | "AR">("EN");
+  const { signOut, signingOut } = useSignOut();
+  const fetchProfile = useServerFn(getMyProfile);
+  const profileQuery = useQuery({
+    queryKey: ["my-profile"],
+    queryFn: () => fetchProfile(),
+    staleTime: 5 * 60_000,
+  });
+  const profile = profileQuery.data;
+  const displayName = profile?.fullName || profile?.email?.split("@")[0] || null;
+  const firstName = displayName?.split(/\s+/)[0] ?? null;
+  const primaryRole = profile?.isAdmin ? "admin" : profile?.roles[0];
   // Avoid SSR/CSR mismatch: render time-derived strings only after mount.
   const [now, setNow] = useState<Date | null>(null);
-  const [lastSync, setLastSync] = useState<Date | null>(null);
 
   useEffect(() => {
     setNow(new Date());
-    setLastSync(new Date());
     const t = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(t);
   }, []);
@@ -78,12 +89,6 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
         day: "numeric",
         month: "short",
         year: "numeric",
-      })
-    : "";
-  const syncStr = lastSync
-    ? lastSync.toLocaleTimeString("en-US", {
-        hour: "numeric",
-        minute: "2-digit",
       })
     : "";
 
@@ -115,11 +120,9 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
 
         <div className="hidden min-w-0 md:block">
           <div className="font-display text-[15px] font-semibold leading-tight text-foreground">
-            {greet}, Sadarudheen
+            {firstName ? `${greet}, ${firstName}` : greet}
           </div>
-          <div className="text-xs text-muted-foreground">
-            Riayah Care Operations Dashboard
-          </div>
+          <div className="text-xs text-muted-foreground">RiayahCare operations</div>
         </div>
 
         <div className="flex-1" />
@@ -149,46 +152,17 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
           <Search className="h-5 w-5" />
         </Button>
 
-        {/* Date + last sync */}
-        <div className="hidden h-10 items-center gap-3 rounded-xl border border-border bg-background/60 px-3 text-xs font-medium text-muted-foreground xl:flex">
-          <span className="inline-flex items-center gap-1.5">
-            <Calendar className="h-3.5 w-3.5 text-primary" />
-            <span className="font-numeric" suppressHydrationWarning>
-              {dateStr || "—"}
-            </span>
-          </span>
-          <span className="h-3 w-px bg-border" />
-          <span
-            className="inline-flex items-center gap-1.5"
-            title="Last data sync"
-            suppressHydrationWarning
-          >
-            <RefreshCw className="h-3.5 w-3.5 text-success" />
-            <span className="font-numeric">Synced {syncStr || "—"}</span>
+        {/* Today's date */}
+        <div className="hidden h-10 items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 text-xs font-medium text-muted-foreground xl:flex">
+          <Calendar className="h-3.5 w-3.5 text-primary" />
+          <span className="font-numeric" suppressHydrationWarning>
+            {dateStr || "—"}
           </span>
         </div>
 
         <QuickActions />
 
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setLang((l) => (l === "EN" ? "AR" : "EN"))}
-          aria-label="Switch language"
-          className="relative"
-        >
-          <Globe className="h-5 w-5" />
-          <span className="absolute -bottom-0.5 -right-0.5 rounded-md bg-primary px-1 text-[9px] font-bold text-primary-foreground">
-            {lang}
-          </span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleTheme}
-          aria-label="Toggle theme"
-        >
+        <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
           {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
         </Button>
 
@@ -204,35 +178,43 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
             >
               <Avatar className="h-9 w-9 border border-border">
                 <AvatarFallback className="bg-primary text-primary-foreground font-display font-semibold text-sm">
-                  SD
+                  {initialsFor(displayName)}
                 </AvatarFallback>
               </Avatar>
               <div className="hidden text-left lg:block">
-                <div className="text-[13px] font-semibold leading-tight text-foreground">
-                  Sadarudheen
+                <div className="max-w-[160px] truncate text-[13px] font-semibold leading-tight text-foreground">
+                  {displayName ?? "…"}
                 </div>
-                <div className="flex items-center gap-1">
-                  <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
-                    CEO
-                  </Badge>
-                </div>
+                {primaryRole && (
+                  <div className="flex items-center gap-1">
+                    <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">
+                      {roleLabel(primaryRole)}
+                    </Badge>
+                  </div>
+                )}
               </div>
               <ChevronDown className="hidden h-4 w-4 text-muted-foreground lg:block" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
             <DropdownMenuLabel>
-              <div className="text-sm font-semibold">Sadarudheen</div>
-              <div className="text-xs font-normal text-muted-foreground">
-                ceo@riayahcare.com
-              </div>
+              <div className="truncate text-sm font-semibold">{displayName ?? "Signed in"}</div>
+              {profile?.email && (
+                <div className="truncate text-xs font-normal text-muted-foreground">
+                  {profile.email}
+                </div>
+              )}
+              {profile && profile.roles.length > 0 && (
+                <div className="mt-1 text-[11px] font-normal text-muted-foreground">
+                  {profile.roles.map(roleLabel).join(" · ")}
+                </div>
+              )}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <Settings className="mr-2 h-4 w-4" /> Settings
-            </DropdownMenuItem>
-            <DropdownMenuItem>
-              <LifeBuoy className="mr-2 h-4 w-4" /> Support
+            <DropdownMenuItem asChild>
+              <Link to="/settings">
+                <Settings className="mr-2 h-4 w-4" /> Settings
+              </Link>
             </DropdownMenuItem>
             <DropdownMenuItem onClick={toggleTheme}>
               {theme === "dark" ? (
@@ -243,8 +225,12 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
               {theme === "dark" ? "Light mode" : "Dark mode"}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-destructive focus:text-destructive">
-              <LogOut className="mr-2 h-4 w-4" /> Log out
+            <DropdownMenuItem
+              className="text-destructive focus:text-destructive"
+              disabled={signingOut}
+              onSelect={() => void signOut()}
+            >
+              <LogOut className="mr-2 h-4 w-4" /> {signingOut ? "Signing out…" : "Log out"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

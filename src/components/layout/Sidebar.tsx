@@ -1,6 +1,4 @@
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
 import {
   LayoutDashboard,
   Radar,
@@ -29,41 +27,92 @@ import {
 import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
-import { toast } from "sonner";
+import { useSignOut } from "@/hooks/use-sign-out";
+
+/**
+ * Set to `true` to show the modules that are parked while the core spine
+ * (Leads → Patients → Opinions → Proposals → Finance + Follow-ups) is built.
+ * Hidden modules stay reachable by URL; they are only left out of the menu.
+ */
+const SHOW_PARKED_MODULES = false;
 
 interface NavItem {
   label: string;
   to: string;
   icon: LucideIcon;
   group: "Workspace" | "Intelligence" | "Operations" | "System";
+  /** Parked modules are hidden unless SHOW_PARKED_MODULES is true. */
+  parked?: boolean;
 }
 
-const NAV: NavItem[] = [
+const ALL_NAV: NavItem[] = [
   { label: "Dashboard", to: "/", icon: LayoutDashboard, group: "Workspace" },
-  { label: "Executive Command Center", to: "/command-center", icon: Radar, group: "Workspace" },
+  {
+    label: "Executive Command Center",
+    to: "/command-center",
+    icon: Radar,
+    group: "Workspace",
+    parked: true,
+  },
   { label: "Lead Management", to: "/leads", icon: UserPlus, group: "Workspace" },
   { label: "Patients", to: "/patients", icon: Users, group: "Workspace" },
-  { label: "Case Workspace", to: "/case-workspace", icon: FolderKanban, group: "Workspace" },
+  {
+    label: "Case Workspace",
+    to: "/case-workspace",
+    icon: FolderKanban,
+    group: "Workspace",
+    parked: true,
+  },
+  {
+    label: "Hospital Opinions",
+    to: "/hospital-opinions",
+    icon: MessageSquareQuote,
+    group: "Workspace",
+  },
 
-  { label: "Medical Intelligence", to: "/medical-intelligence", icon: Brain, group: "Intelligence" },
-  { label: "Disease Engine", to: "/disease-engine", icon: Activity, group: "Intelligence" },
-  { label: "Hospitals", to: "/hospitals", icon: Building2, group: "Intelligence" },
-  { label: "Doctors", to: "/doctors", icon: Stethoscope, group: "Intelligence" },
-  { label: "Hospital Opinions", to: "/hospital-opinions", icon: MessageSquareQuote, group: "Intelligence" },
+  {
+    label: "Medical Intelligence",
+    to: "/medical-intelligence",
+    icon: Brain,
+    group: "Intelligence",
+    parked: true,
+  },
+  {
+    label: "Disease Engine",
+    to: "/disease-engine",
+    icon: Activity,
+    group: "Intelligence",
+    parked: true,
+  },
+  { label: "Hospitals", to: "/hospitals", icon: Building2, group: "Intelligence", parked: true },
+  { label: "Doctors", to: "/doctors", icon: Stethoscope, group: "Intelligence", parked: true },
 
   { label: "Proposal Center", to: "/proposals", icon: FileText, group: "Operations" },
   { label: "Follow-ups", to: "/follow-ups", icon: CalendarClock, group: "Operations" },
   { label: "Finance", to: "/finance", icon: Wallet, group: "Operations" },
-  { label: "Reports", to: "/reports", icon: BarChart3, group: "Operations" },
-  { label: "Documents", to: "/documents", icon: Files, group: "Operations" },
-  { label: "Communication", to: "/communication", icon: MessagesSquare, group: "Operations" },
+  { label: "Reports", to: "/reports", icon: BarChart3, group: "Operations", parked: true },
+  { label: "Documents", to: "/documents", icon: Files, group: "Operations", parked: true },
+  {
+    label: "Communication",
+    to: "/communication",
+    icon: MessagesSquare,
+    group: "Operations",
+    parked: true,
+  },
 
-  { label: "Administration", to: "/administration", icon: ShieldCheck, group: "System" },
-  { label: "Automation Engine", to: "/automation", icon: Workflow, group: "System" },
+  {
+    label: "Administration",
+    to: "/administration",
+    icon: ShieldCheck,
+    group: "System",
+    parked: true,
+  },
+  { label: "Automation Engine", to: "/automation", icon: Workflow, group: "System", parked: true },
   { label: "Integration Hub", to: "/integrations", icon: Plug, group: "System" },
   { label: "Settings", to: "/settings", icon: Settings, group: "System" },
 ];
+
+const NAV = ALL_NAV.filter((item) => SHOW_PARKED_MODULES || !item.parked);
 
 const GROUPS: NavItem["group"][] = ["Workspace", "Intelligence", "Operations", "System"];
 
@@ -76,25 +125,7 @@ interface Props {
 
 export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null }: Props) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [signingOut, setSigningOut] = useState(false);
-
-  async function handleSignOut() {
-    if (signingOut) return;
-    setSigningOut(true);
-    await queryClient.cancelQueries();
-    queryClient.clear();
-
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      toast.error("Unable to sign out. Please try again.");
-      setSigningOut(false);
-      return;
-    }
-
-    await navigate({ to: "/login", replace: true });
-  }
+  const { signOut, signingOut } = useSignOut();
 
   return (
     <>
@@ -150,6 +181,7 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
           <nav className="px-2 py-4">
             {GROUPS.map((group) => {
               const items = NAV.filter((n) => n.group === group);
+              if (items.length === 0) return null;
               return (
                 <div key={group} className="mb-4">
                   {!collapsed && (
@@ -170,8 +202,7 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
                             className={cn(
                               "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200",
                               "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                              active &&
-                                "bg-sidebar-accent text-sidebar-primary shadow-sm",
+                              active && "bg-sidebar-accent text-sidebar-primary shadow-sm",
                               collapsed && "lg:justify-center lg:px-2",
                             )}
                             title={collapsed ? item.label : undefined}
@@ -199,31 +230,7 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
 
         {/* Footer */}
         <div className="space-y-3 border-t border-sidebar-border p-3">
-          {collapsed ? (
-            <div
-              className="mx-auto h-2 w-2 rounded-full bg-success animate-pulse"
-              title="All systems operational"
-              aria-label="All systems operational"
-            />
-          ) : (
-            <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/40 p-3">
-              <div className="flex items-center justify-between">
-                <span className="font-display text-xs font-semibold text-sidebar-foreground">
-                  RiayahOS
-                </span>
-                <span className="font-numeric text-[10px] text-muted-foreground">
-                  v1.0
-                </span>
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <span className="h-2 w-2 rounded-full bg-success animate-pulse" />
-                <span className="text-[11px] font-medium text-sidebar-foreground">
-                  All systems operational
-                </span>
-              </div>
-            </div>
-          )}
-          <div className="flex items-center gap-2 border-t border-sidebar-border pt-3">
+          <div className="flex items-center gap-2">
             {!collapsed && (
               <div className="min-w-0 flex-1">
                 <div className="text-[10px] font-semibold uppercase text-muted-foreground">
@@ -241,7 +248,7 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
               variant="ghost"
               size={collapsed ? "icon" : "sm"}
               className={cn("shrink-0 text-muted-foreground", !collapsed && "ml-auto")}
-              onClick={() => void handleSignOut()}
+              onClick={() => void signOut()}
               disabled={signingOut}
               aria-label={userEmail ? `Sign out ${userEmail}` : "Sign out"}
               title={collapsed ? `Sign out${userEmail ? ` · ${userEmail}` : ""}` : undefined}
