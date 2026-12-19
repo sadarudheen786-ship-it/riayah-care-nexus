@@ -118,11 +118,11 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
           )}
         </Button>
 
-        <div className="hidden min-w-0 md:block">
-          <div className="font-display text-[15px] font-semibold leading-tight text-foreground">
+        <div className="hidden min-w-0 shrink lg:block">
+          <div className="truncate font-display text-[15px] font-semibold leading-tight text-foreground">
             {firstName ? `${greet}, ${firstName}` : greet}
           </div>
-          <div className="text-xs text-muted-foreground">RiayahCare operations</div>
+          <div className="truncate text-xs text-muted-foreground">RiayahCare operations</div>
         </div>
 
         <div className="flex-1" />
