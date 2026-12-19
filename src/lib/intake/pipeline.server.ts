@@ -20,11 +20,12 @@ import {
 } from "./types";
 import {
   aiErrorMessage,
-  aiKey,
+  aiAvailable,
   assessLead,
   extractEnquiryFields,
   transcribeAudio,
-  transcriptionKey,
+  transcriptionAvailable,
+  transcriptionUnavailableNote,
   type ExtractedField,
 } from "./ai.server";
 import { base64ToBytes } from "./bytes";
@@ -436,7 +437,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
         caseId: seen.case_id,
         status: "duplicate_ignored",
         duplicateOfEventId: seen.id,
-        aiAvailable: !!aiKey(),
+        aiAvailable: aiAvailable(),
         notes: ["Event already processed — ignored."],
       };
     }
@@ -479,7 +480,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
       caseId: winner?.case_id ?? null,
       status: "duplicate_ignored",
       duplicateOfEventId: winner?.id ?? null,
-      aiAvailable: !!aiKey(),
+      aiAvailable: aiAvailable(),
       notes: ["Event already processed — ignored."],
     };
   }
@@ -521,7 +522,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
 
     /* 4. Voice transcription ---------------------------------------- */
     let transcript: string | null = null;
-    if (input.media?.kind === "audio" && mediaBytes && !transcriptionKey()) {
+    if (input.media?.kind === "audio" && mediaBytes && !transcriptionAvailable()) {
       // No transcription provider configured: keep the voice note, transcribe later.
       await admin.from("voice_transcripts").insert({
         intake_event_id: intakeEventId,
@@ -529,7 +530,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
         audio_mime_type: input.media.mimeType,
         duration_seconds: input.media.durationSeconds ?? null,
         status: "pending",
-        error_message: "Transcription pending: OPENAI_API_KEY is not set.",
+        error_message: transcriptionUnavailableNote(),
       });
       notes.push("Voice note stored; transcription pending.");
     } else if (input.media?.kind === "audio" && mediaBytes) {
@@ -879,7 +880,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
       communicationId,
       personCreated: identity.created,
       caseCreated,
-      aiAvailable: !!aiKey(),
+      aiAvailable: aiAvailable(),
       notes,
     };
   } catch (error) {

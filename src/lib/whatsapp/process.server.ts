@@ -8,23 +8,31 @@
  *
  * It runs only for messages seen for the first time (the intake ignores repeated
  * WhatsApp message ids), so AI never runs twice for one delivery. Every step
- * records its outcome on the attachment, so anything cut short can be retried.
+ * records its outcome on the attachment (or, for text, on the intake event), so
+ * anything cut short can be retried. When the daily free AI limit is hit, the
+ * reading stays "pending" and `retryPendingAi` (run by the Worker's cron) picks
+ * it up later.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
+  aiAvailable,
   aiErrorMessage,
-  aiKey,
+  aiUnavailableNote,
   extractReport,
+  retryLaterReason,
   transcribeAudio,
-  transcriptionKey,
+  transcriptionAvailable,
+  transcriptionUnavailableNote,
 } from "@/lib/intake/ai.server";
 import { bytesToBase64 } from "@/lib/intake/bytes";
+import { retryLaterNote } from "@/lib/intake/workers-ai";
 import {
   downloadAndStoreAttachment,
   getAttachment,
   readStoredAttachment,
+  untypedDb,
   updateAttachment,
   type StoreResult,
   type WhatsAppAttachmentRow,
@@ -156,8 +164,8 @@ async function readAttachmentWithAi(
       let transcript = earlier?.status === "completed" ? (earlier.transcript ?? null) : null;
 
       if (!transcript) {
-        if (!transcriptionKey()) {
-          const note = "Transcription pending: OPENAI_API_KEY is not set.";
+        if (!transcriptionAvailable()) {
+          const note = transcriptionUnavailableNote();
           if (!earlier) {
             await admin.from("voice_transcripts").insert({
               audio_storage_path: attachment.storage_path,
@@ -203,14 +211,7 @@ async function readAttachmentWithAi(
       if (!isTextWorthReading(transcript)) {
         return setAi(admin, attachment.id, "completed", "Transcribed. Too short for AI reading.");
       }
-      if (!aiKey()) {
-        return setAi(
-          admin,
-          attachment.id,
-          "pending",
-          "AI reading pending: ANTHROPIC_API_KEY is not set.",
-        );
-      }
+      if (!aiAvailable()) return setAi(admin, attachment.id, "pending", aiUnavailableNote());
       const extraction = await extractReport({
         kind: "text",
         text: transcript,
@@ -231,14 +232,7 @@ async function readAttachmentWithAi(
     }
 
     // PDF or photo.
-    if (!aiKey()) {
-      return setAi(
-        admin,
-        attachment.id,
-        "pending",
-        "AI reading pending: ANTHROPIC_API_KEY is not set.",
-      );
-    }
+    if (!aiAvailable()) return setAi(admin, attachment.id, "pending", aiUnavailableNote());
     await updateAttachment(admin, attachment.id, { ai_status: "processing" });
     const documentId = await ensureReportDocument(
       admin,
@@ -270,12 +264,87 @@ async function readAttachmentWithAi(
       extraction.data.contains_medical_information ? null : "No medical information found.",
     );
   } catch (error) {
+    const reason = retryLaterReason(error);
+    if (reason) return setAi(admin, attachment.id, "pending", retryLaterNote(reason));
     return setAi(admin, attachment.id, "failed", `AI reading failed (${aiErrorMessage(error)}).`);
+  }
+}
+
+type TextAiStatus = "pending" | "processing" | "completed" | "failed" | "skipped";
+
+/**
+ * Records the AI status of a text message on its intake event. Migration 0010
+ * adds these columns; until it is applied the update fails quietly and the
+ * message is simply not retried.
+ */
+async function setTextAi(
+  admin: Admin,
+  intakeEventId: string | null,
+  status: TextAiStatus,
+  note: string | null,
+): Promise<void> {
+  if (!intakeEventId) return;
+  await untypedDb(admin)
+    .from("lead_intake_events")
+    .update({ ai_status: status, ai_status_note: note, updated_at: new Date().toISOString() })
+    .eq("id", intakeEventId);
+}
+
+/** Reads a long text message with AI and fills the lead. */
+async function readTextMessageWithAi(
+  admin: Admin,
+  job: {
+    intakeEventId: string | null;
+    caseId: string;
+    communicationId: string | null;
+    text: string | null;
+  },
+): Promise<TextAiStatus | null> {
+  if (!isTextWorthReading(job.text)) return null;
+  if (!aiAvailable()) {
+    await setTextAi(admin, job.intakeEventId, "pending", aiUnavailableNote());
+    return "pending";
+  }
+  await setTextAi(admin, job.intakeEventId, "processing", null);
+  try {
+    const extraction = await extractReport({
+      kind: "text",
+      text: job.text ?? "",
+      source: "patient_message",
+    });
+    if (!extraction) {
+      await setTextAi(admin, job.intakeEventId, "failed", "AI could not read this message.");
+      return "failed";
+    }
+    await applyReportExtraction(admin, {
+      caseId: job.caseId,
+      extraction: extraction.data,
+      model: extraction.model,
+      source: "patient_message",
+      communicationId: job.communicationId,
+    });
+    await setTextAi(admin, job.intakeEventId, "completed", null);
+    return "completed";
+  } catch (error) {
+    const reason = retryLaterReason(error);
+    if (reason) {
+      await setTextAi(admin, job.intakeEventId, "pending", retryLaterNote(reason));
+      return "pending";
+    }
+    console.error("[whatsapp] AI reading of a text message failed.");
+    await setTextAi(
+      admin,
+      job.intakeEventId,
+      "failed",
+      `AI reading failed (${aiErrorMessage(error)}).`,
+    );
+    return "failed";
   }
 }
 
 export type InboundJob = {
   caseId: string;
+  intakeEventId: string | null;
   communicationId: string | null;
   message: ParsedWhatsAppMessage;
   attachment: WhatsAppAttachmentRow | null;
@@ -307,24 +376,12 @@ export async function processInboundWhatsAppMessage(job: InboundJob): Promise<vo
   }
 
   // A long text message may hold the patient's details or history.
-  if (!isTextWorthReading(job.message.text) || !aiKey()) return;
-  try {
-    const extraction = await extractReport({
-      kind: "text",
-      text: job.message.text ?? "",
-      source: "patient_message",
-    });
-    if (!extraction) return;
-    await applyReportExtraction(admin, {
-      caseId: job.caseId,
-      extraction: extraction.data,
-      model: extraction.model,
-      source: "patient_message",
-      communicationId: job.communicationId,
-    });
-  } catch {
-    console.error("[whatsapp] AI reading of a text message failed.");
-  }
+  await readTextMessageWithAi(admin, {
+    intakeEventId: job.intakeEventId,
+    caseId: job.caseId,
+    communicationId: job.communicationId,
+    text: job.message.text,
+  });
 }
 
 export type RetryOutcome = {
@@ -400,4 +457,85 @@ export async function retryWhatsAppAttachment(attachmentId: string): Promise<Ret
     ok: ai.aiStatus === "completed",
     message: ai.message,
   };
+}
+
+/** A reading left "processing" this long was cut short (the Worker stopped) and is retried. */
+const STALE_PROCESSING_MS = 30 * 60_000;
+
+export type PendingRetryResult = {
+  kind: "attachment" | "text" | "none";
+  status: string;
+  message: string;
+};
+
+type PendingRow = { id: string; updated_at: string };
+type PendingEventRow = PendingRow & {
+  case_id: string | null;
+  communication_id: string | null;
+  raw_content: string | null;
+};
+
+/**
+ * Retries one WhatsApp file or text message whose AI reading is still pending
+ * (daily free limit, busy service, AI not configured yet) or was cut short. Run
+ * by the Worker's cron; one item per run keeps each run well inside the
+ * Workers subrequest limit. Items are taken least-recently-tried first, so one
+ * that stays pending never blocks the others.
+ */
+export async function retryPendingAi(): Promise<PendingRetryResult> {
+  if (!aiAvailable() && !transcriptionAvailable()) {
+    return { kind: "none", status: "skipped", message: "AI is not configured." };
+  }
+  const admin = await adminClient();
+  const db = untypedDb(admin);
+  const staleBefore = new Date(Date.now() - STALE_PROCESSING_MS).toISOString();
+  const waiting = `ai_status.eq.pending,and(ai_status.eq.processing,updated_at.lt.${staleBefore})`;
+
+  const [attachmentQuery, eventQuery] = await Promise.all([
+    db
+      .from("lead_intake_attachments")
+      .select("id, updated_at")
+      .eq("download_status", "stored")
+      .or(waiting)
+      .order("updated_at", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    db
+      .from("lead_intake_events")
+      .select("id, updated_at, case_id, communication_id, raw_content")
+      .eq("provider", PROVIDER)
+      .or(waiting)
+      .order("updated_at", { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  // A query error (e.g. migration 0009/0010 not applied yet) means nothing to retry there.
+  const attachment = attachmentQuery.error ? null : (attachmentQuery.data as PendingRow | null);
+  const event = eventQuery.error ? null : (eventQuery.data as PendingEventRow | null);
+
+  if (attachment && (!event || attachment.updated_at <= event.updated_at)) {
+    // A reading cut short is reset to pending so the retry runs it again.
+    await updateAttachment(admin, attachment.id, { ai_status: "pending" });
+    const outcome = await retryWhatsAppAttachment(attachment.id);
+    return { kind: "attachment", status: outcome.aiStatus ?? "unknown", message: outcome.message };
+  }
+
+  if (event) {
+    if (!event.case_id) {
+      await setTextAi(admin, event.id, "skipped", "No lead linked to this message.");
+      return { kind: "text", status: "skipped", message: "No lead linked." };
+    }
+    const status =
+      (await readTextMessageWithAi(admin, {
+        intakeEventId: event.id,
+        caseId: event.case_id,
+        communicationId: event.communication_id,
+        text: event.raw_content,
+      })) ?? "skipped";
+    if (status === "skipped")
+      await setTextAi(admin, event.id, "skipped", "Too short for AI reading.");
+    return { kind: "text", status, message: `Text message AI reading: ${status}.` };
+  }
+
+  return { kind: "none", status: "idle", message: "Nothing waiting for AI." };
 }

@@ -20,9 +20,13 @@ import {
 import { base64ToBytes, bytesToBase64 } from "./bytes";
 
 describe("buildClaudeRequest", () => {
-  it("sends structured output, effort and the default fallback for the default model", () => {
+  it("defaults to a cheaper Claude model than Opus", () => {
+    assert.equal(DEFAULT_AI_MODEL, "claude-haiku-5-5");
+  });
+
+  it("sends structured output, effort and the default fallback for models that support it", () => {
     const { headers, body } = buildClaudeRequest({
-      model: DEFAULT_AI_MODEL,
+      model: "claude-sonnet-5-5",
       system: "sys",
       content: "hello",
       jsonSchema: { type: "object" },

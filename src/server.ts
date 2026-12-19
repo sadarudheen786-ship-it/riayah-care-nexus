@@ -2,6 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { isInternalJobRequest } from "./lib/internal-jobs";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -37,8 +38,20 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
+/** The cron's AI retry job (only the in-process cron request carries the one-time token). */
+async function runInternalJob(): Promise<Response> {
+  try {
+    const { retryPendingAi } = await import("./lib/whatsapp/process.server");
+    return Response.json(await retryPendingAi());
+  } catch {
+    console.error("[cron] the AI retry job failed.");
+    return Response.json({ ok: false }, { status: 500 });
+  }
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    if (isInternalJobRequest(request)) return runInternalJob();
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

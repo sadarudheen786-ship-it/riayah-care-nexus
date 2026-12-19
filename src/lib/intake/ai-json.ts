@@ -8,7 +8,7 @@ import type { z } from "zod";
 
 export const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
 export const ANTHROPIC_VERSION = "2026-10-21";
-export const DEFAULT_AI_MODEL = "claude-opus-5-5";
+export const DEFAULT_AI_MODEL = "claude-haiku-5-5";
 export const SERVER_FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 /** Models that accept the server-side `fallbacks: "default"` option. */

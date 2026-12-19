@@ -124,6 +124,7 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
           backgroundJobs.push(() =>
             processInboundWhatsAppMessage({
               caseId,
+              intakeEventId: intake.intakeEventId ?? null,
               communicationId: intake.communicationId ?? null,
               message,
               attachment,

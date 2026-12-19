@@ -1,17 +1,23 @@
 /**
- * Server-only AI helpers for the lead intake engine.
+ * Server-only AI helpers for the lead intake engine. The provider is chosen by
+ * `AI_PROVIDER`, and every helper returns the same zod-validated JSON for both:
  *
- * - Documents, images and text: Anthropic Claude Messages API over `fetch`
- *   (secret `ANTHROPIC_API_KEY`, model from `AI_MODEL`).
- * - Voice notes: OpenAI transcription over `fetch` (secret `OPENAI_API_KEY`).
+ * - "workers" (default): Cloudflare Workers AI through the Worker's `AI` binding
+ *   (no key). Reports, photos and text go to a vision/JSON model; voice notes to
+ *   Whisper. See workers-ai.server.ts.
+ * - "anthropic": the Claude Messages API over `fetch` (secret `ANTHROPIC_API_KEY`,
+ *   model `AI_MODEL`, default Claude Haiku). Voice notes use OpenAI transcription
+ *   (`OPENAI_API_KEY`) when set, otherwise Whisper on Workers AI.
  *
  * Keys never leave the server and are never logged. Every helper returns `null`
  * (never fabricated data) when AI is unavailable, so intake still records the
  * genuine enquiry. Provider failures throw `AiProviderError` with a short,
- * non-sensitive message that callers store as a status note.
+ * non-sensitive message; the daily free limit and busy services are marked
+ * `retryLater` so callers keep the extraction "pending" for the automatic retry.
  */
 
 import type { z } from "zod";
+import { AiProviderError } from "./ai-errors";
 import {
   ANTHROPIC_MESSAGES_URL,
   DEFAULT_AI_MODEL,
@@ -22,6 +28,17 @@ import {
   validateModelJson,
   type ClaudeContentBlock,
 } from "./ai-json";
+import { isRetryLaterStatus, parseAiProvider, type AiProviderName } from "./workers-ai";
+import {
+  workersAiBinding,
+  workersAiModel,
+  workersJson,
+  workersTranscribe,
+  type AiPart,
+} from "./workers-ai.server";
+
+export { AiProviderError, retryLaterReason } from "./ai-errors";
+export type { AiPart } from "./workers-ai.server";
 import {
   documentExtractionSchema,
   enquiryExtractionJsonSchema,
@@ -38,32 +55,52 @@ const OPENAI_TRANSCRIBE_URL = "https://api.openai.com/v1/audio/transcriptions";
 const DEFAULT_TRANSCRIBE_MODEL = "gpt-4o-transcribe";
 const REQUEST_TIMEOUT_MS = 120_000;
 
-export class AiProviderError extends Error {
-  status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-    this.name = "AiProviderError";
-  }
-}
-
 function env(name: string): string | null {
   const value = process.env[name]?.trim();
   return value ? value : null;
 }
 
-/** The Claude API key, or null when AI reading is not configured. */
-export function aiKey(): string | null {
-  return env("ANTHROPIC_API_KEY");
+/** The selected provider: `AI_PROVIDER=anthropic`, otherwise Workers AI. */
+export function aiProvider(): AiProviderName {
+  return parseAiProvider(env("AI_PROVIDER"));
 }
 
+/** True when the selected provider can read messages, reports and photos. */
+export function aiAvailable(): boolean {
+  return aiProvider() === "anthropic" ? !!env("ANTHROPIC_API_KEY") : !!workersAiBinding();
+}
+
+/** Status note for an extraction waiting because the selected provider is not configured. */
+export function aiUnavailableNote(): string {
+  return aiProvider() === "anthropic"
+    ? "AI reading pending: ANTHROPIC_API_KEY is not set."
+    : "AI reading pending: the Workers AI binding (AI) is not available here.";
+}
+
+/** The model the selected provider uses for reading. */
 export function aiModel(): string {
-  return env("AI_MODEL") ?? DEFAULT_AI_MODEL;
+  return aiProvider() === "anthropic" ? (env("AI_MODEL") ?? DEFAULT_AI_MODEL) : workersAiModel();
 }
 
-/** The OpenAI key used for voice-note transcription, or null when not configured. */
-export function transcriptionKey(): string | null {
-  return env("OPENAI_API_KEY");
+type Transcriber = "openai" | "workers";
+
+/** Which transcription service to use: the selected provider's first, the other as fallback. */
+function transcriber(): Transcriber | null {
+  const openai = !!env("OPENAI_API_KEY");
+  const workers = !!workersAiBinding();
+  if (aiProvider() === "anthropic") return openai ? "openai" : workers ? "workers" : null;
+  return workers ? "workers" : openai ? "openai" : null;
+}
+
+/** True when voice notes can be transcribed. */
+export function transcriptionAvailable(): boolean {
+  return transcriber() !== null;
+}
+
+export function transcriptionUnavailableNote(): string {
+  return aiProvider() === "anthropic"
+    ? "Transcription pending: OPENAI_API_KEY is not set."
+    : "Transcription pending: the Workers AI binding (AI) is not available here.";
 }
 
 /** A short, safe description of any error thrown by these helpers. */
@@ -73,19 +110,52 @@ export function aiErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message.slice(0, 300) : "Unknown AI error";
 }
 
+type AiJsonParams<T> = {
+  system: string;
+  content: string | AiPart[];
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>;
+  jsonSchema?: Record<string, unknown>;
+  maxTokens?: number;
+};
+
+/**
+ * Asks the selected provider for JSON matching `schema`. Returns null when AI is
+ * not configured, the input cannot be read, the model declines, or no valid JSON
+ * came back after a retry.
+ */
+export async function aiJson<T>(
+  params: AiJsonParams<T>,
+): Promise<{ data: T; model: string } | null> {
+  const parts: AiPart[] =
+    typeof params.content === "string" ? [{ type: "text", text: params.content }] : params.content;
+  if (aiProvider() === "workers") return workersJson({ ...params, parts });
+
+  const blocks: ClaudeContentBlock[] = [];
+  for (const part of parts) {
+    if (part.type === "text") {
+      blocks.push({ type: "text", text: part.text });
+      continue;
+    }
+    const block = fileContentBlock(part.mimeType, part.base64);
+    if (!block) return null;
+    blocks.push(block);
+  }
+  return claudeJson({ ...params, content: blocks });
+}
+
 /**
  * Asks Claude for JSON matching `schema`. Retries once when the reply is not
  * valid JSON for the schema. Returns null when no key is set, when the model
  * declines, or when both attempts are invalid.
  */
-export async function claudeJson<T>(params: {
+async function claudeJson<T>(params: {
   system: string;
-  content: string | ClaudeContentBlock[];
+  content: ClaudeContentBlock[];
   schema: z.ZodType<T, z.ZodTypeDef, unknown>;
   jsonSchema?: Record<string, unknown>;
   maxTokens?: number;
 }): Promise<{ data: T; model: string } | null> {
-  const key = aiKey();
+  const key = env("ANTHROPIC_API_KEY");
   if (!key) return null;
 
   const model = aiModel();
@@ -110,6 +180,7 @@ export async function claudeJson<T>(params: {
       throw new AiProviderError(
         response.status,
         providerErrorMessage(payload, response.statusText || "Claude request failed"),
+        isRetryLaterStatus(response.status) ? "busy" : null,
       );
     }
 
@@ -147,7 +218,7 @@ export async function extractEnquiryFields(text: string): Promise<{
   model: string;
 } | null> {
   if (!text.trim()) return null;
-  const result = await claudeJson({
+  const result = await aiJson({
     system: EXTRACTION_SYSTEM,
     content: `Patient message:\n"""\n${text.slice(0, 12000)}\n"""`,
     schema: enquiryExtractionSchema,
@@ -187,13 +258,16 @@ const AUDIO_EXTENSIONS: Record<string, string> = {
   "audio/amr": "amr",
 };
 
+/** Transcribes a voice note (Whisper on Workers AI or OpenAI). Null when unavailable or silent. */
 export async function transcribeAudio(
   bytes: Uint8Array,
   mimeType: string,
   fileName = "voice-note",
 ): Promise<{ transcript: string; model: string } | null> {
-  const key = transcriptionKey();
-  if (!key) return null;
+  const service = transcriber();
+  if (service === "workers") return workersTranscribe(bytes);
+  const key = env("OPENAI_API_KEY");
+  if (service !== "openai" || !key) return null;
 
   const model = env("OPENAI_TRANSCRIBE_MODEL") ?? DEFAULT_TRANSCRIBE_MODEL;
   const ext = AUDIO_EXTENSIONS[mimeType.split(";")[0].trim().toLowerCase()] ?? "ogg";
@@ -216,6 +290,7 @@ export async function transcribeAudio(
     throw new AiProviderError(
       response.status,
       providerErrorMessage(payload, response.statusText || "Transcription failed"),
+      isRetryLaterStatus(response.status) ? "busy" : null,
     );
   }
 
@@ -266,13 +341,14 @@ export async function extractDocument(params: {
   confidence: number | null;
   model: string;
 } | null> {
-  const file = fileContentBlock(params.mimeType, params.base64);
-  if (!file) return null;
   const instruction = `Expected structure for a ${params.processor.replace(/_/g, " ")}: ${DOC_SCHEMAS[params.processor]}`;
 
-  const result = await claudeJson({
+  const result = await aiJson({
     system: DOC_SYSTEM,
-    content: [file, { type: "text", text: instruction }],
+    content: [
+      { type: "file", mimeType: params.mimeType, base64: params.base64 },
+      { type: "text", text: instruction },
+    ],
     schema: documentExtractionSchema,
   });
   if (!result) return null;
@@ -315,7 +391,7 @@ export async function assessLead(context: string): Promise<{
   nextBestAction: string | null;
   model: string;
 } | null> {
-  const result = await claudeJson({
+  const result = await aiJson({
     system: TRIAGE_SYSTEM,
     content: context.slice(0, 20000),
     schema: triageSchema,
@@ -371,20 +447,21 @@ export type ReportInput =
 export async function extractReport(
   input: ReportInput,
 ): Promise<{ data: ReportExtraction; model: string } | null> {
-  let content: ClaudeContentBlock[];
+  let content: AiPart[];
   if (input.kind === "file") {
-    const file = fileContentBlock(input.mimeType, input.base64);
-    if (!file) return null;
     const note = input.caption?.trim()
       ? `The patient sent this file on WhatsApp with the caption:\n"""\n${input.caption.slice(0, 2000)}\n"""`
       : "The patient sent this file on WhatsApp without a caption.";
-    content = [file, { type: "text", text: note }];
+    content = [
+      { type: "file", mimeType: input.mimeType, base64: input.base64 },
+      { type: "text", text: note },
+    ];
   } else {
     if (!input.text.trim()) return null;
     const label = input.source === "voice_transcript" ? "Voice note transcript" : "Patient message";
     content = [{ type: "text", text: `${label}:\n"""\n${input.text.slice(0, 12000)}\n"""` }];
   }
-  return claudeJson({
+  return aiJson({
     system: REPORT_SYSTEM,
     content,
     schema: reportExtractionSchema,
