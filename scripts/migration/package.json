@@ -1,0 +1,13 @@
+{
+  "name": "riayahos-migration-tools",
+  "private": true,
+  "type": "module",
+  "description": "One-off tools for moving RiayahOS from Lovable Cloud to its own Supabase project. Not part of the app.",
+  "scripts": {
+    "apply-schema": "node apply-schema.mjs",
+    "compare-schema": "node compare-schema.mjs"
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
+  }
+}
