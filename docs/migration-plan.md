@@ -49,6 +49,8 @@ Legend: **You** = the owner does this in a dashboard. **Claude** = done in code 
 
 ### 3. Copy the data (Claude writes the tool, You run it)
 
+> **Not needed: decided 2026-12-19.** Lovable's database export (`riayah-care-nexus_261219.backup`, PostgreSQL 17, kept outside the repo) was inspected without reading any rows. Across all 89 tables it holds no leads, patients, messages, report files or reference data: only one login with its profile and role, plus Supabase's internal bookkeeping. The owner chose to start fresh: the schema is already built (step 2) and the login is recreated in step 4. The rules below are kept in case data is ever copied later.
+
 - Preferred: a full database dump from Lovable Cloud (if a connection string or backup is available), restored into the new project.
 - Fallback: an export script that signs in as the admin user, reads every table through the API, and downloads every file in `patient-intake` through short-lived signed links. It writes to an encrypted local folder and never logs patient data.
 - **Keep everything real, drop only demo data** (owner's decision, 2026-12-18):
