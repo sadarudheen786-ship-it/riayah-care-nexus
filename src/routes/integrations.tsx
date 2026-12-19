@@ -29,7 +29,14 @@ import { cn } from "@/lib/utils";
 import { ConnectWhatsAppBusiness } from "@/components/integrations/ConnectWhatsAppBusiness";
 import { getN8nLastExecution } from "@/lib/leads.functions";
 
-const N8N_WEBHOOK_URL = "https://riayah-care-nexus.lovable.app/api/public/intake/n8n-lead";
+const N8N_WEBHOOK_PATH = "/api/public/intake/n8n-lead";
+
+/** Full intake URL on whatever address the app is running at (e.g. https://crm.riayahcare.com). */
+function n8nWebhookUrl(): string {
+  return typeof window === "undefined"
+    ? N8N_WEBHOOK_PATH
+    : `${window.location.origin}${N8N_WEBHOOK_PATH}`;
+}
 
 export const Route = createFileRoute("/integrations")({
   head: () => ({
@@ -204,7 +211,7 @@ function IntegrationHub() {
 
   const copyWebhookUrl = async () => {
     try {
-      await navigator.clipboard.writeText(N8N_WEBHOOK_URL);
+      await navigator.clipboard.writeText(n8nWebhookUrl());
       setCopiedWebhook(true);
       window.setTimeout(() => setCopiedWebhook(false), 1800);
     } catch {
@@ -270,7 +277,7 @@ function IntegrationHub() {
           status="disconnected"
           fields={[
             { label: "Connection Status", value: "Not Connected" },
-            { label: "Webhook URL", value: N8N_WEBHOOK_URL },
+            { label: "Webhook URL", value: n8nWebhookUrl() },
             { label: "Active Workflows", value: "0" },
             { label: "Last Execution", value: lastExecution },
           ]}
@@ -346,7 +353,7 @@ function IntegrationHub() {
               icon={Database}
               label="Database"
               status="connected"
-              detail="Primary — Lovable Cloud"
+              detail="Primary — Supabase"
             />
             <HealthCard
               icon={HardDrive}
