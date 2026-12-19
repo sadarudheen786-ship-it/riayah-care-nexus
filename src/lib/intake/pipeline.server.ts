@@ -465,6 +465,24 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
     })
     .select("id")
     .single();
+  if (eventError?.code === "23505" && input.externalEventId && input.provider) {
+    // A concurrent delivery of the same event won the insert: treat this one as a duplicate.
+    const { data: winner } = await admin
+      .from("lead_intake_events")
+      .select("id, person_id, case_id")
+      .eq("provider", input.provider)
+      .eq("external_event_id", input.externalEventId)
+      .maybeSingle();
+    return {
+      intakeEventId: winner?.id ?? "",
+      personId: winner?.person_id ?? null,
+      caseId: winner?.case_id ?? null,
+      status: "duplicate_ignored",
+      duplicateOfEventId: winner?.id ?? null,
+      aiAvailable: !!aiKey(),
+      notes: ["Event already processed — ignored."],
+    };
+  }
   if (eventError) throw eventError;
   const intakeEventId = event.id;
 
@@ -664,7 +682,8 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
 
     /* 9. Conversation history ---------------------------------------- */
     let communicationId: string | null = null;
-    if (corpus.trim() || input.media) {
+    const mediaKind = input.media?.kind ?? input.externalMediaKind ?? null;
+    if (corpus.trim() || mediaKind) {
       const channelMap: Record<string, Database["public"]["Enums"]["comm_channel"]> = {
         whatsapp: "whatsapp",
         email: "email",
@@ -675,8 +694,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
         .insert({
           case_id: caseId,
           person_id: identity.personId,
-          channel:
-            input.media?.kind === "audio" ? "voice_note" : (channelMap[input.channel] ?? "note"),
+          channel: mediaKind === "audio" ? "voice_note" : (channelMap[input.channel] ?? "note"),
           direction: "incoming",
           subject: `Enquiry via ${input.channel.replace(/_/g, " ")}`,
           body: corpus || null,
@@ -856,6 +874,9 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
       status: identity.needsReview ? "needs_review" : "processed",
       needsIdentityReview: identity.needsReview,
       conflicts,
+      communicationId,
+      personCreated: identity.created,
+      caseCreated,
       aiAvailable: !!aiKey(),
       notes,
     };

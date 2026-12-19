@@ -15,6 +15,7 @@ import {
   Inbox,
   Loader2,
   MessageCircle,
+  RotateCcw,
   Search,
   ShieldAlert,
   Sparkles,
@@ -66,11 +67,19 @@ import {
   getLeadDetail,
   getLeadReportSignedUrl,
   overrideLeadPriority,
+  retryLeadAttachment,
   reviewExtractedFact,
   type LeadAiBrief,
   type LeadIntakeAttachment,
   type LeadRow,
 } from "@/lib/leads.functions";
+import { getMyProfile } from "@/lib/me.functions";
+import {
+  attachmentBadges,
+  canRetryAttachment,
+  isAttachmentStored,
+  type AttachmentBadge,
+} from "@/lib/whatsapp/attachment-status";
 
 const priorityTone: Record<string, string> = {
   critical: "bg-destructive/10 text-destructive border-destructive/20",
@@ -718,6 +727,8 @@ function LeadDetailSheet({
   const getReportLink = useServerFn(getLeadReportSignedUrl);
   const override = useServerFn(overrideLeadPriority);
   const review = useServerFn(reviewExtractedFact);
+  const retryAttachment = useServerFn(retryLeadAttachment);
+  const fetchProfile = useServerFn(getMyProfile);
   const [overrideReason, setOverrideReason] = useState("");
   const [overridePriority, setOverridePriority] = useState("high");
   const [openingReportId, setOpeningReportId] = useState<string | null>(null);
@@ -726,6 +737,22 @@ function LeadDetailSheet({
     queryKey: ["lead-detail", lead?.caseId],
     queryFn: () => fetchDetail({ data: { caseId: lead!.caseId } }),
     enabled: Boolean(lead),
+  });
+  const profile = useQuery({
+    queryKey: ["my-profile"],
+    queryFn: () => fetchProfile(),
+    staleTime: 5 * 60_000,
+  });
+
+  const retryMutation = useMutation({
+    mutationFn: (attachmentId: string) => retryAttachment({ data: { attachmentId } }),
+    onSuccess: (outcome) => {
+      if (outcome.downloadStatus === "stored") toast.success(outcome.message);
+      else toast.error(outcome.message);
+      detail.refetch();
+      onChanged();
+    },
+    onError: (e: Error) => toast.error(e.message),
   });
 
   const overrideMutation = useMutation({
@@ -920,6 +947,9 @@ function LeadDetailSheet({
                   attachments={detail.data?.intakeAttachments ?? []}
                   openingReportId={openingReportId}
                   onOpenReport={openReport}
+                  canRetry={profile.data?.isAdmin === true}
+                  retryingId={retryMutation.isPending ? (retryMutation.variables ?? null) : null}
+                  onRetry={(attachmentId) => retryMutation.mutate(attachmentId)}
                 />
                 {(detail.data?.facts.length ?? 0) === 0 ? (
                   <EmptyState
@@ -1191,22 +1221,35 @@ function AiCaseBriefPanel({
   );
 }
 
+const attachmentBadgeTone: Record<AttachmentBadge["tone"], string> = {
+  neutral: "border-border bg-muted text-muted-foreground",
+  warning: "border-warning/30 bg-warning/10 text-warning",
+  danger: "border-destructive/30 bg-destructive/10 text-destructive",
+  success: "border-success/30 bg-success/10 text-success",
+};
+
 function IntakeReports({
   attachments,
   openingReportId,
   onOpenReport,
+  canRetry,
+  retryingId,
+  onRetry,
 }: {
   attachments: LeadIntakeAttachment[];
   openingReportId: string | null;
   onOpenReport: (attachmentId: string, download: boolean) => void;
+  canRetry: boolean;
+  retryingId: string | null;
+  onRetry: (attachmentId: string) => void;
 }) {
   return (
     <section className="surface-card p-4">
       <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-        <FileText className="h-4 w-4 text-primary" /> Private intake reports
+        <FileText className="h-4 w-4 text-primary" /> Private intake files
       </div>
       {attachments.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">No private reports have been received.</p>
+        <p className="mt-2 text-sm text-muted-foreground">No private files have been received.</p>
       ) : (
         <ul className="mt-3 divide-y divide-border">
           {attachments.map((attachment) => (
@@ -1219,17 +1262,53 @@ function IntakeReports({
                   {attachment.file_name}
                 </div>
                 <div className="mt-0.5 text-xs text-muted-foreground">
-                  {titleCase(attachment.attachment_type)} · {attachment.mime_type} ·{" "}
-                  {Math.max(1, Math.round(attachment.size_bytes / 1024))} KB
+                  {titleCase(attachment.attachment_type)} · {attachment.mime_type}
+                  {isAttachmentStored(attachment) &&
+                    ` · ${Math.max(1, Math.round(attachment.size_bytes / 1024))} KB`}
                 </div>
+                {attachmentBadges(attachment).length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {attachmentBadges(attachment).map((badge) => (
+                      <Badge
+                        key={badge.label}
+                        variant="outline"
+                        className={cn("text-[11px]", attachmentBadgeTone[badge.tone])}
+                      >
+                        {badge.label}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+                {attachment.status_note && (
+                  <p className="mt-1 text-xs text-muted-foreground">{attachment.status_note}</p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-2">
+                {canRetry && canRetryAttachment(attachment) && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label={`Retry ${attachment.file_name}`}
+                    title={isAttachmentStored(attachment) ? "Read again with AI" : "Retry download"}
+                    disabled={retryingId === attachment.id}
+                    onClick={() => onRetry(attachment.id)}
+                  >
+                    {retryingId === attachment.id ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <RotateCcw className="h-4 w-4" />
+                    )}
+                    <span className="ml-1.5">
+                      {isAttachmentStored(attachment) ? "Retry AI" : "Retry download"}
+                    </span>
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="outline"
                   aria-label={`View ${attachment.file_name}`}
                   title="Open report"
-                  disabled={openingReportId === attachment.id}
+                  disabled={openingReportId === attachment.id || !isAttachmentStored(attachment)}
                   onClick={() => onOpenReport(attachment.id, false)}
                 >
                   {openingReportId === attachment.id ? (
@@ -1244,7 +1323,7 @@ function IntakeReports({
                   variant="ghost"
                   aria-label={`Download ${attachment.file_name}`}
                   title="Download report"
-                  disabled={openingReportId === attachment.id}
+                  disabled={openingReportId === attachment.id || !isAttachmentStored(attachment)}
                   onClick={() => onOpenReport(attachment.id, true)}
                 >
                   <Download className="h-4 w-4" />

@@ -143,6 +143,11 @@ export type IntakeInput = {
   message?: string | null;
   attribution?: AttributionInput | null;
   media?: IntakeMedia | null;
+  /**
+   * The message carries a file that the channel stores itself (WhatsApp files go
+   * to `lead_intake_attachments`). The conversation history still records it.
+   */
+  externalMediaKind?: "audio" | "document" | "image" | "video" | null;
   rawPayload?: unknown;
   isDemo?: boolean;
   createdBy?: string | null;
@@ -156,6 +161,9 @@ export type IntakeResult = {
   duplicateOfEventId?: string | null;
   needsIdentityReview?: boolean;
   conflicts?: number;
+  communicationId?: string | null;
+  personCreated?: boolean;
+  caseCreated?: boolean;
   aiAvailable: boolean;
   notes: string[];
 };

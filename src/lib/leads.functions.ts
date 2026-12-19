@@ -8,11 +8,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
+import { hasAdminRole } from "./auth-access";
 import { sortLeadsByAiBrief, type AiBriefSeriousness, type AiBriefTemperature } from "./intake/n8n";
+import { isAttachmentStored, type AttachmentStatusFields } from "./whatsapp/attachment-status";
 
 type Urgency = Database["public"]["Enums"]["urgency_level"];
 export type LeadAiBrief = Database["public"]["Tables"]["lead_ai_briefs"]["Row"];
-export type LeadIntakeAttachment = Database["public"]["Tables"]["lead_intake_attachments"]["Row"];
+/** Generated row plus the download/AI status columns added by migration 0009. */
+export type LeadIntakeAttachment = Database["public"]["Tables"]["lead_intake_attachments"]["Row"] &
+  AttachmentStatusFields;
 
 export const LEAD_FUNNEL_STAGES = [
   "New Lead",
@@ -391,7 +395,7 @@ export const getLeadDetail = createServerFn({ method: "GET" })
       extractions: extractions.data ?? [],
       leadMessages: leadMessages.data ?? [],
       aiBriefHistory: aiBriefs.data ?? [],
-      intakeAttachments: intakeAttachments.data ?? [],
+      intakeAttachments: (intakeAttachments.data ?? []) as LeadIntakeAttachment[],
     };
   });
 
@@ -405,10 +409,13 @@ export const getLeadReportSignedUrl = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: attachment, error } = await context.supabase
       .from("lead_intake_attachments")
-      .select("storage_path, file_name")
+      .select("*")
       .eq("id", data.attachmentId)
       .maybeSingle();
     if (error || !attachment) throw new Error("This private report is unavailable.");
+    if (!isAttachmentStored(attachment as LeadIntakeAttachment)) {
+      throw new Error("This file has not been downloaded yet.");
+    }
 
     const storage = context.supabase.storage.from("patient-intake");
     const signedResult = data.download
@@ -420,6 +427,30 @@ export const getLeadReportSignedUrl = createServerFn({ method: "POST" })
       throw new Error("This private report is unavailable.");
     }
     return signedResult.data.signedUrl;
+  });
+
+/** Admin only: downloads a WhatsApp file that is still pending, or failed earlier. */
+export const retryLeadAttachment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ attachmentId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: roles, error: rolesError } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId);
+    if (rolesError || !hasAdminRole((roles ?? []).map((row) => row.role as string))) {
+      throw new Error("Only admins can retry a download.");
+    }
+    // The caller must be able to see the file before the service role touches it.
+    const { data: visible } = await context.supabase
+      .from("lead_intake_attachments")
+      .select("id")
+      .eq("id", data.attachmentId)
+      .maybeSingle();
+    if (!visible) throw new Error("This file is not available.");
+
+    const { retryWhatsAppAttachment } = await import("@/lib/whatsapp/process.server");
+    return retryWhatsAppAttachment(data.attachmentId);
   });
 
 /* ------------------------------------------------------------------ */
