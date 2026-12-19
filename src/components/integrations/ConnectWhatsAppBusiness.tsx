@@ -7,7 +7,12 @@ import {
   getWhatsAppConnectionStatus,
   type StoredConnection,
 } from "@/lib/whatsapp-signup.functions";
-import { META_APP_ID, META_GRAPH_VERSION, META_SIGNUP_CONFIG_ID } from "@/lib/meta-graph";
+import {
+  META_APP_ID,
+  META_GRAPH_VERSION,
+  META_SIGNUP_CONFIG_ID,
+  parseSignupEvent,
+} from "@/lib/meta-graph";
 
 declare global {
   interface Window {
@@ -113,38 +118,35 @@ export function ConnectWhatsAppBusiness() {
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       if (!isFacebookOrigin(event.origin)) return;
-      try {
-        const payload = (typeof event.data === "string" ? JSON.parse(event.data) : event.data) as {
-          type?: string;
-          event?: string;
-          data?: SessionInfo & { error_message?: string; error_id?: string };
+      const parsed = parseSignupEvent(event.data);
+      if (!parsed) return;
+      // IDs and event name only — never the code or any token.
+      console.info(
+        "[WhatsApp signup] event",
+        parsed.event,
+        parsed.kind === "finished" ? parsed.data : "",
+      );
+      let outcome: SignupOutcome;
+      if (parsed.kind === "finished") {
+        sessionRef.current = parsed.data;
+        outcome = { kind: "finished", data: parsed.data };
+      } else if (parsed.kind === "cancelled") {
+        outcome = {
+          kind: "cancelled",
+          message: `Signup was closed before it finished${parsed.step ? ` (at step: ${parsed.step})` : ""}.`,
         };
-        if (payload.type !== "WA_EMBEDDED_SIGNUP") return;
-        let outcome: SignupOutcome | null = null;
-        if (payload.event === "FINISH" || payload.event === "FINISH_ONLY_WABA") {
-          sessionRef.current = payload.data ?? {};
-          outcome = { kind: "finished", data: sessionRef.current };
-        } else if (payload.event === "CANCEL") {
-          outcome = { kind: "cancelled", message: "Signup was closed before it finished." };
-        } else if (payload.event === "ERROR") {
-          outcome = {
-            kind: "error",
-            message: payload.data?.error_message ?? "Meta could not complete WhatsApp signup.",
-          };
-        }
-        if (!outcome) return;
-        outcomeRef.current = outcome;
-        outcomeResolverRef.current?.(outcome);
-        outcomeResolverRef.current = null;
-      } catch {
-        /* non-JSON messages from Facebook are ignored */
+      } else {
+        outcome = { kind: "error", message: parsed.message };
       }
+      outcomeRef.current = outcome;
+      outcomeResolverRef.current?.(outcome);
+      outcomeResolverRef.current = null;
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  const waitForSignupOutcome = useCallback(() => {
+  const waitForSignupOutcome = useCallback((timeoutMs: number = SIGNUP_EVENT_TIMEOUT_MS) => {
     const existing = outcomeRef.current;
     if (existing) return Promise.resolve(existing);
 
@@ -152,7 +154,7 @@ export function ConnectWhatsAppBusiness() {
       const timeout = window.setTimeout(() => {
         outcomeResolverRef.current = null;
         resolve(null);
-      }, SIGNUP_EVENT_TIMEOUT_MS);
+      }, timeoutMs);
 
       outcomeResolverRef.current = (outcome) => {
         window.clearTimeout(timeout);
@@ -183,22 +185,22 @@ export function ConnectWhatsAppBusiness() {
         });
       });
 
-      const outcome = outcomeRef.current ?? (await waitForSignupOutcome());
+      // With a code, don't wait the full timeout: the server can find the WABA itself.
+      const outcome =
+        outcomeRef.current ??
+        (code ? await waitForSignupOutcome(5_000) : await waitForSignupOutcome());
       if (outcome?.kind === "cancelled" || outcome?.kind === "error") {
         setMessage(outcome.message);
         return;
       }
 
       const session = outcome?.kind === "finished" ? outcome.data : sessionRef.current;
-      if (!session.waba_id) {
-        setMessage(
-          code
-            ? "Meta authorized the account but did not return the WhatsApp Business account details. No connection was saved."
-            : "Meta did not return a completed signup response. No changes were made.",
-        );
+      if (!session.waba_id && !code) {
+        setMessage("Meta did not return a completed signup response. No changes were made.");
         return;
       }
 
+      // If Meta sent no waba_id, the server looks it up from the signup code's permissions.
       const result = await complete({
         data: {
           code: code ?? undefined,

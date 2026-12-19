@@ -14,7 +14,16 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasAdminRole } from "@/lib/auth-access";
-import { META_APP_ID, META_GRAPH_URL, graphErrorMessage, isAppSubscribed } from "@/lib/meta-graph";
+import {
+  META_APP_ID,
+  META_GRAPH_URL,
+  graphErrorMessage,
+  isAppSubscribed,
+  wabaIdsFromDebugToken,
+} from "@/lib/meta-graph";
+
+/** Riayah Care's own WhatsApp Business Account, preferred when a token grants several. */
+const OWN_WABA_ID = "1003235299095695";
 
 const GRAPH = META_GRAPH_URL;
 
@@ -182,6 +191,17 @@ export const completeWhatsAppSignup = createServerFn({ method: "POST" })
       };
     }
 
+    // Coexistence signups sometimes finish without a session event carrying the
+    // waba_id. Find it from the permissions granted to the signup token instead.
+    let wabaId = data.wabaId;
+    if (!wabaId && signupToken && appSecret) {
+      const debug = await fetchJson(
+        `${GRAPH}/debug_token?input_token=${encodeURIComponent(signupToken)}` +
+          `&access_token=${encodeURIComponent(`${META_APP_ID}|${appSecret}`)}`,
+      );
+      if (debug.ok) wabaId = wabaIdsFromDebugToken(debug.body, OWN_WABA_ID)[0];
+    }
+
     const token = signupToken ?? storedToken ?? null;
 
     let subscription: StepResult = {
@@ -189,24 +209,24 @@ export const completeWhatsAppSignup = createServerFn({ method: "POST" })
       message:
         "Skipped subscribing the app: no WhatsApp Business account id or access token was available.",
     };
-    if (token && data.wabaId) subscription = await ensureAppSubscribed(token, data.wabaId);
+    if (token && wabaId) subscription = await ensureAppSubscribed(token, wabaId);
 
     let waba: { id?: string; name?: string; status?: string } | null = null;
     let phones: PhoneInfo[] = [];
     let readError: string | null = null;
 
-    if (token && data.wabaId) {
-      const result = await readGraph(token, data.wabaId);
+    if (token && wabaId) {
+      const result = await readGraph(token, wabaId);
       waba = result.waba;
       phones = result.phones;
       readError = result.readError;
-    } else if (!data.wabaId) {
+    } else if (!wabaId) {
       readError = "Meta did not return a WhatsApp Business Account id for this signup.";
     }
 
     let saved: StoredConnection | null = null;
 
-    if (data.wabaId) {
+    if (wabaId) {
       const phone =
         phones.find((p) => p.id === data.phoneNumberId) ??
         phones.find((p) => p.id === process.env["WHATSAPP_PHONE_NUMBER_ID"]) ??
@@ -215,7 +235,7 @@ export const completeWhatsAppSignup = createServerFn({ method: "POST" })
 
       const platform = phone?.platform_type ?? null;
       const row = {
-        waba_id: data.wabaId,
+        waba_id: wabaId,
         waba_name: waba?.name ?? null,
         waba_status: waba?.status ?? null,
         phone_number_id: phone?.id ?? data.phoneNumberId ?? null,
