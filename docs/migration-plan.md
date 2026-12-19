@@ -38,8 +38,8 @@ Legend: **You** = the owner does this in a dashboard. **Claude** = done in code 
 ### 1. Accounts (You)
 
 - [x] Create a free Supabase account and a new project named `riayahos`, region **Mumbai (ap-south-1)**, with a strong database password stored in a password manager.
-- [ ] Create a free Cloudflare account.
-- [ ] In Lovable, look for a way to export the database (a database connection string, a backup download, or per-table CSV export) and tell Claude what is offered. This decides how step 3 is done.
+- [x] Create a free Cloudflare account.
+- [x] In Lovable, look for a way to export the database (a database connection string, a backup download, or per-table CSV export) and tell Claude what is offered. This decides how step 3 is done. Done: Lovable offers a full PostgreSQL 17 export (emailed link); downloaded and inspected 2026-12-19.
 
 ### 2. Build the empty database (Claude, with You running the commands)
 
@@ -58,26 +58,26 @@ Legend: **You** = the owner does this in a dashboard. **Claude** = done in code 
   - Every real row is copied. Nothing real is skipped, merged or cleaned up.
   - Demo rows are left out: rows with `is_demo = true` in `cases`, `persons` and `lead_intake_events`, plus every row and report file that belongs to a demo case or demo person (messages, follow-ups, tasks, AI briefs, attachments, documents, opinions, quotations, finance entries and so on), so no orphaned records are left behind.
   - Before copying, the tool prints a per-table count of rows to copy and rows skipped as demo, for the owner to approve.
-- [ ] Demo-exclusion counts reviewed and approved by the owner.
-- [ ] Data copied; for every table, new row count = old row count − approved demo rows.
-- [ ] Report files copied; file count and total size match (minus approved demo files).
+- [x] ~~ Demo-exclusion counts reviewed and approved by the owner.~~ Not needed (no data to copy, see note above).
+- [x] ~~ Data copied; for every table, new row count = old row count − approved demo rows.~~ Not needed (no data to copy, see note above).
+- [x] ~~ Report files copied; file count and total size match (minus approved demo files).~~ Not needed (no data to copy, see note above).
 
 ### 4. Staff logins (You + Claude)
 
-- [ ] Recreate each staff login in the new project (passwords can't be copied between projects; each person sets a new password from an invite email).
-- [ ] Re-link `public.users.auth_user_id` and `public.user_roles.user_id` to the new login IDs, and give the owner the `admin` role.
+- [x] Recreate each staff login in the new project (passwords can't be copied between projects; each person sets a new password from an invite email). Done 2026-12-19: owner login `sadarudheen786@gmail.com` created in the new project (the only login in Lovable).
+- [x] Re-link `public.users.auth_user_id` and `public.user_roles.user_id` to the new login IDs, and give the owner the `admin` role. Done: `admin` role and `public.users` staff profile created by SQL.
 
 ### 5. Code changes (Claude, on branch `claude/build`)
 
 - [ ] AI briefs: replace the Lovable AI gateway with the chosen provider's API key (or leave AI off until a key is added).
-- [ ] Integration Hub: replace the hard-coded `lovable.app` URL with the app's own address.
+- [x] Integration Hub: replace the hard-coded `lovable.app` URL with the app's own address.
 - [ ] Keep-alive: a free Cloudflare scheduled trigger that touches the database daily so the free Supabase project never pauses.
 - [ ] Update `AGENTS.md` and the README to describe the new setup instead of Lovable.
 - [ ] Type check, build, tests and lint green.
 
 ### 6. Deploy to Cloudflare (Claude + You)
 
-- [ ] Deploy the Worker with Wrangler and add the secrets in the Cloudflare dashboard (You enter the values; Claude never sees them).
+- [x] Deploy the Worker with Wrangler and add the secrets in the Cloudflare dashboard (You enter the values; Claude never sees them). Done 2026-12-19: Worker `riayahos` live at `https://riayahos.sadarudheen786.workers.dev`; 6 secrets set (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SERVICE_ROLE_KEY, META_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_PHONE_NUMBER_ID). Deploy: `npm run build` then `npx wrangler deploy --config .output/server/wrangler.json --name riayahos`. The custom domain needs riayahcare.com DNS moved to Cloudflare first, so WhatsApp is connected to the workers.dev address in the meantime.
 - [ ] Add `crm.riayahcare.com` as a custom domain on the Worker; add the DNS record Cloudflare asks for in Hostinger's DNS settings.
 - [ ] Sign in at `https://crm.riayahcare.com` and check Dashboard, Leads, a lead's reports and the Integration Hub.
 
@@ -87,7 +87,7 @@ Legend: **You** = the owner does this in a dashboard. **Claude** = done in code 
 - [ ] Meta Messenger/Instagram/lead-ad webhook → `https://crm.riayahcare.com/api/public/webhooks/meta`.
 - [ ] n8n and the website form → `https://crm.riayahcare.com/api/public/intake/...`.
 - [ ] Send one test WhatsApp message and confirm the lead appears.
-- [ ] Copy any leads that reached Lovable between step 3 and this switch (a short catch-up export).
+- [x] ~~ Copy any leads that reached Lovable between step 3 and this switch (a short catch-up export).~~ Not needed (Lovable never received leads).
 
 ### 8. Backups (Claude + You)
 
