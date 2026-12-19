@@ -55,7 +55,7 @@ export function parseGeneratedTypes(source) {
         inRow = false;
         continue;
       }
-      const columnMatch = inRow && line.match(/^ {10}([a-z0-9_]+)\??: /);
+      const columnMatch = inRow && line.match(/^ {10}([a-z0-9_]+)\??:( |$)/);
       if (columnMatch && table) result.tables[table][columnMatch[1]] = true;
     } else if (section === "Functions") {
       const fnMatch = line.match(/^ {6}([a-z0-9_]+): /);

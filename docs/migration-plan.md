@@ -37,15 +37,15 @@ Legend: **You** = the owner does this in a dashboard. **Claude** = done in code 
 
 ### 1. Accounts (You)
 
-- [ ] Create a free Supabase account and a new project named `riayahos`, region **Mumbai (ap-south-1)**, with a strong database password stored in a password manager.
+- [x] Create a free Supabase account and a new project named `riayahos`, region **Mumbai (ap-south-1)**, with a strong database password stored in a password manager.
 - [ ] Create a free Cloudflare account.
 - [ ] In Lovable, look for a way to export the database (a database connection string, a backup download, or per-table CSV export) and tell Claude what is offered. This decides how step 3 is done.
 
 ### 2. Build the empty database (Claude, with You running the commands)
 
-- [ ] Apply `supabase/migrations/*` in date order, then `drizzle/migrations/0000`–`0008` in order, to the new project.
-- [ ] Create the private `patient-intake` storage bucket (not public).
-- [ ] Generate types from the new project and compare with `src/integrations/supabase/types.ts`. Any difference means Lovable made a change that is not in the migration files; write it up as a new migration before going further.
+- [x] Apply `supabase/migrations/*` in date order, then `drizzle/migrations/0000`–`0008` in order, to the new project.
+- [x] Create the private `patient-intake` storage bucket (not public).
+- [x] Compare the new project's structure with `src/integrations/supabase/types.ts`. Any difference means Lovable made a change that is not in the migration files; write it up as a new migration before going further. Done 2026-12-19: 46 tables, 35 enums and all API functions match (`scripts/migration` compare-schema). Project ref `pjxslqnjnpghyxwwbsus`.
 
 ### 3. Copy the data (Claude writes the tool, You run it)
 
