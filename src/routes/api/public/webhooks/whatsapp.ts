@@ -90,7 +90,7 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const admin = supabaseAdmin as AdminClient;
         const { createPendingAttachment } = await import("@/lib/whatsapp/attachments.server");
-        const { processInboundWhatsAppFile } = await import("@/lib/whatsapp/process.server");
+        const { processInboundWhatsAppMessage } = await import("@/lib/whatsapp/process.server");
         const backgroundJobs: Array<() => Promise<unknown>> = [];
         let processedMessages = 0;
 
@@ -106,25 +106,29 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
             message: message.text,
             externalMediaKind: message.media?.kind ?? null,
             rawPayload: message.raw,
+            deferAi: true,
           });
           processedMessages += 1;
-          if (intake.status === "duplicate_ignored" || !intake.caseId || !message.media) continue;
+          if (intake.status === "duplicate_ignored" || !intake.caseId) continue;
+          const caseId = intake.caseId;
 
-          try {
-            const attachment = await createPendingAttachment(admin, {
-              caseId: intake.caseId,
-              message,
-            });
-            backgroundJobs.push(() =>
-              processInboundWhatsAppFile({
-                attachment,
-                communicationId: intake.communicationId ?? null,
-              }),
-            );
-          } catch {
-            // The enquiry itself is recorded; only the file record failed.
-            console.error("[whatsapp] could not record a pending attachment.");
+          let attachment: Awaited<ReturnType<typeof createPendingAttachment>> | null = null;
+          if (message.media) {
+            try {
+              attachment = await createPendingAttachment(admin, { caseId, message });
+            } catch {
+              // The enquiry itself is recorded; only the file record failed.
+              console.error("[whatsapp] could not record a pending attachment.");
+            }
           }
+          backgroundJobs.push(() =>
+            processInboundWhatsAppMessage({
+              caseId,
+              communicationId: intake.communicationId ?? null,
+              message,
+              attachment,
+            }),
+          );
         }
 
         for (const status of parsed.statuses) await handleStatus(admin, status);

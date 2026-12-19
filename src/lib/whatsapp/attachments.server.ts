@@ -12,6 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import {
   attachmentTypeFor,
+  isAiReadable,
   whatsappFileName,
   whatsappStoragePath,
   type ParsedWhatsAppMessage,
@@ -66,6 +67,7 @@ export async function createPendingAttachment(
         storage_path: whatsappStoragePath(params.caseId, params.message.id, media.mimeType),
         download_status: "pending",
         provider_media_id: media.id,
+        ai_status: isAiReadable(media.kind, media.mimeType) ? "pending" : "unsupported",
         status_note: "Waiting for download.",
       },
       { onConflict: "storage_path" },

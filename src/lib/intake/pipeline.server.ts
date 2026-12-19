@@ -576,7 +576,9 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
     const corpus = [input.message, transcript].filter(Boolean).join("\n\n");
     let extracted: ExtractedField[] = [];
     let extractionModel: string | null = null;
-    if (corpus.trim()) {
+    if (corpus.trim() && input.deferAi) {
+      notes.push("AI reading runs in the background.");
+    } else if (corpus.trim()) {
       try {
         const result = await extractEnquiryFields(corpus);
         if (result) {
@@ -751,7 +753,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
 
     /* 11. AI triage + summary + next best action ----------------------- */
     let priority: UrgencyLevel | null = null;
-    if (corpus.trim()) {
+    if (corpus.trim() && !input.deferAi) {
       try {
         const context = [
           `Channel: ${input.channel}`,

@@ -747,7 +747,7 @@ function LeadDetailSheet({
   const retryMutation = useMutation({
     mutationFn: (attachmentId: string) => retryAttachment({ data: { attachmentId } }),
     onSuccess: (outcome) => {
-      if (outcome.downloadStatus === "stored") toast.success(outcome.message);
+      if (outcome.ok) toast.success(outcome.message);
       else toast.error(outcome.message);
       detail.refetch();
       onChanged();

@@ -96,3 +96,97 @@ export const documentExtractionSchema = z.object({
   confidence: z.number().min(0).max(1).nullable().optional(),
 });
 export type DocumentExtraction = z.infer<typeof documentExtractionSchema>;
+
+/* ------------------------------------------------------------------ */
+/*  Medical report reading (WhatsApp PDFs, photos, voice notes, text)  */
+/* ------------------------------------------------------------------ */
+
+export const PARTNER_HOSPITALS = [
+  "Aster Medcity",
+  "Amrita",
+  "VPS Lakeshore",
+  "KIMS Health",
+] as const;
+export const REPORT_URGENCY = ["critical", "high", "moderate", "low"] as const;
+export const REPORT_TEMPERATURE = ["hot", "warm", "cold"] as const;
+
+/** Lenient readers: long values are clipped rather than rejected, so one long line never discards a report. */
+const clipped = (max: number) => z.string().transform((value) => value.trim().slice(0, max));
+const optionalText = (max: number) =>
+  z
+    .string()
+    .nullable()
+    .transform((value) => {
+      const trimmed = value?.trim().slice(0, max);
+      return trimmed ? trimmed : null;
+    });
+const textList = z.array(z.string()).transform((items) =>
+  items
+    .map((item) => item.trim().slice(0, 2000))
+    .filter(Boolean)
+    .slice(0, 50),
+);
+
+export const reportExtractionSchema = z.object({
+  contains_medical_information: z.boolean(),
+  patient_name: optionalText(200),
+  age: z
+    .number()
+    .nullable()
+    .transform((value) =>
+      value === null || !Number.isFinite(value) || value < 0 || value > 130
+        ? null
+        : Math.round(value),
+    ),
+  gender: optionalText(50),
+  nationality: optionalText(100),
+  country_of_residence: optionalText(100),
+  city: optionalText(100),
+  phone_in_report: optionalText(40),
+  diagnosis: optionalText(500),
+  condition_summary: optionalText(5000),
+  specialty: optionalText(200),
+  urgency: z.enum(REPORT_URGENCY),
+  urgency_reason: clipped(2000),
+  report_date: optionalText(40),
+  hospital_or_lab: optionalText(300),
+  key_findings: textList,
+  red_flags: textList,
+  missing_info: textList,
+  suggested_hospitals: z
+    .array(z.enum(PARTNER_HOSPITALS))
+    .transform((items) => Array.from(new Set(items))),
+  temperature: z.enum(REPORT_TEMPERATURE),
+  score: z.number().transform((value) => Math.min(100, Math.max(0, value))),
+  language: z.enum(["ar", "en"]),
+  questions_to_ask: textList,
+  talking_points: textList,
+});
+export type ReportExtraction = z.infer<typeof reportExtractionSchema>;
+
+export const reportExtractionJsonSchema = objectSchema({
+  contains_medical_information: { type: "boolean" },
+  patient_name: nullableString,
+  age: { anyOf: [{ type: "integer" }, { type: "null" }] },
+  gender: nullableString,
+  nationality: nullableString,
+  country_of_residence: nullableString,
+  city: nullableString,
+  phone_in_report: nullableString,
+  diagnosis: nullableString,
+  condition_summary: nullableString,
+  specialty: nullableString,
+  urgency: { type: "string", enum: [...REPORT_URGENCY] },
+  urgency_reason: { type: "string" },
+  report_date: nullableString,
+  hospital_or_lab: nullableString,
+  key_findings: stringArray,
+  red_flags: stringArray,
+  missing_info: stringArray,
+  suggested_hospitals: { type: "array", items: { type: "string", enum: [...PARTNER_HOSPITALS] } },
+  temperature: { type: "string", enum: [...REPORT_TEMPERATURE] },
+  score: { type: "number" },
+  language: { type: "string", enum: ["ar", "en"] },
+  questions_to_ask: stringArray,
+  talking_points: stringArray,
+});

@@ -148,6 +148,8 @@ export type IntakeInput = {
    * to `lead_intake_attachments`). The conversation history still records it.
    */
   externalMediaKind?: "audio" | "document" | "image" | "video" | null;
+  /** Skip the inline AI extraction and triage; the channel runs AI after responding. */
+  deferAi?: boolean;
   rawPayload?: unknown;
   isDemo?: boolean;
   createdBy?: string | null;

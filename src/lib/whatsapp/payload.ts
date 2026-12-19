@@ -241,3 +241,17 @@ export function attachmentTypeFor(media: ParsedWhatsAppMedia): string {
   if (media.kind === "video") return "video";
   return "report";
 }
+
+/** Whether AI can read this kind of file (PDF, common photos, or a voice note to transcribe). */
+export function isAiReadable(kind: WhatsAppMediaKind, mimeType: string): boolean {
+  if (kind === "audio") return true;
+  const base = mimeType.split(";")[0].trim().toLowerCase();
+  return [
+    "application/pdf",
+    "image/jpeg",
+    "image/jpg",
+    "image/png",
+    "image/gif",
+    "image/webp",
+  ].includes(base);
+}

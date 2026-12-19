@@ -26,8 +26,12 @@ import {
   documentExtractionSchema,
   enquiryExtractionJsonSchema,
   enquiryExtractionSchema,
+  PARTNER_HOSPITALS,
+  reportExtractionJsonSchema,
+  reportExtractionSchema,
   triageJsonSchema,
   triageSchema,
+  type ReportExtraction,
 } from "./ai-schemas";
 
 const OPENAI_TRANSCRIBE_URL = "https://api.openai.com/v1/audio/transcriptions";
@@ -328,4 +332,62 @@ export async function assessLead(context: string): Promise<{
     nextBestAction: result.data.next_best_action,
     model: result.model,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/*  5. Medical report reading for automatic lead filling               */
+/* ------------------------------------------------------------------ */
+
+const REPORT_SYSTEM = `You are a medical-document reader for a medical-tourism coordinator at
+RiayahCare, which helps patients from the GCC get treatment at partner hospitals in Kerala, India.
+Your output is internal decision support for staff. It is never sent to the patient.
+
+Rules:
+- Extract only what is written in the document or message. Never guess or complete data.
+- Leave every unknown field null (or an empty list). Never invent names, ages, dates or numbers.
+- Never diagnose beyond the document: "diagnosis" is only a diagnosis the document states.
+- "condition_summary" is a short, plain-language summary of what the document says.
+- "specialty" is the medical specialty the case needs, e.g. Orthopaedics, Cardiology, Oncology.
+- "urgency" is critical, high, moderate or low, based only on documented findings, never on tone;
+  "urgency_reason" explains it in one or two sentences. With thin evidence choose low or moderate.
+- "red_flags" lists documented findings that need prompt medical attention.
+- "missing_info" lists what the coordinator still needs (e.g. recent scans, patient name, city).
+- "suggested_hospitals" may only contain: ${PARTNER_HOSPITALS.join(", ")}. Leave it empty if unsure.
+- "temperature" is how ready the enquiry looks to proceed: hot, warm or cold; "score" is 0 to 100.
+- "language" is "ar" if the patient wrote in Arabic, otherwise "en".
+- "questions_to_ask" and "talking_points" are short suggestions for the coordinator's next call.
+- "contains_medical_information" is false when the input has no medical content at all.
+Reply with JSON only.`;
+
+export type ReportInput =
+  | { kind: "file"; mimeType: string; base64: string; caption?: string | null }
+  | { kind: "text"; text: string; source: "patient_message" | "voice_transcript" };
+
+/**
+ * Reads a medical report, photo, voice transcript or long message into the
+ * structured lead-filling shape. Returns null when AI is unavailable, the file
+ * type cannot be read, or the model declines.
+ */
+export async function extractReport(
+  input: ReportInput,
+): Promise<{ data: ReportExtraction; model: string } | null> {
+  let content: ClaudeContentBlock[];
+  if (input.kind === "file") {
+    const file = fileContentBlock(input.mimeType, input.base64);
+    if (!file) return null;
+    const note = input.caption?.trim()
+      ? `The patient sent this file on WhatsApp with the caption:\n"""\n${input.caption.slice(0, 2000)}\n"""`
+      : "The patient sent this file on WhatsApp without a caption.";
+    content = [file, { type: "text", text: note }];
+  } else {
+    if (!input.text.trim()) return null;
+    const label = input.source === "voice_transcript" ? "Voice note transcript" : "Patient message";
+    content = [{ type: "text", text: `${label}:\n"""\n${input.text.slice(0, 12000)}\n"""` }];
+  }
+  return claudeJson({
+    system: REPORT_SYSTEM,
+    content,
+    schema: reportExtractionSchema,
+    jsonSchema: reportExtractionJsonSchema,
+  });
 }
