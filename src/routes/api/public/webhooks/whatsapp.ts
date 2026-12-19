@@ -6,6 +6,7 @@
  */
 
 import { createFileRoute } from "@tanstack/react-router";
+import { META_GRAPH_URL } from "@/lib/meta-graph";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { ingestIntakeEvent } from "@/lib/intake/pipeline.server";
@@ -95,7 +96,7 @@ async function downloadMedia(
   const token = process.env["WHATSAPP_ACCESS_TOKEN"];
   if (!token) return null;
 
-  const metaResponse = await fetch(`https://graph.facebook.com/v21.0/${mediaId}`, {
+  const metaResponse = await fetch(`${META_GRAPH_URL}/${mediaId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!metaResponse.ok) return null;

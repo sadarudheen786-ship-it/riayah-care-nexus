@@ -1,19 +1,70 @@
 /**
  * Server functions supporting Meta WhatsApp Embedded Signup (coexistence).
- * Reads existing secure credentials only — never modifies the stored
- * access token, phone number id, verify token, webhook or WABA subscription.
- * No secret value is ever returned to the browser.
+ *
+ * After signup it exchanges the returned code for a business token, reads the
+ * WABA and phone numbers, and subscribes the Riayah Care CRM app to the WABA
+ * so incoming messages reach our webhook. It never calls the phone number
+ * `/register` endpoint: that would move the number off the WhatsApp Business
+ * app on the phone and break coexistence. Stored secrets (access token, phone
+ * number id, verify token) are never modified, and no secret value or token
+ * is ever returned to the browser.
  */
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { hasAdminRole } from "@/lib/auth-access";
+import { META_APP_ID, META_GRAPH_URL, graphErrorMessage, isAppSubscribed } from "@/lib/meta-graph";
 
-const GRAPH = "https://graph.facebook.com/v21.0";
+const GRAPH = META_GRAPH_URL;
 
-export const META_APP_ID = "1430131428995420";
-export const META_SIGNUP_CONFIG_ID = "1852419245741870";
+/** Outcome of one signup step, shown to the admin. Messages never contain secrets. */
+type StepResult = { ok: boolean; message: string };
+
+async function fetchJson(url: string, init?: RequestInit): Promise<{ ok: boolean; body: unknown }> {
+  try {
+    const res = await fetch(url, init);
+    const body: unknown = await res.json().catch(() => null);
+    return { ok: res.ok, body };
+  } catch {
+    return {
+      ok: false,
+      body: { error: { message: "Could not reach Meta. Check the connection and try again." } },
+    };
+  }
+}
+
+/**
+ * Make sure the Riayah Care CRM app is subscribed to the WABA so Meta delivers
+ * its message webhooks to us. Checks first, subscribes only when missing.
+ */
+async function ensureAppSubscribed(token: string, wabaId: string): Promise<StepResult> {
+  const auth = { Authorization: `Bearer ${token}` };
+  const current = await fetchJson(`${GRAPH}/${wabaId}/subscribed_apps`, { headers: auth });
+  if (current.ok && isAppSubscribed(current.body as never, META_APP_ID)) {
+    return {
+      ok: true,
+      message: "The app was already subscribed to this WhatsApp Business account.",
+    };
+  }
+
+  const subscribe = await fetchJson(`${GRAPH}/${wabaId}/subscribed_apps`, {
+    method: "POST",
+    headers: auth,
+  });
+  const success = (subscribe.body as { success?: boolean } | null)?.success === true;
+  if (subscribe.ok && success) {
+    return {
+      ok: true,
+      message:
+        "Subscribed the app to this WhatsApp Business account, so new messages reach RiayahOS.",
+    };
+  }
+  return {
+    ok: false,
+    message: `Could not subscribe the app to the WhatsApp Business account: ${graphErrorMessage(subscribe.body, "Meta rejected the request.")}`,
+  };
+}
 
 type PhoneInfo = {
   id: string;
@@ -51,19 +102,18 @@ const signupInput = z.object({
 async function readGraph(token: string, wabaId: string) {
   const auth = { Authorization: `Bearer ${token}` };
   const [wabaRes, phoneRes] = await Promise.all([
-    fetch(`${GRAPH}/${wabaId}?fields=id,name,account_review_status`, { headers: auth }),
-    fetch(
+    fetchJson(`${GRAPH}/${wabaId}?fields=id,name,account_review_status`, { headers: auth }),
+    fetchJson(
       `${GRAPH}/${wabaId}/phone_numbers?fields=id,display_phone_number,verified_name,platform_type,status,code_verification_status`,
       { headers: auth },
     ),
   ]);
-  const wabaBody = (await wabaRes.json()) as {
+  const wabaBody = (wabaRes.body ?? {}) as {
     id?: string;
     name?: string;
     account_review_status?: string;
-    error?: { message?: string };
   };
-  const phoneBody = (await phoneRes.json()) as { data?: PhoneInfo[]; error?: { message?: string } };
+  const phoneBody = (phoneRes.body ?? {}) as { data?: PhoneInfo[] };
 
   return {
     waba: wabaRes.ok
@@ -71,9 +121,9 @@ async function readGraph(token: string, wabaId: string) {
       : null,
     phones: phoneRes.ok ? (phoneBody.data ?? []) : [],
     readError: !wabaRes.ok
-      ? (wabaBody.error?.message ?? "Unable to read the WhatsApp Business Account.")
+      ? graphErrorMessage(wabaRes.body, "Unable to read the WhatsApp Business Account.")
       : !phoneRes.ok
-        ? (phoneBody.error?.message ?? "Unable to read phone numbers.")
+        ? graphErrorMessage(phoneRes.body, "Unable to read phone numbers.")
         : null,
   };
 }
@@ -101,7 +151,7 @@ export const completeWhatsAppSignup = createServerFn({ method: "POST" })
     const appSecret = process.env["META_APP_SECRET"];
     const storedToken = process.env["WHATSAPP_ACCESS_TOKEN"];
 
-    let exchange: { ok: boolean; message: string } = {
+    let exchange: StepResult = {
       ok: false,
       message:
         "Signup completed. Token exchange is skipped because no Meta app secret is configured; the existing system-user token continues to be used.",
@@ -113,20 +163,33 @@ export const completeWhatsAppSignup = createServerFn({ method: "POST" })
         `${GRAPH}/oauth/access_token?client_id=${META_APP_ID}` +
         `&client_secret=${encodeURIComponent(appSecret)}` +
         `&code=${encodeURIComponent(data.code)}`;
-      const res = await fetch(url);
-      const body = (await res.json()) as { access_token?: string; error?: { message?: string } };
-      if (res.ok && body.access_token) {
-        signupToken = body.access_token;
+      const result = await fetchJson(url);
+      const accessToken = (result.body as { access_token?: unknown } | null)?.access_token;
+      if (result.ok && typeof accessToken === "string" && accessToken) {
+        signupToken = accessToken;
         exchange = { ok: true, message: "Meta returned a business access token for this signup." };
       } else {
         exchange = {
           ok: false,
-          message: body.error?.message ?? "Meta rejected the signup code exchange.",
+          message: `Meta rejected the signup code exchange: ${graphErrorMessage(result.body, "no token was returned.")}`,
         };
       }
+    } else if (data.code && !appSecret) {
+      exchange = {
+        ok: false,
+        message:
+          "META_APP_SECRET is not set in Cloudflare, so the signup code could not be exchanged.",
+      };
     }
 
     const token = signupToken ?? storedToken ?? null;
+
+    let subscription: StepResult = {
+      ok: false,
+      message:
+        "Skipped subscribing the app: no WhatsApp Business account id or access token was available.",
+    };
+    if (token && data.wabaId) subscription = await ensureAppSubscribed(token, data.wabaId);
 
     let waba: { id?: string; name?: string; status?: string } | null = null;
     let phones: PhoneInfo[] = [];
@@ -181,6 +244,7 @@ export const completeWhatsAppSignup = createServerFn({ method: "POST" })
 
     return {
       exchange,
+      subscription,
       waba,
       phones,
       readError,
@@ -258,13 +322,12 @@ export const getWhatsAppConnectionStatus = createServerFn({ method: "POST" })
 
     let phone: PhoneInfo | null = null;
     if (!connection && credentialsConfigured) {
-      const res = await fetch(
+      const res = await fetchJson(
         `${GRAPH}/${phoneNumberId}?fields=id,display_phone_number,verified_name,platform_type,status,code_verification_status`,
         { headers: { Authorization: `Bearer ${accessToken}` } },
       );
-      const body = (await res.json()) as PhoneInfo & { error?: { message?: string } };
-      if (res.ok) phone = body as PhoneInfo;
-      else error = body.error?.message ?? "Meta request failed.";
+      if (res.ok) phone = res.body as PhoneInfo;
+      else error = graphErrorMessage(res.body, "Meta request failed.");
     }
 
     return { credentialsConfigured, connection, phone, error };

@@ -6,6 +6,7 @@
  */
 
 import { createFileRoute } from "@tanstack/react-router";
+import { META_GRAPH_URL } from "@/lib/meta-graph";
 import { ingestIntakeEvent } from "@/lib/intake/pipeline.server";
 import { verifyMetaSignature } from "@/lib/intake/security.server";
 import type { IntakeChannel } from "@/lib/intake/types";
@@ -51,7 +52,7 @@ async function fetchLeadgen(leadgenId: string) {
   const token = process.env["META_PAGE_ACCESS_TOKEN"];
   if (!token) return null;
   const response = await fetch(
-    `https://graph.facebook.com/v21.0/${leadgenId}?fields=field_data,created_time,ad_id,campaign_id,form_id,platform&access_token=${encodeURIComponent(token)}`,
+    `${META_GRAPH_URL}/${leadgenId}?fields=field_data,created_time,ad_id,campaign_id,form_id,platform&access_token=${encodeURIComponent(token)}`,
   );
   if (!response.ok) return null;
   return (await response.json()) as {

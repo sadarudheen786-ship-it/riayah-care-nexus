@@ -3,12 +3,11 @@ import { useServerFn } from "@tanstack/react-start";
 import { CheckCircle2, Loader2, MessageCircle, QrCode, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  META_APP_ID,
-  META_SIGNUP_CONFIG_ID,
   completeWhatsAppSignup,
   getWhatsAppConnectionStatus,
   type StoredConnection,
 } from "@/lib/whatsapp-signup.functions";
+import { META_APP_ID, META_GRAPH_VERSION, META_SIGNUP_CONFIG_ID } from "@/lib/meta-graph";
 
 declare global {
   interface Window {
@@ -51,7 +50,7 @@ function loadSdk(): Promise<void> {
         appId: META_APP_ID,
         autoLogAppEvents: true,
         xfbml: false,
-        version: "v21.0",
+        version: META_GRAPH_VERSION,
       });
       resolve();
     };
@@ -209,6 +208,8 @@ export function ConnectWhatsAppBusiness() {
       });
 
       const lines: string[] = [];
+      if (!result.exchange.ok) lines.push(result.exchange.message);
+      lines.push(result.subscription.message);
       if (result.waba) {
         lines.push(
           `Business account: ${result.waba.name ?? result.waba.id} (${result.waba.status ?? "status unknown"})`,
