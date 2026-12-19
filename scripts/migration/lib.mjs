@@ -44,11 +44,13 @@ export async function connectToTarget() {
       "",
       "In Supabase: open the RiayahOS project → click 'Connect' (top bar) →",
       "'Connection String' tab → Method: 'Session pooler' → copy the URI.",
-      "It looks like: postgresql://postgres.<ref>:[YOUR-PASSWORD]@aws-...pooler.supabase.com:5432/postgres",
+      "It looks like: postgresql://postgres.<ref>:[YOUR-DATABASE-PASSWORD]@aws-...pooler.supabase.com:5432/postgres",
       "",
     ].join("\n"),
   );
-  const uri = await ask("Paste the Session pooler URI (with [YOUR-PASSWORD] still in it): ");
+  const uri = await ask(
+    "Paste the Session pooler URI (with the password placeholder still in it): ",
+  );
   if (!uri.startsWith("postgres")) throw new Error("That doesn't look like a postgresql:// URI.");
   if (uri.includes(LOVABLE_PROJECT_REF)) {
     throw new Error(
@@ -59,12 +61,17 @@ export async function connectToTarget() {
     throw new Error(`This URI is not for the new RiayahOS project (${TARGET_PROJECT_REF}).`);
   }
 
-  let connectionString = uri;
-  if (uri.includes("[YOUR-PASSWORD]")) {
-    const password = await ask("Database password (hidden): ", { hidden: true });
-    if (!password) throw new Error("No password entered.");
-    connectionString = uri.replace("[YOUR-PASSWORD]", encodeURIComponent(password));
+  // Supabase has used both [YOUR-PASSWORD] and [YOUR-DATABASE-PASSWORD] as the placeholder.
+  const placeholder = uri.match(/\[YOUR-[A-Z-]*PASSWORD\]/);
+  if (!placeholder) {
+    throw new Error(
+      "Paste the URI exactly as Supabase shows it, with the [YOUR-...PASSWORD] placeholder still in it. " +
+        "The tool asks for the password separately.",
+    );
   }
+  const password = await ask("Database password (hidden): ", { hidden: true });
+  if (!password) throw new Error("No password entered.");
+  const connectionString = uri.replace(placeholder[0], encodeURIComponent(password));
 
   const client = new pg.Client({
     connectionString,
