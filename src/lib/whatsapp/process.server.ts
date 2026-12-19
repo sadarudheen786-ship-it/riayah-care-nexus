@@ -1,6 +1,7 @@
 /**
  * Background processing for one inbound WhatsApp message, run after Meta has
  * received its 200:
+ *   0. send the fixed automatic reply, if one is due (off unless WHATSAPP_AUTO_REPLY=on),
  *   1. download and store the file privately,
  *   2. transcribe voice notes,
  *   3. have AI read the report, photo, transcript or long message and fill the lead.
@@ -32,6 +33,7 @@ import type { AttachmentAiStatus, AttachmentDownloadStatus } from "./attachment-
 import { isTextWorthReading } from "./lead-fill";
 import { isAiReadable, type ParsedWhatsAppMessage, type WhatsAppMediaKind } from "./payload";
 import { applyReportExtraction } from "./report.server";
+import { runAutoReplies } from "./auto-reply.server";
 
 type Admin = SupabaseClient<Database>;
 
@@ -282,6 +284,13 @@ export type InboundJob = {
 /** Everything that happens after Meta's 200 for a first-time WhatsApp message. */
 export async function processInboundWhatsAppMessage(job: InboundJob): Promise<void> {
   const admin = await adminClient();
+
+  // Fixed automatic replies first (quick, and independent of downloads or AI).
+  try {
+    await runAutoReplies(admin, { caseId: job.caseId, message: job.message });
+  } catch {
+    console.error("[whatsapp] automatic reply step failed.");
+  }
 
   if (job.attachment) {
     const stored = await storeWhatsAppFile(admin, job.attachment, job.communicationId);
