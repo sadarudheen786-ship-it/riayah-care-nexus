@@ -6,7 +6,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
-import { AiGatewayError, extractDocument, type DocumentProcessorKey } from "./ai.server";
+import { aiErrorMessage, extractDocument, type DocumentProcessorKey } from "./ai.server";
+import { bytesToBase64 } from "./bytes";
 import { recordFacts } from "./pipeline.server";
 import type { EvidenceSource } from "./types";
 
@@ -34,15 +35,6 @@ const SOURCE_BY_PROCESSOR: Record<DocumentProcessorKey, EvidenceSource> = {
 
 function toJson(value: unknown): Json {
   return JSON.parse(JSON.stringify(value ?? null)) as Json;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
 }
 
 /** Flattens a nested extraction object into `a.b.c` → value facts. */
@@ -190,8 +182,7 @@ export async function processStoredDocument(params: {
       conflicts: recorded.conflicts,
     };
   } catch (error) {
-    const message =
-      error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
+    const message = aiErrorMessage(error);
     await admin
       .from("document_extractions")
       .update({ status: "failed", error_message: message.slice(0, 500) })

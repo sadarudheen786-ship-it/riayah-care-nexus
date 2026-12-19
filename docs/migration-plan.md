@@ -18,7 +18,7 @@ Goal: run RiayahOS at `https://crm.riayahcare.com` without paying Lovable every 
 | Item                                                                              | Where                                                                                   | Change needed                                                             |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Database, auth, storage (Lovable Cloud = Supabase project `ilwusalvywzkmbxgeryk`) | everywhere                                                                              | Move to own Supabase project (steps 2–4)                                  |
-| AI briefs via `https://ai.gateway.lovable.dev` and `LOVABLE_API_KEY`              | `src/lib/intake/ai.server.ts`                                                           | Point at own AI provider key (step 5)                                     |
+| AI briefs via `https://ai.gateway.lovable.dev` and `LOVABLE_API_KEY`              | `src/lib/intake/ai.server.ts`                                                           | Done: Claude (`ANTHROPIC_API_KEY`) and OpenAI voice (`OPENAI_API_KEY`)   |
 | Hard-coded n8n URL `https://riayah-care-nexus.lovable.app/...`                    | `src/routes/integrations.tsx`                                                           | Use the new domain (step 5)                                               |
 | Hosting and build                                                                 | Lovable                                                                                 | Build already targets Cloudflare; deploy with Wrangler (step 6)           |
 | `@lovable.dev/vite-tanstack-config` build helper                                  | `vite.config.ts`                                                                        | Keep: it is a normal npm package and works without a Lovable subscription |
@@ -27,7 +27,7 @@ Goal: run RiayahOS at `https://crm.riayahcare.com` without paying Lovable every 
 ### Server secrets (names only, never paste values into chat or commit them)
 
 `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (all three change to the new project),
-`META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `LEAD_INTAKE_SECRET`, `RIAYAH_INTAKE_KEY`, plus the new AI key that replaces `LOVABLE_API_KEY`.
+`META_APP_SECRET`, `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `LEAD_INTAKE_SECRET`, `RIAYAH_INTAKE_KEY`, plus `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, which replace `LOVABLE_API_KEY`. See CLAUDE.md for the full list.
 
 The browser also needs `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_SUPABASE_PROJECT_ID`. These are public keys (safe in the browser, protected by RLS) and are set at build time.
 

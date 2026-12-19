@@ -1,75 +1,120 @@
 /**
  * Server-only AI helpers for the lead intake engine.
- * All calls go through the Lovable AI Gateway with LOVABLE_API_KEY, which never
- * leaves the server. Every helper returns `null` (never fabricated data) when AI
- * is unavailable, so intake still records the genuine enquiry.
+ *
+ * - Documents, images and text: Anthropic Claude Messages API over `fetch`
+ *   (secret `ANTHROPIC_API_KEY`, model from `AI_MODEL`).
+ * - Voice notes: OpenAI transcription over `fetch` (secret `OPENAI_API_KEY`).
+ *
+ * Keys never leave the server and are never logged. Every helper returns `null`
+ * (never fabricated data) when AI is unavailable, so intake still records the
+ * genuine enquiry. Provider failures throw `AiProviderError` with a short,
+ * non-sensitive message that callers store as a status note.
  */
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1";
-const TEXT_MODEL = "google/gemini-3.8-flash";
-const TRANSCRIBE_MODEL = "google/gemini-3.5-transcribe";
+import type { z } from "zod";
+import {
+  ANTHROPIC_MESSAGES_URL,
+  DEFAULT_AI_MODEL,
+  buildClaudeRequest,
+  fileContentBlock,
+  providerErrorMessage,
+  readClaudeReply,
+  validateModelJson,
+  type ClaudeContentBlock,
+} from "./ai-json";
+import {
+  documentExtractionSchema,
+  enquiryExtractionJsonSchema,
+  enquiryExtractionSchema,
+  triageJsonSchema,
+  triageSchema,
+} from "./ai-schemas";
 
-export class AiGatewayError extends Error {
+const OPENAI_TRANSCRIBE_URL = "https://api.openai.com/v1/audio/transcriptions";
+const DEFAULT_TRANSCRIBE_MODEL = "gpt-4o-transcribe";
+const REQUEST_TIMEOUT_MS = 120_000;
+
+export class AiProviderError extends Error {
   status: number;
   constructor(status: number, message: string) {
     super(message);
     this.status = status;
-    this.name = "AiGatewayError";
+    this.name = "AiProviderError";
   }
 }
 
-export function aiKey(): string | null {
-  return process.env["LOVABLE_API_KEY"] ?? null;
+function env(name: string): string | null {
+  const value = process.env[name]?.trim();
+  return value ? value : null;
 }
 
-type ContentPart =
-  | { type: "text"; text: string }
-  | { type: "image_url"; image_url: { url: string } }
-  | { type: "file"; file: { filename: string; file_data: string } };
+/** The Claude API key, or null when AI reading is not configured. */
+export function aiKey(): string | null {
+  return env("ANTHROPIC_API_KEY");
+}
 
-async function chatJson(
-  system: string,
-  content: string | ContentPart[],
-): Promise<{ data: unknown; model: string } | null> {
+export function aiModel(): string {
+  return env("AI_MODEL") ?? DEFAULT_AI_MODEL;
+}
+
+/** The OpenAI key used for voice-note transcription, or null when not configured. */
+export function transcriptionKey(): string | null {
+  return env("OPENAI_API_KEY");
+}
+
+/** A short, safe description of any error thrown by these helpers. */
+export function aiErrorMessage(error: unknown): string {
+  if (error instanceof AiProviderError) return `${error.status}: ${error.message}`;
+  if (error instanceof Error && error.name === "TimeoutError") return "AI request timed out";
+  return error instanceof Error ? error.message.slice(0, 300) : "Unknown AI error";
+}
+
+/**
+ * Asks Claude for JSON matching `schema`. Retries once when the reply is not
+ * valid JSON for the schema. Returns null when no key is set, when the model
+ * declines, or when both attempts are invalid.
+ */
+export async function claudeJson<T>(params: {
+  system: string;
+  content: string | ClaudeContentBlock[];
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>;
+  jsonSchema?: Record<string, unknown>;
+  maxTokens?: number;
+}): Promise<{ data: T; model: string } | null> {
   const key = aiKey();
   if (!key) return null;
 
-  const response = await fetch(`${GATEWAY}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: TEXT_MODEL,
-      response_format: { type: "json_object" },
-      messages: [
-        { role: "system", content: system },
-        { role: "user", content },
-      ],
-    }),
+  const model = aiModel();
+  const { headers, body } = buildClaudeRequest({
+    model,
+    system: params.system,
+    content: params.content,
+    jsonSchema: params.jsonSchema,
+    maxTokens: params.maxTokens,
   });
+  const requestBody = JSON.stringify(body);
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new AiGatewayError(response.status, detail.slice(0, 500) || response.statusText);
-  }
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const response = await fetch(ANTHROPIC_MESSAGES_URL, {
+      method: "POST",
+      headers: { ...headers, "x-api-key": key },
+      body: requestBody,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    const payload = (await response.json().catch(() => null)) as unknown;
+    if (!response.ok) {
+      throw new AiProviderError(
+        response.status,
+        providerErrorMessage(payload, response.statusText || "Claude request failed"),
+      );
+    }
 
-  const payload = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
-  };
-  const text = payload.choices?.[0]?.message?.content ?? "";
-  const cleaned = text
-    .trim()
-    .replace(/^```(?:json)?/i, "")
-    .replace(/```$/, "")
-    .trim();
-  if (!cleaned) return null;
-  try {
-    return { data: JSON.parse(cleaned) as unknown, model: TEXT_MODEL };
-  } catch {
-    return null;
+    const reply = readClaudeReply(payload);
+    if (reply.stopReason === "refusal") return null;
+    const result = validateModelJson(reply.text, params.schema);
+    if (result.ok) return { data: result.data, model: reply.model ?? model };
   }
+  return null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -86,19 +131,10 @@ export type ExtractedField = {
 const EXTRACTION_SYSTEM = `You are a medical-tourism enquiry parser for a healthcare CRM.
 Extract ONLY information that is explicitly stated in the patient's message.
 NEVER guess, infer, complete, translate-into-diagnosis or normalise missing data.
-If a field is not stated, omit it entirely. Do not diagnose. Do not infer a medical
+If a field is not stated, leave it out of "fields". Do not diagnose. Do not infer a medical
 condition from tone, emotion, urgency words, treatment names, medicines or hospitals.
-
-Allowed field keys:
-patient_name, phone_number, whatsapp_number, country, city, language, age, gender,
-condition, treatment_requested, symptoms, current_issue, previous_treatment,
-preferred_hospital, preferred_doctor, preferred_treatment_location,
-expected_timeframe, stated_urgency, other_information.
-
-Return strict JSON:
-{"fields":[{"field":"<key>","value":"<verbatim or lightly cleaned value>","quote":"<exact supporting text from the message>","confidence":0.0-1.0}],
- "is_genuine_enquiry": true|false,
- "language_detected": "<language name or null>"}`;
+"value" is the verbatim or lightly cleaned value; "quote" is the exact supporting text from
+the message; "confidence" is between 0 and 1. Reply with JSON only.`;
 
 export async function extractEnquiryFields(text: string): Promise<{
   fields: ExtractedField[];
@@ -107,77 +143,85 @@ export async function extractEnquiryFields(text: string): Promise<{
   model: string;
 } | null> {
   if (!text.trim()) return null;
-  const result = await chatJson(
-    EXTRACTION_SYSTEM,
-    `Patient message:\n"""\n${text.slice(0, 12000)}\n"""`,
-  );
+  const result = await claudeJson({
+    system: EXTRACTION_SYSTEM,
+    content: `Patient message:\n"""\n${text.slice(0, 12000)}\n"""`,
+    schema: enquiryExtractionSchema,
+    jsonSchema: enquiryExtractionJsonSchema,
+  });
   if (!result) return null;
-  const data = result.data as {
-    fields?: ExtractedField[];
-    is_genuine_enquiry?: boolean;
-    language_detected?: string | null;
-  };
   return {
-    fields: Array.isArray(data.fields) ? data.fields.filter((f) => f?.field && f?.value) : [],
-    isGenuineEnquiry: data.is_genuine_enquiry !== false,
-    languageDetected: data.language_detected ?? null,
+    fields: result.data.fields
+      .filter((f) => f.value.trim())
+      .map((f) => ({
+        field: f.field,
+        value: f.value,
+        quote: f.quote ?? undefined,
+        confidence: f.confidence ?? undefined,
+      })),
+    isGenuineEnquiry: result.data.is_genuine_enquiry,
+    languageDetected: result.data.language_detected,
     model: result.model,
   };
 }
 
 /* ------------------------------------------------------------------ */
-/*  2. Voice transcription                                             */
+/*  2. Voice transcription (OpenAI)                                    */
 /* ------------------------------------------------------------------ */
+
+const AUDIO_EXTENSIONS: Record<string, string> = {
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+  "audio/mp4": "mp4",
+  "audio/m4a": "m4a",
+  "audio/aac": "m4a",
+  "audio/webm": "webm",
+  "audio/ogg": "ogg",
+  "audio/opus": "ogg",
+  "audio/amr": "amr",
+};
 
 export async function transcribeAudio(
   bytes: Uint8Array,
   mimeType: string,
   fileName = "voice-note",
 ): Promise<{ transcript: string; model: string } | null> {
-  const key = aiKey();
+  const key = transcriptionKey();
   if (!key) return null;
 
-  const ext =
-    (
-      {
-        "audio/wav": "wav",
-        "audio/x-wav": "wav",
-        "audio/mpeg": "mp3",
-        "audio/mp3": "mp3",
-        "audio/mp4": "mp4",
-        "audio/m4a": "m4a",
-        "audio/webm": "webm",
-        "audio/ogg": "ogg",
-      } as Record<string, string>
-    )[mimeType.split(";")[0]] ?? "mp3";
-
+  const model = env("OPENAI_TRANSCRIBE_MODEL") ?? DEFAULT_TRANSCRIBE_MODEL;
+  const ext = AUDIO_EXTENSIONS[mimeType.split(";")[0].trim().toLowerCase()] ?? "ogg";
   const form = new FormData();
-  form.append("model", TRANSCRIBE_MODEL);
+  form.append("model", model);
   form.append(
     "file",
     new Blob([bytes as unknown as BlobPart], { type: mimeType }),
     `${fileName}.${ext}`,
   );
 
-  const response = await fetch(`${GATEWAY}/audio/transcriptions`, {
+  const response = await fetch(OPENAI_TRANSCRIBE_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${key}` },
     body: form,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-
+  const payload = (await response.json().catch(() => null)) as { text?: string } | null;
   if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new AiGatewayError(response.status, detail.slice(0, 500) || response.statusText);
+    throw new AiProviderError(
+      response.status,
+      providerErrorMessage(payload, response.statusText || "Transcription failed"),
+    );
   }
 
-  const payload = (await response.json()) as { text?: string };
-  const transcript = (payload.text ?? "").trim();
+  const transcript = (payload?.text ?? "").trim();
   if (!transcript) return null;
-  return { transcript, model: TRANSCRIBE_MODEL };
+  return { transcript, model };
 }
 
 /* ------------------------------------------------------------------ */
-/*  3. Medical document extraction                                     */
+/*  3. Typed medical document extraction                               */
 /* ------------------------------------------------------------------ */
 
 export type DocumentProcessorKey =
@@ -203,7 +247,7 @@ const DOC_SYSTEM = `You are a clinical document extractor for a medical-tourism 
 Extract ONLY information explicitly present in the document. If a field is absent, use null.
 NEVER infer a diagnosis from a medicine, procedure, department or hospital name.
 NEVER add clinical interpretation of your own. Copy values as written in the document.
-Return strict JSON with this shape (unknown fields must be null):
+Reply with JSON only, in this shape (unknown fields must be null):
 {"document_type":"<detected type or null>","extraction":{ ... },"evidence":[{"field":"<dot.path>","quote":"<exact text from the document>"}],"confidence":0.0-1.0}`;
 
 export async function extractDocument(params: {
@@ -218,32 +262,21 @@ export async function extractDocument(params: {
   confidence: number | null;
   model: string;
 } | null> {
-  const dataUrl = `data:${params.mimeType};base64,${params.base64}`;
+  const file = fileContentBlock(params.mimeType, params.base64);
+  if (!file) return null;
   const instruction = `Expected structure for a ${params.processor.replace(/_/g, " ")}: ${DOC_SCHEMAS[params.processor]}`;
 
-  const parts: ContentPart[] = [{ type: "text", text: instruction }];
-  if (params.mimeType.startsWith("image/")) {
-    parts.push({ type: "image_url", image_url: { url: dataUrl } });
-  } else {
-    parts.push({
-      type: "file",
-      file: { filename: params.fileName ?? "document.pdf", file_data: dataUrl },
-    });
-  }
-
-  const result = await chatJson(DOC_SYSTEM, parts);
+  const result = await claudeJson({
+    system: DOC_SYSTEM,
+    content: [file, { type: "text", text: instruction }],
+    schema: documentExtractionSchema,
+  });
   if (!result) return null;
-  const data = result.data as {
-    document_type?: string | null;
-    extraction?: Record<string, unknown>;
-    evidence?: Array<{ field: string; quote: string }>;
-    confidence?: number | null;
-  };
   return {
-    documentType: data.document_type ?? null,
-    extraction: data.extraction ?? {},
-    evidence: Array.isArray(data.evidence) ? data.evidence : [],
-    confidence: typeof data.confidence === "number" ? data.confidence : null,
+    documentType: result.data.document_type ?? null,
+    extraction: result.data.extraction,
+    evidence: result.data.evidence,
+    confidence: result.data.confidence ?? null,
     model: result.model,
   };
 }
@@ -260,16 +293,13 @@ Rules:
 - Base the recommendation on documented clinical evidence, not on urgent wording, tone,
   emotion, channel (WhatsApp/ad), or the fact that a voice note was sent.
 - If the evidence is thin, recommend "low" or "medium" and say what is missing.
-- Cite the evidence you used and where it came from.
-
-Return strict JSON:
-{"recommended_priority":"low|medium|high|critical",
- "reason":"<one or two sentences, no diagnosis>",
- "evidence":[{"summary":"<what supported this>","source":"<patient_message|voice_transcript|medical_report|discharge_summary|lab_report|pathology_report|radiology_report|existing_record|doctor_opinion|hospital_opinion>"}],
- "confidence":0.0-1.0,
- "summary":"<concise lead summary: who the patient is, where from, what they seek, condition only if actually known, documents available>",
- "missing_information":["..."],
- "next_best_action":"<one operational action for the coordinator>"}`;
+- Cite the evidence you used and where it came from. Evidence sources are one of:
+  patient_message, voice_transcript, medical_report, discharge_summary, lab_report,
+  pathology_report, radiology_report, existing_record, doctor_opinion, hospital_opinion.
+- "reason" is one or two sentences with no diagnosis. "summary" says who the patient is,
+  where from, what they seek, the condition only if actually known, and documents available.
+- "next_best_action" is one operational action for the coordinator.
+Reply with JSON only.`;
 
 export async function assessLead(context: string): Promise<{
   priority: "low" | "medium" | "high" | "critical" | null;
@@ -281,29 +311,21 @@ export async function assessLead(context: string): Promise<{
   nextBestAction: string | null;
   model: string;
 } | null> {
-  const result = await chatJson(TRIAGE_SYSTEM, context.slice(0, 20000));
+  const result = await claudeJson({
+    system: TRIAGE_SYSTEM,
+    content: context.slice(0, 20000),
+    schema: triageSchema,
+    jsonSchema: triageJsonSchema,
+  });
   if (!result) return null;
-  const data = result.data as {
-    recommended_priority?: string;
-    reason?: string;
-    evidence?: Array<{ summary: string; source: string }>;
-    confidence?: number;
-    summary?: string;
-    missing_information?: string[];
-    next_best_action?: string;
-  };
-  const allowed = ["low", "medium", "high", "critical"] as const;
-  const priority = allowed.includes(data.recommended_priority as (typeof allowed)[number])
-    ? (data.recommended_priority as (typeof allowed)[number])
-    : null;
   return {
-    priority,
-    reason: data.reason ?? null,
-    evidence: Array.isArray(data.evidence) ? data.evidence : [],
-    confidence: typeof data.confidence === "number" ? data.confidence : null,
-    summary: data.summary ?? null,
-    missingInformation: Array.isArray(data.missing_information) ? data.missing_information : [],
-    nextBestAction: data.next_best_action ?? null,
+    priority: result.data.recommended_priority,
+    reason: result.data.reason || null,
+    evidence: result.data.evidence,
+    confidence: result.data.confidence,
+    summary: result.data.summary || null,
+    missingInformation: result.data.missing_information,
+    nextBestAction: result.data.next_best_action,
     model: result.model,
   };
 }

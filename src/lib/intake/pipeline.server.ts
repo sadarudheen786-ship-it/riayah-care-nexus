@@ -6,7 +6,7 @@
  * system: intake events attach to existing persons/cases whenever possible and
  * never create parallel lead records.
  *
- * Server-only: imports the service-role Supabase client and the AI gateway.
+ * Server-only: imports the service-role Supabase client and the AI providers.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -19,13 +19,15 @@ import {
   type UrgencyLevel,
 } from "./types";
 import {
-  AiGatewayError,
+  aiErrorMessage,
   aiKey,
   assessLead,
   extractEnquiryFields,
   transcribeAudio,
+  transcriptionKey,
   type ExtractedField,
 } from "./ai.server";
+import { base64ToBytes } from "./bytes";
 
 type Admin = SupabaseClient<Database>;
 
@@ -46,13 +48,6 @@ function last9(value: string | null | undefined): string {
 
 function toJson(value: unknown): Json {
   return JSON.parse(JSON.stringify(value ?? null)) as Json;
-}
-
-function base64ToBytes(base64: string): Uint8Array {
-  const binary = atob(base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes;
 }
 
 function splitName(full: string | null | undefined): { first: string; last: string | null } {
@@ -508,7 +503,18 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
 
     /* 4. Voice transcription ---------------------------------------- */
     let transcript: string | null = null;
-    if (input.media?.kind === "audio" && mediaBytes) {
+    if (input.media?.kind === "audio" && mediaBytes && !transcriptionKey()) {
+      // No transcription provider configured: keep the voice note, transcribe later.
+      await admin.from("voice_transcripts").insert({
+        intake_event_id: intakeEventId,
+        audio_storage_path: mediaPath,
+        audio_mime_type: input.media.mimeType,
+        duration_seconds: input.media.durationSeconds ?? null,
+        status: "pending",
+        error_message: "Transcription pending: OPENAI_API_KEY is not set.",
+      });
+      notes.push("Voice note stored; transcription pending.");
+    } else if (input.media?.kind === "audio" && mediaBytes) {
       const { data: voiceRow } = await admin
         .from("voice_transcripts")
         .insert({
@@ -538,8 +544,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
           notes.push("Voice note stored; transcription unavailable.");
         }
       } catch (error) {
-        const message =
-          error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
+        const message = aiErrorMessage(error);
         if (voiceRow)
           await admin
             .from("voice_transcripts")
@@ -563,8 +568,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
           notes.push("AI extraction unavailable — enquiry stored as received.");
         }
       } catch (error) {
-        const message =
-          error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
+        const message = aiErrorMessage(error);
         notes.push(`AI extraction failed (${message.slice(0, 120)}).`);
       }
     }
@@ -795,8 +799,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
           notes.push("AI triage unavailable for this enquiry.");
         }
       } catch (error) {
-        const message =
-          error instanceof AiGatewayError ? `${error.status}: ${error.message}` : String(error);
+        const message = aiErrorMessage(error);
         notes.push(`AI triage failed (${message.slice(0, 120)}).`);
       }
     }
