@@ -28,6 +28,10 @@ import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
 import { useSignOut } from "@/hooks/use-sign-out";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { getMyProfile } from "@/lib/me.functions";
+import { isAdminOnlyPath } from "@/lib/auth-access";
 
 /**
  * Set to `true` to show the modules that are parked while the core spine
@@ -126,6 +130,14 @@ interface Props {
 export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null }: Props) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { signOut, signingOut } = useSignOut();
+  const fetchProfile = useServerFn(getMyProfile);
+  const profile = useQuery({
+    queryKey: ["my-profile"],
+    queryFn: () => fetchProfile(),
+    staleTime: 5 * 60_000,
+  });
+  const isAdmin = profile.data?.isAdmin === true;
+  const visibleNav = NAV.filter((item) => isAdmin || !isAdminOnlyPath(item.to));
 
   return (
     <>
@@ -180,7 +192,7 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
         <ScrollArea className="flex-1">
           <nav className="px-2 py-4">
             {GROUPS.map((group) => {
-              const items = NAV.filter((n) => n.group === group);
+              const items = visibleNav.filter((n) => n.group === group);
               if (items.length === 0) return null;
               return (
                 <div key={group} className="mb-4">

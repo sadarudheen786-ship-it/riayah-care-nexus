@@ -1945,6 +1945,7 @@ export type Database = {
           lead_id: string
           likely_specialty: string
           missing_info: string[]
+          possible_treatments: string[]
           questions_to_ask: string[]
           red_flags: string[]
           residence_confirmed: boolean
@@ -1965,6 +1966,7 @@ export type Database = {
           lead_id: string
           likely_specialty: string
           missing_info?: string[]
+          possible_treatments?: string[]
           questions_to_ask?: string[]
           red_flags?: string[]
           residence_confirmed: boolean
@@ -1985,6 +1987,7 @@ export type Database = {
           lead_id?: string
           likely_specialty?: string
           missing_info?: string[]
+          possible_treatments?: string[]
           questions_to_ask?: string[]
           red_flags?: string[]
           residence_confirmed?: boolean

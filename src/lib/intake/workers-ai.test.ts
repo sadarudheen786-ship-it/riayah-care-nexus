@@ -65,7 +65,7 @@ const minimalReport = {
   key_findings: [],
   red_flags: [],
   missing_info: [],
-  suggested_hospitals: [],
+  possible_treatments: [],
   temperature: "warm",
   score: 60,
   language: "en",

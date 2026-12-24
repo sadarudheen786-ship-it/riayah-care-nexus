@@ -36,7 +36,7 @@ function extraction(overrides: Partial<ReportExtraction> = {}): ReportExtraction
     key_findings: ["Joint space narrowing", "Osteophytes"],
     red_flags: [],
     missing_info: ["Recent X-ray"],
-    suggested_hospitals: ["Aster Medcity"],
+    possible_treatments: ["Physiotherapy: first step for mild pain"],
     temperature: "warm",
     score: 62,
     language: "en",
@@ -155,7 +155,7 @@ describe("report JSON validation", () => {
         score: 140,
         city: "   ",
         key_findings: ["  Osteophytes  ", "", "x".repeat(3000)],
-        suggested_hospitals: ["Amrita", "Amrita"],
+        possible_treatments: ["a", "b", "c", "d", "e", "f"],
       }),
       reportExtractionSchema,
     );
@@ -168,17 +168,16 @@ describe("report JSON validation", () => {
       result.data.key_findings.map((item) => item.length),
       [11, 2000],
     );
-    assert.deepEqual(result.data.suggested_hospitals, ["Amrita"]);
+    assert.equal(result.data.possible_treatments.length, 5);
   });
 
-  it("rejects hospitals outside the partner list and unknown urgency", () => {
-    assert.equal(
-      validateModelJson(
-        JSON.stringify({ ...extraction(), suggested_hospitals: ["Some Other Hospital"] }),
-        reportExtractionSchema,
-      ).ok,
-      false,
+  it("ignores hospital suggestions and rejects unknown urgency", () => {
+    const withHospitals = validateModelJson(
+      JSON.stringify({ ...extraction(), suggested_hospitals: ["Some Other Hospital"] }),
+      reportExtractionSchema,
     );
+    assert.equal(withHospitals.ok, true);
+    if (withHospitals.ok) assert.equal("suggested_hospitals" in withHospitals.data, false);
     assert.equal(
       validateModelJson(
         JSON.stringify({ ...extraction(), urgency: "urgent" }),

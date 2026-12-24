@@ -43,7 +43,6 @@ import {
   documentExtractionSchema,
   enquiryExtractionJsonSchema,
   enquiryExtractionSchema,
-  PARTNER_HOSPITALS,
   reportExtractionJsonSchema,
   reportExtractionSchema,
   triageJsonSchema,
@@ -450,8 +449,13 @@ Rules:
   "may" develop. If nothing like that is written, leave it empty.
 - "missing_info" lists what the coordinator still needs (e.g. recent scans, report date, city).
   The patient's WhatsApp phone number is always known already: never list a phone number.
-- "suggested_hospitals" may only contain: ${PARTNER_HOSPITALS.join(", ")}. Give at most two that
-  best fit the specialty, best first. Leave it empty if unsure; never list them all by default.
+- "possible_treatments" is internal background for staff, never for the patient: up to four
+  treatment options that current medical guidelines usually consider for the condition the
+  document states, most common first. Write each as "Option: when it is usually chosen, and what
+  it involves (stay, recovery)" in one short line. Base it on established medical practice; never
+  give doses, never pick one for the patient, and leave it empty when no condition is stated. The
+  treating hospital decides the actual plan.
+- Never suggest or name hospitals; the team chooses them.
 - "temperature" is how ready the enquiry looks to proceed: hot, warm or cold. "score" (0 to 100)
   is the same readiness to proceed, not medical seriousness.
 - "language" is "ar" if the patient wrote in Arabic, otherwise "en".

@@ -35,7 +35,7 @@ function ResetPasswordPage() {
   useEffect(() => {
     let active = true;
     const recoveryType = new URLSearchParams(window.location.hash.slice(1)).get("type");
-    if (recoveryType !== "recovery") {
+    if (recoveryType !== "recovery" && recoveryType !== "invite") {
       setState("invalid");
       return () => {
         active = false;

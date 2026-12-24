@@ -1,7 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { getMyProfile } from "@/lib/me.functions";
 import { ModulePlaceholder } from "@/components/common/ModulePlaceholder";
 
 export const Route = createFileRoute("/finance")({
+  // Finance is admin only. Staff who open the address are sent to the dashboard.
+  beforeLoad: async () => {
+    const profile = await getMyProfile();
+    if (!profile.isAdmin) throw redirect({ to: "/" });
+  },
   head: () => ({
     meta: [
       { title: "Finance — RiayahOS" },

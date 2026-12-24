@@ -153,9 +153,8 @@ export const reportExtractionSchema = z.object({
   key_findings: textList,
   red_flags: textList,
   missing_info: textList,
-  suggested_hospitals: z
-    .array(z.enum(PARTNER_HOSPITALS))
-    .transform((items) => Array.from(new Set(items))),
+  // Hospitals are chosen by the team, not the AI. Older replies may still send this.
+  possible_treatments: textList.transform((items) => items.slice(0, 5)),
   temperature: z.enum(REPORT_TEMPERATURE),
   score: z.number().transform((value) => Math.min(100, Math.max(0, value))),
   language: z.enum(["ar", "en"]),
@@ -183,7 +182,7 @@ export const reportExtractionJsonSchema = objectSchema({
   key_findings: stringArray,
   red_flags: stringArray,
   missing_info: stringArray,
-  suggested_hospitals: { type: "array", items: { type: "string", enum: [...PARTNER_HOSPITALS] } },
+  possible_treatments: stringArray,
   temperature: { type: "string", enum: [...REPORT_TEMPERATURE] },
   score: { type: "number" },
   language: { type: "string", enum: ["ar", "en"] },

@@ -1402,7 +1402,10 @@ function AiCaseBriefPanel({
             </p>
           </div>
           <BriefList title="Key findings" items={brief.key_findings} />
-          <BriefList title="Suggested hospitals" items={brief.suggested_hospitals} />
+          <BriefList
+            title="Possible treatment options (AI background, internal only; the hospital decides)"
+            items={brief.possible_treatments ?? []}
+          />
           <BriefList title="Missing information" items={brief.missing_info} />
           <BriefList title="Talking points" items={brief.talking_points} />
           <BriefList title="Questions to ask" items={brief.questions_to_ask} />
