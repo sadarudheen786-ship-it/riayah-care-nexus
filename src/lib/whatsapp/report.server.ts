@@ -194,18 +194,34 @@ export async function applyReportExtraction(
     });
     if (briefError) throw briefError;
 
-    await recordTriage(admin, {
-      caseId: params.caseId,
-      personId,
-      intakeEventId: null,
-      priority: urgencyToPriority(extraction.urgency),
-      reason: extraction.urgency_reason || null,
-      evidence: extraction.key_findings.map((summary) => ({ summary, source: params.source })),
-      informationUsed: { source: params.source, attachment_id: params.attachmentId ?? null },
-      confidence: null,
-      model: params.model,
-      changeReason: "AI read new information from WhatsApp",
-    });
+    // A priority a person set by hand always wins over the AI's recommendation.
+    const { data: currentTriage } = await admin
+      .from("ai_triage_assessments")
+      .select("decided_by_type")
+      .eq("case_id", params.caseId)
+      .eq("is_current", true)
+      .maybeSingle();
+    const humanDecided = currentTriage?.decided_by_type === "human";
+    const aiPriority = urgencyToPriority(extraction.urgency);
+
+    // Keep a person's decision current: an AI re-read must not supersede it.
+    if (!humanDecided) {
+      await recordTriage(admin, {
+        caseId: params.caseId,
+        personId,
+        intakeEventId: null,
+        priority: aiPriority,
+        reason: extraction.urgency_reason || null,
+        evidence: extraction.key_findings.map((summary) => ({ summary, source: params.source })),
+        informationUsed: { source: params.source, attachment_id: params.attachmentId ?? null },
+        confidence: null,
+        model: params.model,
+        changeReason: "AI read new information from WhatsApp",
+      });
+
+      // The lead list shows the case's priority, so keep it in step with the AI.
+      await admin.from("cases").update({ urgency: aiPriority }).eq("id", params.caseId);
+    }
   }
 
   await admin.from("ai_intake_audit").insert({

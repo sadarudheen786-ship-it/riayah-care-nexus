@@ -257,12 +257,17 @@ async function readAttachmentWithAi(
       attachmentId: attachment.id,
       communicationId: context.communicationId,
     });
-    return setAi(
-      admin,
-      attachment.id,
-      "completed",
-      extraction.data.contains_medical_information ? null : "No medical information found.",
-    );
+    if (!extraction.data.contains_medical_information) {
+      // Usually a blurry, cropped or low-resolution photo rather than a non-medical file.
+      // Marked failed so staff see it and can read it again after a clearer copy arrives.
+      return setAi(
+        admin,
+        attachment.id,
+        "failed",
+        "Report unreadable: no medical details could be read. Open the file to check it, and ask the patient for a clearer photo of each full page or the original PDF.",
+      );
+    }
+    return setAi(admin, attachment.id, "completed", null);
   } catch (error) {
     const reason = retryLaterReason(error);
     if (reason) return setAi(admin, attachment.id, "pending", retryLaterNote(reason));

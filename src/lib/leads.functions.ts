@@ -11,6 +11,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { hasAdminRole } from "./auth-access";
 import { sortLeadsByAiBrief, type AiBriefSeriousness, type AiBriefTemperature } from "./intake/n8n";
 import { isAttachmentStored, type AttachmentStatusFields } from "./whatsapp/attachment-status";
+import { countryFromPhone, leadDisplayId } from "./phone-country";
 
 type Urgency = Database["public"]["Enums"]["urgency_level"];
 export type LeadAiBrief = Database["public"]["Tables"]["lead_ai_briefs"]["Row"];
@@ -70,9 +71,13 @@ export function funnelStageFor(
 
 export type LeadRow = {
   caseId: string;
+  /** Lead ID staff quote: the case number, or a short code from the case id. */
+  leadId: string;
   personId: string;
   name: string;
   country: string | null;
+  /** True when `country` is only a guess from the phone's calling code. */
+  countryFromPhone: boolean;
   phone: string | null;
   whatsapp: string | null;
   source: string | null;
@@ -130,7 +135,7 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
     const { data: cases, error } = await supabase
       .from("cases")
       .select(
-        `id, person_id, status, workflow_stage, urgency, lead_source, disease, specialty,
+        `id, case_number, person_id, status, workflow_stage, urgency, lead_source, disease, specialty,
          created_at, coordinator_id, is_demo,
          persons!cases_person_id_fkey ( first_name, last_name, country_of_residence, primary_phone, whatsapp_number ),
          users!cases_coordinator_id_fkey ( full_name )`,
@@ -226,12 +231,17 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
         const coordinator = c.users as unknown as { full_name: string } | null;
         const t = triageByCase.get(c.id);
         const aiBrief = aiBriefByCase.get(c.id);
+        const phoneCountry = person?.country_of_residence
+          ? null
+          : countryFromPhone(person?.whatsapp_number ?? person?.primary_phone);
         return {
           caseId: c.id,
+          leadId: leadDisplayId(c.case_number, c.id),
           personId: c.person_id,
           name:
             [person?.first_name, person?.last_name].filter(Boolean).join(" ") || "Unnamed enquiry",
-          country: person?.country_of_residence ?? null,
+          country: person?.country_of_residence ?? phoneCountry,
+          countryFromPhone: !!phoneCountry,
           phone: person?.primary_phone ?? null,
           whatsapp: person?.whatsapp_number ?? null,
           source: c.lead_source,

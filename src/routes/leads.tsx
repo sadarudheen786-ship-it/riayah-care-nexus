@@ -195,7 +195,7 @@ function LeadManagement() {
       if (seriousnessFilter !== "all" && lead.aiSeriousness !== seriousnessFilter) return false;
       if (temperatureFilter !== "all" && lead.aiTemperature !== temperatureFilter) return false;
       if (!term) return true;
-      return [lead.name, lead.country, lead.condition, lead.phone, lead.whatsapp]
+      return [lead.leadId, lead.name, lead.country, lead.condition, lead.phone, lead.whatsapp]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(term));
     });
@@ -454,10 +454,16 @@ function LeadManagement() {
                         <TableCell>
                           <div className="font-medium text-foreground">{lead.name}</div>
                           <div className="text-xs text-muted-foreground">
+                            <span className="font-mono">{lead.leadId}</span> ·{" "}
                             {lead.whatsapp ?? lead.phone ?? "No contact number"}
                           </div>
                         </TableCell>
-                        <TableCell className="text-sm">{lead.country ?? "—"}</TableCell>
+                        <TableCell className="text-sm">
+                          {lead.country ?? "—"}
+                          {lead.countryFromPhone && (
+                            <div className="text-xs text-muted-foreground">from phone code</div>
+                          )}
+                        </TableCell>
                         <TableCell className="text-sm">
                           {lead.condition ?? (
                             <span className="text-muted-foreground">Not stated yet</span>
@@ -826,6 +832,7 @@ function LeadDetailSheet({
       <SheetContent className="w-full overflow-hidden p-0 sm:max-w-xl">
         <SheetHeader className="border-b border-border px-6 py-4">
           <SheetTitle>{lead?.name ?? "Lead"}</SheetTitle>
+          {lead && <p className="font-mono text-xs text-muted-foreground">{lead.leadId}</p>}
           <p className="text-xs text-muted-foreground">
             {titleCase(lead?.source)} · {lead?.country ?? "Country not stated"} · {lead?.stage}
           </p>
@@ -1109,7 +1116,12 @@ function AiCaseBriefPanel({
             >
               {titleCase(brief.temperature)}
             </Badge>
-            <Badge variant="outline">Score {brief.score}</Badge>
+            <Badge
+              variant="outline"
+              title="How ready the enquiry looks to proceed (not seriousness)"
+            >
+              Readiness {brief.score}
+            </Badge>
           </div>
         )}
       </div>

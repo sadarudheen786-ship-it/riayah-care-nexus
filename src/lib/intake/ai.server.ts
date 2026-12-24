@@ -128,7 +128,9 @@ export async function aiJson<T>(
 ): Promise<{ data: T; model: string } | null> {
   const parts: AiPart[] =
     typeof params.content === "string" ? [{ type: "text", text: params.content }] : params.content;
-  if (aiProvider() === "workers") return workersJson({ ...params, parts });
+  if (aiProvider() === "workers" && !claudeReadsFiles(parts)) {
+    return workersJson({ ...params, parts });
+  }
 
   const blocks: ClaudeContentBlock[] = [];
   for (const part of parts) {
@@ -141,6 +143,23 @@ export async function aiJson<T>(
     blocks.push(block);
   }
   return claudeJson({ ...params, content: blocks });
+}
+
+/**
+ * Photos and PDFs (including phone photos turned into PDFs) go to Claude even
+ * when Workers AI is the main provider, because the Workers vision model often
+ * misses text in low-resolution or angled photos of reports. Needs
+ * `ANTHROPIC_API_KEY`; set `AI_FILES_PROVIDER=workers` to switch this off.
+ */
+function claudeReadsFiles(parts: AiPart[]): boolean {
+  if (!env("ANTHROPIC_API_KEY")) return false;
+  if (env("AI_FILES_PROVIDER")?.toLowerCase() === "workers") return false;
+  return parts.some((part) => part.type === "file");
+}
+
+/** The Claude model used for reading (`AI_MODEL`, default Claude Haiku). */
+function claudeModel(): string {
+  return env("AI_MODEL") ?? DEFAULT_AI_MODEL;
 }
 
 /**
@@ -158,7 +177,7 @@ async function claudeJson<T>(params: {
   const key = env("ANTHROPIC_API_KEY");
   if (!key) return null;
 
-  const model = aiModel();
+  const model = claudeModel();
   const { headers, body } = buildClaudeRequest({
     model,
     system: params.system,
@@ -426,10 +445,15 @@ Rules:
 - "specialty" is the medical specialty the case needs, e.g. Orthopaedics, Cardiology, Oncology.
 - "urgency" is critical, high, moderate or low, based only on documented findings, never on tone;
   "urgency_reason" explains it in one or two sentences. With thin evidence choose low or moderate.
-- "red_flags" lists documented findings that need prompt medical attention.
-- "missing_info" lists what the coordinator still needs (e.g. recent scans, patient name, city).
-- "suggested_hospitals" may only contain: ${PARTNER_HOSPITALS.join(", ")}. Leave it empty if unsure.
-- "temperature" is how ready the enquiry looks to proceed: hot, warm or cold; "score" is 0 to 100.
+- "red_flags" lists only findings or symptoms the document or message actually states that need
+  prompt medical attention. Never list risks, possible complications or symptoms the patient
+  "may" develop. If nothing like that is written, leave it empty.
+- "missing_info" lists what the coordinator still needs (e.g. recent scans, report date, city).
+  The patient's WhatsApp phone number is always known already: never list a phone number.
+- "suggested_hospitals" may only contain: ${PARTNER_HOSPITALS.join(", ")}. Give at most two that
+  best fit the specialty, best first. Leave it empty if unsure; never list them all by default.
+- "temperature" is how ready the enquiry looks to proceed: hot, warm or cold. "score" (0 to 100)
+  is the same readiness to proceed, not medical seriousness.
 - "language" is "ar" if the patient wrote in Arabic, otherwise "en".
 - "questions_to_ask" and "talking_points" are short suggestions for the coordinator's next call.
 - "contains_medical_information" is false when the input has no medical content at all.

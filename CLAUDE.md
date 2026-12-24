@@ -25,8 +25,9 @@ tracked by git. Never log patient names, phones, messages or medical content.
 | `RIAYAH_INTAKE_KEY`, `LEAD_INTAKE_SECRET`     | n8n and public intake endpoints                                                              | For those endpoints                                                 |
 | `AI_PROVIDER`                                 | `workers` (Cloudflare Workers AI) or `anthropic` (Claude) reads messages, reports and photos | No; default `workers`                                               |
 | `WORKERS_AI_MODEL`                            | Workers AI vision/JSON model                                                                 | No; default `@cf/meta/llama-4-scout-17b-16e-instruct`               |
-| `ANTHROPIC_API_KEY`                           | Claude, when `AI_PROVIDER=anthropic`                                                         | For that provider; without it leads are stored unread               |
-| `AI_MODEL`                                    | Claude model ID, when `AI_PROVIDER=anthropic`                                                | No; default `claude-haiku-5-5`                                      |
+| `ANTHROPIC_API_KEY`                           | Claude, when `AI_PROVIDER=anthropic`; also reads photos and PDFs with the `workers` provider | For that provider; without it leads are stored unread               |
+| `AI_MODEL`                                    | Claude model ID, for `AI_PROVIDER=anthropic` and for photos and PDFs                         | No; default `claude-haiku-5-5`                                      |
+| `AI_FILES_PROVIDER`                           | `workers` keeps photos and PDFs on Workers AI even when `ANTHROPIC_API_KEY` is set           | No; by default Claude reads files when the key is set               |
 | `OPENAI_API_KEY`                              | Voice-note transcription when `AI_PROVIDER=anthropic` (else Whisper on Workers AI)           | No; falls back to Workers AI Whisper                                |
 | `OPENAI_TRANSCRIBE_MODEL`                     | OpenAI transcription model                                                                   | No; default `gpt-4o-transcribe`                                     |
 
