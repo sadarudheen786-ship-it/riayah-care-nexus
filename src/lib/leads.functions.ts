@@ -67,6 +67,17 @@ const STAGE_MAP: Record<string, LeadFunnelStage> = {
   closed: "Converted",
 };
 
+/** Report sent to a hospital, plan not back yet. */
+const WITH_HOSPITAL_STAGES = new Set([
+  "medical_review",
+  "hospital_shortlist",
+  "hospital_opinion_requested",
+]);
+/** The hospital has sent its plan and cost. */
+const PLAN_RECEIVED_STAGES = new Set(["hospital_opinion_received", "quotation_prepared"]);
+/** RiayahCare's quotation has gone to the patient. */
+const QUOTATION_STAGES = new Set(["quotation_sent", "patient_decision"]);
+
 export function funnelStageFor(
   workflowStage: string,
   status: string,
@@ -108,6 +119,10 @@ export type LeadRow = {
   lastContactAt: string | null;
   hasConflicts: boolean;
   documentsCount: number;
+  /** When the report was last sent to a hospital (moved to Medical review), if known. */
+  sentToHospitalAt: string | null;
+  /** With a hospital for more than 24 hours without a plan. */
+  opinionOverdue: boolean;
 };
 
 export type LeadDashboard = {
@@ -119,6 +134,8 @@ export type LeadDashboard = {
     medicalReviewPending: number;
     hospitalOpinionPending: number;
     proposalStage: number;
+    planReceived: number;
+    quotationSent: number;
     converted: number;
     lost: number;
     unassigned: number;
@@ -207,6 +224,24 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
           : Promise.resolve({ data: [], error: null }),
       ]);
 
+    // When each lead was last moved to Medical review (report sent to a hospital).
+    const sentToHospital = new Map<string, string>();
+    if (caseIds.length) {
+      const { data: stageMoves } = await supabase
+        .from("ai_intake_audit")
+        .select("case_id, created_at, human_change")
+        .eq("action", "stage_change")
+        .in("case_id", caseIds)
+        .order("created_at", { ascending: false });
+      for (const move of stageMoves ?? []) {
+        const to = (move.human_change as { to?: string } | null)?.to;
+        if (move.case_id && to === "medical_review" && !sentToHospital.has(move.case_id)) {
+          sentToHospital.set(move.case_id, move.created_at);
+        }
+      }
+    }
+    const opinionWaitMs = 24 * 60 * 60 * 1000;
+
     const triageByCase = new Map((triage.data ?? []).map((t) => [t.case_id ?? "", t]));
     const lastContact = new Map<string, string>();
     const contacted = new Set<string>();
@@ -272,6 +307,12 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
           lastContactAt: lastContact.get(c.id) ?? null,
           hasConflicts: conflictCases.has(c.id),
           documentsCount: docCount.get(c.id) ?? 0,
+          sentToHospitalAt: sentToHospital.get(c.id) ?? null,
+          opinionOverdue:
+            WITH_HOSPITAL_STAGES.has(c.workflow_stage) &&
+            c.status !== "lost" &&
+            Date.now() - new Date(sentToHospital.get(c.id) ?? c.created_at).getTime() >
+              opinionWaitMs,
         };
       }),
     );
@@ -285,16 +326,29 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
 
     const today = new Date().toISOString().slice(0, 10);
     const intakeRows = intake.data ?? [];
+    const indiaDay = (iso: string) =>
+      new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    const todayIndia = indiaDay(new Date().toISOString());
+    const open = leads.filter((l) => l.stage !== "Lost");
+    const withHospital = open.filter((l) => WITH_HOSPITAL_STAGES.has(l.workflowStage));
 
     return {
       kpis: {
         totalLeads: leads.length,
-        newLeads: countStage("New Lead"),
+        // Leads that arrived today (India time).
+        newLeads: leads.filter((l) => indiaDay(l.createdAt) === todayIndia).length,
         uncontacted: leads.filter((l) => !contacted.has(l.caseId) && l.stage !== "Lost").length,
-        reportsPending: countStage("Reports Requested"),
-        medicalReviewPending: countStage("Medical Review"),
-        hospitalOpinionPending: countStage("Hospital Opinion"),
-        proposalStage: countStage("Proposal"),
+        // Open leads that have not sent any report yet.
+        reportsPending: open.filter((l) => l.documentsCount === 0).length,
+        // Report with a hospital for up to 24 hours.
+        medicalReviewPending: withHospital.filter((l) => !l.opinionOverdue).length,
+        // Report with a hospital for more than 24 hours with no plan yet.
+        hospitalOpinionPending: withHospital.filter((l) => l.opinionOverdue).length,
+        proposalStage: open.filter(
+          (l) => PLAN_RECEIVED_STAGES.has(l.workflowStage) || QUOTATION_STAGES.has(l.workflowStage),
+        ).length,
+        planReceived: open.filter((l) => PLAN_RECEIVED_STAGES.has(l.workflowStage)).length,
+        quotationSent: open.filter((l) => QUOTATION_STAGES.has(l.workflowStage)).length,
         converted: countStage("Converted"),
         lost: countStage("Lost"),
         unassigned: leads.filter((l) => !l.coordinator && l.stage !== "Lost").length,

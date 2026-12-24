@@ -258,7 +258,13 @@ function LeadManagement() {
       {/* KPIs — real counts only */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-6">
         <StatCard label="Total Leads" value={String(k?.totalLeads ?? 0)} icon={Users} />
-        <StatCard label="New Leads" value={String(k?.newLeads ?? 0)} icon={Sparkles} tone="info" />
+        <StatCard
+          label="New Today"
+          value={String(k?.newLeads ?? 0)}
+          icon={Sparkles}
+          tone="info"
+          hint="Arrived today"
+        />
         <StatCard
           label="Uncontacted"
           value={String(k?.uncontacted ?? 0)}
@@ -270,18 +276,33 @@ function LeadManagement() {
           value={String(k?.reportsPending ?? 0)}
           icon={FileText}
           tone="warning"
+          hint="No report sent yet"
         />
         <StatCard
           label="Medical Review"
           value={String(k?.medicalReviewPending ?? 0)}
           icon={Stethoscope}
+          hint="Report with hospital, under 24h"
         />
         <StatCard
-          label="Opinions Pending"
+          label="Opinion Pending"
           value={String(k?.hospitalOpinionPending ?? 0)}
           icon={ClipboardList}
+          tone="warning"
+          hint="Hospital over 24h, chase them"
         />
-        <StatCard label="Proposal Stage" value={String(k?.proposalStage ?? 0)} icon={FileText} />
+        <StatCard
+          label="Plan Received"
+          value={String(k?.planReceived ?? 0)}
+          icon={FileText}
+          hint="Hospital plan and cost in"
+        />
+        <StatCard
+          label="Quotation Sent"
+          value={String(k?.quotationSent ?? 0)}
+          icon={FileText}
+          hint="Our quotation with the patient"
+        />
         <StatCard
           label="Converted"
           value={String(k?.converted ?? 0)}
@@ -482,6 +503,11 @@ function LeadManagement() {
                         <TableCell className="text-sm">{titleCase(lead.source)}</TableCell>
                         <TableCell>
                           <Badge variant="outline">{lead.stage}</Badge>
+                          {lead.opinionOverdue && (
+                            <div className="mt-1 text-xs text-warning">
+                              Hospital waiting over 24h
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1.5">
