@@ -66,6 +66,8 @@ import {
   getLeadDashboard,
   getLeadDetail,
   getLeadReportSignedUrl,
+  assignLeadCoordinator,
+  listCoordinators,
   markLeadLost,
   overrideLeadPriority,
   reopenLead,
@@ -182,6 +184,7 @@ function LeadManagement() {
   const [stageFilter, setStageFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
+  const [coordinatorFilter, setCoordinatorFilter] = useState("all");
   const [seriousnessFilter, setSeriousnessFilter] = useState("all");
   const [temperatureFilter, setTemperatureFilter] = useState("all");
   const [selected, setSelected] = useState<LeadRow | null>(null);
@@ -202,6 +205,14 @@ function LeadManagement() {
       if (stageFilter !== "all" && lead.stage !== stageFilter) return false;
       if (priorityFilter !== "all" && lead.urgency !== priorityFilter) return false;
       if (sourceFilter !== "all" && (lead.source ?? "unknown") !== sourceFilter) return false;
+      if (coordinatorFilter === "none" && lead.coordinatorId) return false;
+      if (
+        coordinatorFilter !== "all" &&
+        coordinatorFilter !== "none" &&
+        lead.coordinatorId !== coordinatorFilter
+      ) {
+        return false;
+      }
       if (seriousnessFilter !== "all" && lead.aiSeriousness !== seriousnessFilter) return false;
       if (temperatureFilter !== "all" && lead.aiTemperature !== temperatureFilter) return false;
       if (!term) return true;
@@ -215,6 +226,7 @@ function LeadManagement() {
     stageFilter,
     priorityFilter,
     sourceFilter,
+    coordinatorFilter,
     seriousnessFilter,
     temperatureFilter,
   ]);
@@ -440,6 +452,26 @@ function LeadManagement() {
                   {data?.bySource.map((s) => (
                     <SelectItem key={s.source} value={s.source}>
                       {titleCase(s.source)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={coordinatorFilter} onValueChange={setCoordinatorFilter}>
+                <SelectTrigger className="h-9 w-40">
+                  <SelectValue placeholder="Coordinator" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All coordinators</SelectItem>
+                  <SelectItem value="none">Unassigned</SelectItem>
+                  {Array.from(
+                    new Map(
+                      leads
+                        .filter((l) => l.coordinatorId && l.coordinator)
+                        .map((l) => [l.coordinatorId as string, l.coordinator as string]),
+                    ).entries(),
+                  ).map(([id, name]) => (
+                    <SelectItem key={id} value={id}>
+                      {name}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -780,6 +812,13 @@ function LeadDetailSheet({
   const reopen = useServerFn(reopenLead);
   const [nextStage, setNextStage] = useState<string>("");
   const [stageNote, setStageNote] = useState("");
+  const fetchCoordinators = useServerFn(listCoordinators);
+  const assign = useServerFn(assignLeadCoordinator);
+  const coordinators = useQuery({
+    queryKey: ["coordinators"],
+    queryFn: () => fetchCoordinators(),
+    staleTime: 5 * 60_000,
+  });
   const [lostReason, setLostReason] = useState<string>("");
   const [overrideReason, setOverrideReason] = useState("");
   const [overridePriority, setOverridePriority] = useState("high");
@@ -842,6 +881,16 @@ function LeadDetailSheet({
   const reopenMutation = useMutation({
     mutationFn: () => reopen({ data: { caseId: lead!.caseId } }),
     onSuccess: stageDone,
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const assignMutation = useMutation({
+    mutationFn: (coordinatorId: string | null) =>
+      assign({ data: { caseId: lead!.caseId, coordinatorId } }),
+    onSuccess: (outcome) => {
+      toast.success(outcome.message);
+      detail.refetch();
+      onChanged();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
   const isLost = lead?.status === "lost" || lead?.status === "cancelled";
@@ -933,6 +982,30 @@ function LeadDetailSheet({
                   <Badge variant="outline">
                     {isLost ? "Lost" : stageLabel(lead.workflowStage)}
                   </Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="w-24 text-xs text-muted-foreground">Coordinator</span>
+                  <Select
+                    value={lead.coordinatorId ?? "none"}
+                    onValueChange={(value) =>
+                      assignMutation.mutate(value === "none" ? null : value)
+                    }
+                    disabled={assignMutation.isPending}
+                  >
+                    <SelectTrigger className="h-9 min-w-[12rem] flex-1">
+                      <SelectValue placeholder="Assign a coordinator…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Unassigned</SelectItem>
+                      {(coordinators.data ?? []).map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                          {c.isMe ? " (me)" : c.jobTitle ? ` · ${c.jobTitle}` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {assignMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                 </div>
                 {isLost ? (
                   <Button

@@ -115,6 +115,7 @@ export type LeadRow = {
   aiScore: number | null;
   humanConfirmed: boolean;
   coordinator: string | null;
+  coordinatorId: string | null;
   createdAt: string;
   lastContactAt: string | null;
   hasConflicts: boolean;
@@ -303,6 +304,7 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
           aiScore: aiBrief?.score ?? null,
           humanConfirmed: t?.decided_by_type === "human",
           coordinator: coordinator?.full_name ?? null,
+          coordinatorId: c.coordinator_id ?? null,
           createdAt: c.created_at,
           lastContactAt: lastContact.get(c.id) ?? null,
           hasConflicts: conflictCases.has(c.id),
@@ -546,6 +548,82 @@ async function staffIdFor(context: {
     .maybeSingle();
   return staff?.id ?? null;
 }
+
+export type Coordinator = { id: string; name: string; jobTitle: string | null; isMe: boolean };
+
+/** Active staff who can be made responsible for a lead. */
+export const listCoordinators = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<Coordinator[]> => {
+    const { data, error } = await context.supabase
+      .from("users")
+      .select("id, full_name, job_title, auth_user_id")
+      .eq("is_active", true)
+      .is("deleted_at", null)
+      .order("full_name");
+    if (error) throw error;
+    return (data ?? []).map((u) => ({
+      id: u.id,
+      name: u.full_name,
+      jobTitle: u.job_title,
+      isMe: u.auth_user_id === context.userId,
+    }));
+  });
+
+/** Makes a staff member responsible for a lead (or clears it) and records who did it. */
+export const assignLeadCoordinator = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        caseId: z.string().uuid(),
+        coordinatorId: z.string().uuid().nullable(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const supabase = context.supabase;
+    const { data: caseRow, error: caseError } = await supabase
+      .from("cases")
+      .select("id, person_id, coordinator_id")
+      .eq("id", data.caseId)
+      .single();
+    if (caseError) throw caseError;
+
+    let name: string | null = null;
+    if (data.coordinatorId) {
+      const { data: staff, error: staffError } = await supabase
+        .from("users")
+        .select("id, full_name")
+        .eq("id", data.coordinatorId)
+        .eq("is_active", true)
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (staffError) throw staffError;
+      if (!staff) throw new Error("That staff member is not active.");
+      name = staff.full_name;
+    }
+
+    const { error } = await supabase
+      .from("cases")
+      .update({ coordinator_id: data.coordinatorId })
+      .eq("id", data.caseId);
+    if (error) throw error;
+
+    await supabase.from("ai_intake_audit").insert({
+      case_id: data.caseId,
+      person_id: caseRow.person_id,
+      action: "coordinator_assigned",
+      human_change: {
+        from: caseRow.coordinator_id,
+        to: data.coordinatorId,
+        to_name: name,
+      },
+      changed_by: await staffIdFor(context),
+    });
+
+    return { ok: true, message: name ? `Assigned to ${name}.` : "Lead is now unassigned." };
+  });
 
 /** Moves a lead to any journey stage (forward or back) and records who did it. */
 export const updateLeadStage = createServerFn({ method: "POST" })
