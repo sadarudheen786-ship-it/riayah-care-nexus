@@ -949,3 +949,106 @@ export const getN8nLastExecution = createServerFn({ method: "GET" })
     if (error) throw error;
     return data?.created_at ?? null;
   });
+
+type BriefForTreatment = {
+  id: string;
+  lead_id: string;
+  summary: string;
+  key_findings: string[];
+  red_flags: string[];
+  likely_specialty: string;
+  seriousness_reason: string;
+  possible_treatments: string[] | null;
+};
+
+function treatmentCaseText(brief: BriefForTreatment): string {
+  return [
+    `Summary: ${brief.summary}`,
+    brief.likely_specialty ? `Specialty: ${brief.likely_specialty}` : null,
+    brief.key_findings.length ? `Key findings:\n- ${brief.key_findings.join("\n- ")}` : null,
+    brief.red_flags.length ? `Red flags:\n- ${brief.red_flags.join("\n- ")}` : null,
+    brief.seriousness_reason ? `Seriousness: ${brief.seriousness_reason}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function briefHasMedicalContent(brief: BriefForTreatment): boolean {
+  return (
+    brief.key_findings.length > 0 ||
+    (brief.summary.trim().length > 20 && !brief.summary.startsWith("No medical summary"))
+  );
+}
+
+/**
+ * Adds AI "possible treatment options" to reports that were read before the
+ * feature existed. With a caseId it (re)does that one lead; without, it fills
+ * every lead whose latest brief has none yet (up to 15 per run).
+ */
+export const generateTreatmentOptions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ caseId: z.string().uuid().optional() }).parse(input ?? {}),
+  )
+  .handler(async ({ data, context }) => {
+    // Signed-in staff only; RLS on this read confirms the caller can see the briefs.
+    let query = context.supabase
+      .from("lead_ai_briefs")
+      .select(
+        "id, lead_id, summary, key_findings, red_flags, likely_specialty, seriousness_reason, possible_treatments, generated_at",
+      )
+      .order("generated_at", { ascending: false })
+      .limit(500);
+    if (data.caseId) query = query.eq("lead_id", data.caseId);
+    const { data: rows, error } = await query;
+    if (error) throw error;
+
+    const latest = new Map<string, BriefForTreatment>();
+    for (const row of (rows ?? []) as BriefForTreatment[]) {
+      if (!latest.has(row.lead_id)) latest.set(row.lead_id, row);
+    }
+    const targets = Array.from(latest.values())
+      .filter(briefHasMedicalContent)
+      .filter((brief) => data.caseId || !(brief.possible_treatments ?? []).length)
+      .slice(0, 15);
+
+    if (data.caseId && targets.length === 0) {
+      return {
+        updated: 0,
+        skipped: 0,
+        message:
+          "No medical details have been read for this lead yet, so there is nothing to base options on.",
+      };
+    }
+
+    const { suggestTreatmentOptions, aiAvailable, aiUnavailableNote } =
+      await import("./intake/ai.server");
+    if (!aiAvailable()) throw new Error(aiUnavailableNote());
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    let updated = 0;
+    let skipped = 0;
+    for (const brief of targets) {
+      const result = await suggestTreatmentOptions(treatmentCaseText(brief)).catch(() => null);
+      if (!result || result.options.length === 0) {
+        skipped += 1;
+        continue;
+      }
+      const { error: updateError } = await supabaseAdmin
+        .from("lead_ai_briefs")
+        .update({ possible_treatments: result.options })
+        .eq("id", brief.id);
+      if (updateError) {
+        skipped += 1;
+        continue;
+      }
+      updated += 1;
+    }
+
+    const message =
+      targets.length === 0
+        ? "Every lead with a readable report already has treatment options."
+        : `Treatment options added for ${updated} lead${updated === 1 ? "" : "s"}` +
+          (skipped ? `; ${skipped} had too little detail or the AI couldn't answer.` : ".");
+    return { updated, skipped, message };
+  });

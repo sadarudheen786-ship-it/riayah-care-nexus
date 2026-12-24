@@ -67,6 +67,7 @@ import {
   getLeadDetail,
   getLeadReportSignedUrl,
   assignLeadCoordinator,
+  generateTreatmentOptions,
   listCoordinators,
   markLeadLost,
   overrideLeadPriority,
@@ -178,6 +179,15 @@ export const Route = createFileRoute("/leads")({
 
 function LeadManagement() {
   const queryClient = useQueryClient();
+  const runTreatmentOptions = useServerFn(generateTreatmentOptions);
+  const treatmentAllMutation = useMutation({
+    mutationFn: () => runTreatmentOptions({ data: {} }),
+    onSuccess: (result) => {
+      toast.success(result.message);
+      void queryClient.invalidateQueries({ queryKey: ["lead-detail"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const fetchDashboard = useServerFn(getLeadDashboard);
 
   const [search, setSearch] = useState("");
@@ -251,6 +261,20 @@ function LeadManagement() {
                 <Activity className="mr-2 h-4 w-4" />
               )}
               Refresh
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => treatmentAllMutation.mutate()}
+              disabled={treatmentAllMutation.isPending}
+              title="Adds AI possible treatment options to reports read before this feature existed"
+            >
+              {treatmentAllMutation.isPending ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="mr-2 h-4 w-4" />
+              )}
+              Treatment options for old reports
             </Button>
             <Button size="sm" onClick={() => setNewLeadOpen(true)}>
               <UserPlus className="mr-2 h-4 w-4" />
@@ -1101,6 +1125,7 @@ function LeadDetailSheet({
                 ) : (
                   <>
                     <AiCaseBriefPanel
+                      caseId={lead?.caseId ?? null}
                       brief={detail.data?.aiBriefHistory[0] ?? null}
                       history={detail.data?.aiBriefHistory ?? []}
                     />
@@ -1323,12 +1348,25 @@ function BriefList({ title, items }: { title: string; items: string[] }) {
 }
 
 function AiCaseBriefPanel({
+  caseId,
   brief,
   history,
 }: {
+  caseId: string | null;
   brief: LeadAiBrief | null;
   history: LeadAiBrief[];
 }) {
+  const queryClient = useQueryClient();
+  const runTreatmentOptions = useServerFn(generateTreatmentOptions);
+  const treatmentMutation = useMutation({
+    mutationFn: () => runTreatmentOptions({ data: { caseId: caseId ?? undefined } }),
+    onSuccess: (result) => {
+      if (result.updated > 0) toast.success(result.message);
+      else toast.message(result.message);
+      void queryClient.invalidateQueries({ queryKey: ["lead-detail", caseId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   return (
     <section className="surface-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1406,6 +1444,22 @@ function AiCaseBriefPanel({
             title="Possible treatment options (AI background, internal only; the hospital decides)"
             items={brief.possible_treatments ?? []}
           />
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2"
+            onClick={() => treatmentMutation.mutate()}
+            disabled={!caseId || treatmentMutation.isPending}
+          >
+            {treatmentMutation.isPending ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles className="mr-2 h-4 w-4" />
+            )}
+            {(brief.possible_treatments ?? []).length
+              ? "Refresh treatment options"
+              : "Get possible treatment options"}
+          </Button>
           <BriefList title="Missing information" items={brief.missing_info} />
           <BriefList title="Talking points" items={brief.talking_points} />
           <BriefList title="Questions to ask" items={brief.questions_to_ask} />

@@ -45,6 +45,8 @@ import {
   enquiryExtractionSchema,
   reportExtractionJsonSchema,
   reportExtractionSchema,
+  treatmentOptionsJsonSchema,
+  treatmentOptionsSchema,
   triageJsonSchema,
   triageSchema,
   type ReportExtraction,
@@ -495,4 +497,35 @@ export async function extractReport(
     schema: reportExtractionSchema,
     jsonSchema: reportExtractionJsonSchema,
   });
+}
+
+/* ------------------------------------------------------------------ */
+/*  6. Possible treatment options for reports already read            */
+/* ------------------------------------------------------------------ */
+
+const TREATMENT_SYSTEM = `You help a medical-tourism coordinator at RiayahCare understand a
+patient's case before it goes to a hospital. You get the summary and findings already read from
+the patient's medical reports. Your output is internal background for staff, never for the patient.
+
+List up to four treatment options that current medical guidelines usually consider for the
+condition described, most common first. Write each in one short line as
+"Option: when it is usually chosen, and what it involves (hospital stay, recovery time)".
+Base it on established medical practice only. Never give medicine doses, never choose one for the
+patient, and never name hospitals or doctors. If the information is too thin to tell what the
+condition is, return an empty list. The treating hospital decides the actual plan.
+Reply with JSON only.`;
+
+/** Treatment options for a case from its existing summary and findings. */
+export async function suggestTreatmentOptions(
+  caseText: string,
+): Promise<{ options: string[]; model: string } | null> {
+  if (!caseText.trim()) return null;
+  const result = await aiJson({
+    system: TREATMENT_SYSTEM,
+    content: caseText.slice(0, 12000),
+    schema: treatmentOptionsSchema,
+    jsonSchema: treatmentOptionsJsonSchema,
+  });
+  if (!result) return null;
+  return { options: result.data.possible_treatments, model: result.model };
 }

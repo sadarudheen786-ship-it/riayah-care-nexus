@@ -189,3 +189,17 @@ export const reportExtractionJsonSchema = objectSchema({
   questions_to_ask: stringArray,
   talking_points: stringArray,
 });
+
+/* ------------------------------------------------------------------ */
+/*  Possible treatment options from a lead's existing AI brief         */
+/* ------------------------------------------------------------------ */
+
+export const treatmentOptionsSchema = z.object({
+  possible_treatments: textList.transform((items) => items.slice(0, 5)),
+});
+
+export type TreatmentOptions = z.infer<typeof treatmentOptionsSchema>;
+
+export const treatmentOptionsJsonSchema = objectSchema({
+  possible_treatments: stringArray,
+});
