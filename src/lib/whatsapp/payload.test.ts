@@ -174,8 +174,13 @@ describe("parseWhatsAppWebhook", () => {
   });
 
   it("copes with empty or malformed payloads", () => {
-    assert.deepEqual(parse(null), { messages: [], statuses: [], ignored: 0 });
-    assert.deepEqual(parse({ entry: "nope" }), { messages: [], statuses: [], ignored: 0 });
+    assert.deepEqual(parse(null), { messages: [], statuses: [], echoes: [], ignored: 0 });
+    assert.deepEqual(parse({ entry: "nope" }), {
+      messages: [],
+      statuses: [],
+      echoes: [],
+      ignored: 0,
+    });
     assert.equal(
       parse(webhook({ messages: [{ type: "text", text: { body: "no id" } }] })).messages.length,
       0,
@@ -232,6 +237,76 @@ describe("attachment status", () => {
     assert.deepEqual(
       attachmentBadges(pending).map((badge) => badge.label),
       ["Download pending"],
+    );
+  });
+});
+
+describe("parseWhatsAppWebhook message echoes", () => {
+  function echoWebhook(echoes: unknown[], phoneNumberId = PHONE_NUMBER_ID) {
+    return {
+      object: "whatsapp_business_account",
+      entry: [
+        {
+          id: "waba-test",
+          changes: [
+            {
+              field: "smb_message_echoes",
+              value: {
+                messaging_product: "whatsapp",
+                metadata: { phone_number_id: phoneNumberId, display_phone_number: BUSINESS_NUMBER },
+                message_echoes: echoes,
+              },
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  it("reads a reply sent from the WhatsApp Business app", () => {
+    const result = parse(
+      echoWebhook([
+        {
+          from: BUSINESS_NUMBER,
+          to: PATIENT,
+          id: "wamid.ECHO1",
+          timestamp: "1766145600",
+          type: "text",
+          text: { body: "Thank you, please send your report" },
+        },
+      ]),
+    );
+    assert.equal(result.messages.length, 0);
+    assert.equal(result.echoes.length, 1);
+    const [echo] = result.echoes;
+    assert.equal(echo.id, "wamid.ECHO1");
+    assert.equal(echo.to, PATIENT);
+    assert.equal(echo.text, "Thank you, please send your report");
+    assert.equal(echo.sentAt, new Date(1766145600 * 1000).toISOString());
+  });
+
+  it("keeps a photo caption and skips reactions and other numbers", () => {
+    const result = parse(
+      echoWebhook([
+        {
+          from: BUSINESS_NUMBER,
+          to: PATIENT,
+          id: "wamid.ECHO2",
+          type: "image",
+          image: { id: "m1", caption: "Hospital photo" },
+        },
+        { from: BUSINESS_NUMBER, to: PATIENT, id: "wamid.ECHO3", type: "reaction" },
+        { from: BUSINESS_NUMBER, id: "wamid.ECHO4", type: "text", text: { body: "no recipient" } },
+      ]),
+    );
+    assert.equal(result.echoes.length, 1);
+    assert.equal(result.echoes[0].text, "Hospital photo");
+    assert.equal(result.ignored, 1);
+    assert.equal(
+      parseWhatsAppWebhook(echoWebhook([{ to: PATIENT, id: "x", type: "text" }], "999"), {
+        phoneNumberId: PHONE_NUMBER_ID,
+      }).echoes.length,
+      0,
     );
   });
 });

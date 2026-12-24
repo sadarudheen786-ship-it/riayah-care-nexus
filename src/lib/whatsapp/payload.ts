@@ -33,9 +33,26 @@ export type ParsedWhatsAppStatus = {
   raw: unknown;
 };
 
+/**
+ * A message the business sent from the WhatsApp Business app on the phone
+ * (coexistence "message echo"). Recorded as an outgoing reply, never as a lead.
+ */
+export type ParsedWhatsAppEcho = {
+  id: string;
+  /** The patient's WhatsApp number the reply went to. */
+  to: string;
+  sentAt: string;
+  type: string;
+  /** Text body, or the caption of a photo, video or document. */
+  text: string | null;
+  raw: unknown;
+};
+
 export type ParsedWhatsAppWebhook = {
   messages: ParsedWhatsAppMessage[];
   statuses: ParsedWhatsAppStatus[];
+  /** Replies sent from the WhatsApp Business app on the phone. */
+  echoes: ParsedWhatsAppEcho[];
   /** Messages skipped on purpose (our own number, reactions, system notices). */
   ignored: number;
 };
@@ -61,6 +78,7 @@ type RawMedia = {
 type RawMessage = {
   id?: string;
   from?: string;
+  to?: string;
   timestamp?: string;
   type?: string;
   text?: { body?: string };
@@ -74,6 +92,8 @@ type RawValue = {
   metadata?: { phone_number_id?: string; display_phone_number?: string };
   contacts?: Array<{ wa_id?: string; profile?: { name?: string } }>;
   messages?: RawMessage[];
+  /** Coexistence: messages sent from the WhatsApp Business app (field "smb_message_echoes"). */
+  message_echoes?: RawMessage[];
   statuses?: Array<{ id?: string; status?: string; timestamp?: string }>;
 };
 
@@ -117,23 +137,42 @@ function parseText(message: RawMessage): string | null {
 }
 
 /**
- * Extracts patient messages and delivery statuses for one business number.
- * Changes for other numbers are skipped, as are messages from our own number.
+ * Extracts patient messages, delivery statuses and phone-app replies (echoes)
+ * for one business number. Changes for other numbers are skipped, as are
+ * messages from our own number.
  */
 export function parseWhatsAppWebhook(
   payload: unknown,
   options: { phoneNumberId: string; now?: Date },
 ): ParsedWhatsAppWebhook {
-  const result: ParsedWhatsAppWebhook = { messages: [], statuses: [], ignored: 0 };
+  const result: ParsedWhatsAppWebhook = { messages: [], statuses: [], echoes: [], ignored: 0 };
   const entries = (payload as RawPayload | null)?.entry;
   if (!Array.isArray(entries)) return result;
 
   for (const entry of entries) {
     for (const change of entry?.changes ?? []) {
-      if (change?.field && change.field !== "messages") continue;
+      if (change?.field && change.field !== "messages" && change.field !== "smb_message_echoes") {
+        continue;
+      }
       const value = change?.value;
       if (!value || value.metadata?.phone_number_id !== options.phoneNumberId) continue;
       const ownNumber = digitsOnly(value.metadata?.display_phone_number);
+
+      for (const echo of value.message_echoes ?? []) {
+        if (!echo?.id || !echo.to) continue;
+        if (IGNORED_TYPES.has(echo.type ?? "")) {
+          result.ignored += 1;
+          continue;
+        }
+        result.echoes.push({
+          id: echo.id,
+          to: echo.to,
+          sentAt: timestampToIso(echo.timestamp, options.now),
+          type: echo.type ?? "unknown",
+          text: parseText(echo),
+          raw: echo,
+        });
+      }
 
       for (const message of value.messages ?? []) {
         if (!message?.id || !message.from) continue;

@@ -4,6 +4,8 @@
  * the same one used by the website, Messenger, Instagram and lead ads. Files
  * (reports, photos, voice notes) are recorded as "download pending" and fetched
  * after Meta has received its 200. Delivery/read statuses update the history.
+ * Replies typed in the WhatsApp Business app on the phone arrive as message
+ * echoes (webhook field "smb_message_echoes") and are saved as outgoing messages.
  */
 
 import { createFileRoute } from "@tanstack/react-router";
@@ -134,6 +136,19 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
 
         for (const status of parsed.statuses) await handleStatus(admin, status);
 
+        // Replies typed in the WhatsApp Business app on the phone (coexistence echoes).
+        let recordedEchoes = 0;
+        if (parsed.echoes.length > 0) {
+          const { recordBusinessReply } = await import("@/lib/whatsapp/echo.server");
+          for (const echo of parsed.echoes) {
+            const outcome = await recordBusinessReply(admin, echo, null).catch(() => {
+              console.error("[whatsapp] a phone-app reply could not be recorded.");
+              return "failed" as const;
+            });
+            if (outcome === "recorded") recordedEchoes += 1;
+          }
+        }
+
         if (backgroundJobs.length > 0) {
           await runAfterResponse(request, "whatsapp", async () => {
             for (const job of backgroundJobs) {
@@ -146,6 +161,7 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
           ok: true,
           processedMessages,
           processedStatuses: parsed.statuses.length,
+          recordedEchoes,
           ignoredMessages: parsed.ignored,
         });
       },
