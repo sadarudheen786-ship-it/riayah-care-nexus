@@ -6,12 +6,21 @@
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { hasAdminRole } from "./auth-access";
 import { sortLeadsByAiBrief, type AiBriefSeriousness, type AiBriefTemperature } from "./intake/n8n";
 import { isAttachmentStored, type AttachmentStatusFields } from "./whatsapp/attachment-status";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
+import {
+  LOST_REASONS,
+  STAGE_ORDER,
+  lostReasonLabel,
+  stageLabel,
+  statusForStage,
+  type WorkflowStage,
+} from "./lead-stages";
 
 type Urgency = Database["public"]["Enums"]["urgency_level"];
 export type LeadAiBrief = Database["public"]["Tables"]["lead_ai_briefs"]["Row"];
@@ -461,6 +470,141 @@ export const retryLeadAttachment = createServerFn({ method: "POST" })
 
     const { retryWhatsAppAttachment } = await import("@/lib/whatsapp/process.server");
     return retryWhatsAppAttachment(data.attachmentId);
+  });
+
+/* ------------------------------------------------------------------ */
+/*  Moving a lead through the journey                                  */
+/* ------------------------------------------------------------------ */
+
+const workflowStageSchema = z.enum(STAGE_ORDER as unknown as [WorkflowStage, ...WorkflowStage[]]);
+const lostReasonSchema = z.enum(
+  LOST_REASONS.map((r) => r.value) as unknown as [string, ...string[]],
+);
+
+async function staffIdFor(context: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+}): Promise<string | null> {
+  const { data: staff } = await context.supabase
+    .from("users")
+    .select("id")
+    .eq("auth_user_id", context.userId)
+    .maybeSingle();
+  return staff?.id ?? null;
+}
+
+/** Moves a lead to any journey stage (forward or back) and records who did it. */
+export const updateLeadStage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        caseId: z.string().uuid(),
+        stage: workflowStageSchema,
+        note: z.string().max(1000).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const supabase = context.supabase;
+    const { data: caseRow, error: caseError } = await supabase
+      .from("cases")
+      .select("id, person_id, workflow_stage, status")
+      .eq("id", data.caseId)
+      .single();
+    if (caseError) throw caseError;
+
+    const status = statusForStage(data.stage);
+    const { error } = await supabase
+      .from("cases")
+      .update({ workflow_stage: data.stage, status })
+      .eq("id", data.caseId);
+    if (error) throw error;
+
+    await supabase.from("ai_intake_audit").insert({
+      case_id: data.caseId,
+      person_id: caseRow.person_id,
+      action: "stage_change",
+      human_change: {
+        from: caseRow.workflow_stage,
+        to: data.stage,
+        previous_status: caseRow.status,
+        status,
+        note: data.note?.trim() || null,
+      },
+      changed_by: await staffIdFor(context),
+    });
+
+    return { ok: true, message: `Moved to ${stageLabel(data.stage)}.` };
+  });
+
+/** Marks a lead lost (including "not a patient"), keeping its stage for a later reopen. */
+export const markLeadLost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        caseId: z.string().uuid(),
+        reason: lostReasonSchema,
+        note: z.string().max(1000).optional(),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const supabase = context.supabase;
+    const { data: caseRow, error: caseError } = await supabase
+      .from("cases")
+      .select("id, person_id, workflow_stage, status")
+      .eq("id", data.caseId)
+      .single();
+    if (caseError) throw caseError;
+
+    const { error } = await supabase.from("cases").update({ status: "lost" }).eq("id", data.caseId);
+    if (error) throw error;
+
+    await supabase.from("ai_intake_audit").insert({
+      case_id: data.caseId,
+      person_id: caseRow.person_id,
+      action: "marked_lost",
+      human_change: {
+        reason: data.reason,
+        reason_label: lostReasonLabel(data.reason),
+        note: data.note?.trim() || null,
+        stage: caseRow.workflow_stage,
+        previous_status: caseRow.status,
+      },
+      changed_by: await staffIdFor(context),
+    });
+
+    return { ok: true, message: `Marked as lost: ${lostReasonLabel(data.reason)}.` };
+  });
+
+/** Reopens a lost lead at the stage it had reached. */
+export const reopenLead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ caseId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const supabase = context.supabase;
+    const { data: caseRow, error: caseError } = await supabase
+      .from("cases")
+      .select("id, person_id, workflow_stage, status")
+      .eq("id", data.caseId)
+      .single();
+    if (caseError) throw caseError;
+
+    const status = statusForStage(caseRow.workflow_stage as WorkflowStage);
+    const { error } = await supabase.from("cases").update({ status }).eq("id", data.caseId);
+    if (error) throw error;
+
+    await supabase.from("ai_intake_audit").insert({
+      case_id: data.caseId,
+      person_id: caseRow.person_id,
+      action: "reopened",
+      human_change: { previous_status: caseRow.status, status, stage: caseRow.workflow_stage },
+      changed_by: await staffIdFor(context),
+    });
+
+    return { ok: true, message: "Lead reopened." };
   });
 
 /* ------------------------------------------------------------------ */

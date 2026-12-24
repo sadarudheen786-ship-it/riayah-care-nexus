@@ -11,6 +11,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import type { ReportExtraction } from "@/lib/intake/ai-schemas";
 import { recordFacts, recordTriage } from "@/lib/intake/pipeline.server";
 import type { EvidenceSource } from "@/lib/intake/types";
+import { isForwardMove, statusForStage } from "@/lib/lead-stages";
 import { planLeadFill, splitFullName, urgencyToPriority, type LeadFill } from "./lead-fill";
 
 type Admin = SupabaseClient<Database>;
@@ -68,7 +69,7 @@ export async function applyReportExtraction(
   const { data: caseRow, error: caseError } = await admin
     .from("cases")
     .select(
-      `id, person_id, diagnosis, disease, specialty,
+      `id, person_id, diagnosis, disease, specialty, workflow_stage, status,
        persons!cases_person_id_fkey ( first_name, last_name, gender, nationality, country_of_residence, city )`,
     )
     .eq("id", params.caseId)
@@ -222,6 +223,21 @@ export async function applyReportExtraction(
       // The lead list shows the case's priority, so keep it in step with the AI.
       await admin.from("cases").update({ urgency: aiPriority }).eq("id", params.caseId);
     }
+  }
+
+  // A report with medical content means the reports are in. (Medical review starts only
+  // when the report is sent to a hospital.) Only move forward, and never reopen a lead
+  // someone marked lost.
+  const lostOrClosed = caseRow.status === "lost" || caseRow.status === "cancelled";
+  if (
+    extraction.contains_medical_information &&
+    !lostOrClosed &&
+    isForwardMove(caseRow.workflow_stage, "reports_received")
+  ) {
+    await admin
+      .from("cases")
+      .update({ workflow_stage: "reports_received", status: statusForStage("reports_received") })
+      .eq("id", params.caseId);
   }
 
   await admin.from("ai_intake_audit").insert({

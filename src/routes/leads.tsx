@@ -66,14 +66,24 @@ import {
   getLeadDashboard,
   getLeadDetail,
   getLeadReportSignedUrl,
+  markLeadLost,
   overrideLeadPriority,
+  reopenLead,
   retryLeadAttachment,
+  updateLeadStage,
   reviewExtractedFact,
   type LeadAiBrief,
   type LeadIntakeAttachment,
   type LeadRow,
 } from "@/lib/leads.functions";
 import { getMyProfile } from "@/lib/me.functions";
+import {
+  LOST_REASONS,
+  STAGE_CHOICES,
+  stageLabel,
+  type LostReason,
+  type WorkflowStage,
+} from "@/lib/lead-stages";
 import {
   attachmentBadges,
   canRetryAttachment,
@@ -597,7 +607,11 @@ function LeadManagement() {
         </div>
       </div>
 
-      <LeadDetailSheet lead={selected} onClose={() => setSelected(null)} onChanged={refresh} />
+      <LeadDetailSheet
+        lead={selected ? (leads.find((l) => l.caseId === selected.caseId) ?? selected) : null}
+        onClose={() => setSelected(null)}
+        onChanged={refresh}
+      />
       <NewLeadDialog open={newLeadOpen} onOpenChange={setNewLeadOpen} onCreated={refresh} />
     </div>
   );
@@ -735,6 +749,12 @@ function LeadDetailSheet({
   const review = useServerFn(reviewExtractedFact);
   const retryAttachment = useServerFn(retryLeadAttachment);
   const fetchProfile = useServerFn(getMyProfile);
+  const moveStage = useServerFn(updateLeadStage);
+  const markLost = useServerFn(markLeadLost);
+  const reopen = useServerFn(reopenLead);
+  const [nextStage, setNextStage] = useState<string>("");
+  const [stageNote, setStageNote] = useState("");
+  const [lostReason, setLostReason] = useState<string>("");
   const [overrideReason, setOverrideReason] = useState("");
   const [overridePriority, setOverridePriority] = useState("high");
   const [openingReportId, setOpeningReportId] = useState<string | null>(null);
@@ -760,6 +780,46 @@ function LeadDetailSheet({
     },
     onError: (e: Error) => toast.error(e.message),
   });
+
+  const stageDone = (outcome: { message: string }) => {
+    toast.success(outcome.message);
+    setNextStage("");
+    setStageNote("");
+    setLostReason("");
+    detail.refetch();
+    onChanged();
+  };
+  const stageMutation = useMutation({
+    mutationFn: () =>
+      moveStage({
+        data: {
+          caseId: lead!.caseId,
+          stage: nextStage as WorkflowStage,
+          note: stageNote.trim() || undefined,
+        },
+      }),
+    onSuccess: stageDone,
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const lostMutation = useMutation({
+    mutationFn: () =>
+      markLost({
+        data: {
+          caseId: lead!.caseId,
+          reason: lostReason as LostReason,
+          note: stageNote.trim() || undefined,
+        },
+      }),
+    onSuccess: stageDone,
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const reopenMutation = useMutation({
+    mutationFn: () => reopen({ data: { caseId: lead!.caseId } }),
+    onSuccess: stageDone,
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const isLost = lead?.status === "lost" || lead?.status === "cancelled";
+  const stageBusy = stageMutation.isPending || lostMutation.isPending || reopenMutation.isPending;
 
   const overrideMutation = useMutation({
     mutationFn: () =>
@@ -840,6 +900,89 @@ function LeadDetailSheet({
 
         <ScrollArea className="h-[calc(100vh-5rem)]">
           <div className="space-y-6 px-6 py-5">
+            {lead && (
+              <section className="surface-card space-y-3 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-sm font-semibold">Lead stage</div>
+                  <Badge variant="outline">
+                    {isLost ? "Lost" : stageLabel(lead.workflowStage)}
+                  </Badge>
+                </div>
+                {isLost ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={stageBusy}
+                    onClick={() => reopenMutation.mutate()}
+                  >
+                    {reopenMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Reopen lead
+                  </Button>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-2">
+                      <Select value={nextStage} onValueChange={setNextStage}>
+                        <SelectTrigger className="h-9 min-w-[12rem] flex-1">
+                          <SelectValue placeholder="Move to stage…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STAGE_CHOICES.filter((c) => c.value !== lead.workflowStage).map((c) => (
+                            <SelectItem key={c.value} value={c.value}>
+                              {c.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        size="sm"
+                        className="h-9"
+                        disabled={!nextStage || stageBusy}
+                        onClick={() => stageMutation.mutate()}
+                      >
+                        {stageMutation.isPending && (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        )}
+                        Move
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Select value={lostReason} onValueChange={setLostReason}>
+                        <SelectTrigger className="h-9 min-w-[12rem] flex-1">
+                          <SelectValue placeholder="Mark as lost / not a patient…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {LOST_REASONS.map((r) => (
+                            <SelectItem key={r.value} value={r.value}>
+                              {r.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-9"
+                        disabled={!lostReason || stageBusy}
+                        onClick={() => lostMutation.mutate()}
+                      >
+                        {lostMutation.isPending && (
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        )}
+                        Mark lost
+                      </Button>
+                    </div>
+                  </>
+                )}
+                {!isLost && (
+                  <Input
+                    className="h-9"
+                    placeholder="Note (optional, saved in the lead's history)"
+                    value={stageNote}
+                    onChange={(e) => setStageNote(e.target.value)}
+                  />
+                )}
+              </section>
+            )}
             <Tabs defaultValue="ai">
               <TabsList className="w-full">
                 <TabsTrigger value="ai" className="flex-1">
