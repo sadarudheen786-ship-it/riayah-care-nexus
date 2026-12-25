@@ -162,7 +162,9 @@ export async function sendHospitalOpinionRequests(
       countryOfResidence: person?.country_of_residence ?? null,
       specialty: caseRow.specialty ?? brief?.likely_specialty ?? null,
       // Medical reports only: never the brief, which can come from messages or voice notes.
-      condition: caseRow.diagnosis ?? reports.diagnosis ?? reports.lines[0] ?? null,
+      // What the reports say comes first; the lead's Diagnosis field (which can be
+      // filled from messages) is used only when no report reading names a condition.
+      condition: reports.diagnosis ?? reports.lines[0] ?? caseRow.diagnosis ?? null,
       keyFindings: reports.findings,
       reportSummaries: reports.lines,
       attachmentNames: names,
