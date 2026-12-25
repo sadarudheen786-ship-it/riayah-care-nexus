@@ -31,6 +31,7 @@ import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as CaseWorkspaceCaseNumberRouteImport } from './routes/case-workspace_.$caseNumber'
 import { Route as HospitalsHospitalIdRouteImport } from './routes/hospitals_.$hospitalId'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
 import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
@@ -150,6 +151,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CaseWorkspaceCaseNumberRoute = CaseWorkspaceCaseNumberRouteImport.update({
+  id: '/case-workspace_/$caseNumber',
+  path: '/case-workspace/$caseNumber',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HospitalsHospitalIdRoute = HospitalsHospitalIdRouteImport.update({
   id: '/hospitals_/$hospitalId',
   path: '/hospitals/$hospitalId',
@@ -216,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
@@ -248,6 +255,7 @@ export interface FileRoutesByTo {
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
@@ -281,6 +289,7 @@ export interface FileRoutesById {
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/case-workspace_/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/hospitals_/$hospitalId': typeof HospitalsHospitalIdRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/settings_/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
@@ -315,6 +324,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/reset-password'
     | '/settings'
+    | '/case-workspace/$caseNumber'
     | '/hospitals/$hospitalId'
     | '/api/intake/lead'
     | '/settings/hospitals/$hospitalId'
@@ -347,6 +357,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/reset-password'
     | '/settings'
+    | '/case-workspace/$caseNumber'
     | '/hospitals/$hospitalId'
     | '/api/intake/lead'
     | '/settings/hospitals/$hospitalId'
@@ -379,6 +390,7 @@ export interface FileRouteTypes {
     | '/reports'
     | '/reset-password'
     | '/settings'
+    | '/case-workspace_/$caseNumber'
     | '/hospitals_/$hospitalId'
     | '/api/intake/lead'
     | '/settings_/hospitals/$hospitalId'
@@ -412,6 +424,7 @@ export interface RootRouteChildren {
   ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
+  CaseWorkspaceCaseNumberRoute: typeof CaseWorkspaceCaseNumberRoute
   HospitalsHospitalIdRoute: typeof HospitalsHospitalIdRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
   SettingsHospitalsHospitalIdRoute: typeof SettingsHospitalsHospitalIdRoute
@@ -578,6 +591,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/case-workspace_/$caseNumber': {
+      id: '/case-workspace_/$caseNumber'
+      path: '/case-workspace/$caseNumber'
+      fullPath: '/case-workspace/$caseNumber'
+      preLoaderRoute: typeof CaseWorkspaceCaseNumberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/hospitals_/$hospitalId': {
       id: '/hospitals_/$hospitalId'
       path: '/hospitals/$hospitalId'
@@ -660,6 +680,7 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
+  CaseWorkspaceCaseNumberRoute: CaseWorkspaceCaseNumberRoute,
   HospitalsHospitalIdRoute: HospitalsHospitalIdRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
   SettingsHospitalsHospitalIdRoute: SettingsHospitalsHospitalIdRoute,
