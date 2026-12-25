@@ -72,6 +72,12 @@ export function hospitalOpinionSubject(
  * A short written summary of the patient for the hospital, built only from
  * what is recorded (no AI, so nothing is invented).
  */
+/** Lower-cases the first letter for use mid-sentence, but keeps acronyms like "MRI". */
+function lowerFirst(text: string): string {
+  if (text.length > 1 && /^[A-Z]{2}/.test(text)) return text;
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
 export function buildPatientSummary(
   input: Pick<
     HospitalEmailInput,
@@ -107,14 +113,14 @@ export function buildPatientSummary(
   const sentences: string[] = [];
   sentences.push(
     condition
-      ? `${first} has been referred to us with ${condition.charAt(0).toLowerCase()}${condition.slice(1)}.`
+      ? `${first} has been referred to us with ${lowerFirst(condition)}.`
       : `${first} has shared medical reports with us for review.`,
   );
   const findings = input.keyFindings.map((f) => f.trim().replace(/[.\s]+$/, "")).filter(Boolean);
   if (findings.length) {
     const shown = findings.slice(0, 4);
     sentences.push(
-      `The reports show ${shown.join("; ")}${findings.length > shown.length ? ", among other findings" : ""}.`,
+      `The reports show ${shown.map(lowerFirst).join("; ")}${findings.length > shown.length ? ", among other findings" : ""}.`,
     );
   }
   const specialty = input.specialty?.trim();
@@ -284,4 +290,34 @@ export function summarizeReports(items: ReportExtractionLike[]): {
     }
   }
   return { lines: lines.slice(0, 6), findings: findings.slice(0, 12), diagnosis };
+}
+
+/** "Sadarudheen_anwar" (a WhatsApp profile name) becomes "Sadarudheen Anwar". */
+export function tidyPatientName(value: string | null | undefined): string | null {
+  const cleaned = (value ?? "").replace(/[_.]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!cleaned || !/\p{L}/u.test(cleaned)) return null;
+  return cleaned
+    .split(" ")
+    .map((word) =>
+      word === word.toLowerCase() && /^[a-z]/.test(word)
+        ? word.charAt(0).toUpperCase() + word.slice(1)
+        : word,
+    )
+    .join(" ");
+}
+
+const EXTENSIONS: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/gif": "gif",
+};
+
+/** Adds a file extension (from the MIME type) when the name has none, so it opens in email apps. */
+export function withExtension(fileName: string, mimeType: string): string {
+  if (/\.[a-z0-9]{2,5}$/i.test(fileName)) return fileName;
+  const ext = EXTENSIONS[mimeType.split(";")[0].trim().toLowerCase()];
+  return ext ? `${fileName}.${ext}` : fileName;
 }

@@ -16,6 +16,8 @@ import {
   buildHospitalOpinionEmail,
   buildHospitalReminderEmail,
   summarizeReports,
+  tidyPatientName,
+  withExtension,
   type ReportExtractionLike,
 } from "@/lib/email/hospital-email";
 import {
@@ -118,8 +120,9 @@ async function caseAttachments(admin: Admin, caseId: string) {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     if (total + bytes.byteLength > MAX_ATTACHMENT_BYTES) break;
     total += bytes.byteLength;
-    files.push({ filename: row.file_name, content: bytesToBase64(bytes) });
-    names.push(row.file_name);
+    const filename = withExtension(row.file_name, row.mime_type);
+    files.push({ filename, content: bytesToBase64(bytes) });
+    names.push(filename);
   }
   return { files, names };
 }
@@ -140,12 +143,10 @@ export async function sendHospitalOpinionRequests(
   const { caseRow, brief, person, reports } = await caseEmailContext(admin, params.caseId);
   const { files, names } = await caseAttachments(admin, params.caseId);
   const leadId = leadDisplayId(caseRow.case_number, caseRow.id);
-  const patientName =
-    [person?.first_name, person?.last_name].filter((p) => p && p.trim()).join(" ") || null;
+  const patientName = tidyPatientName(
+    [person?.first_name, person?.last_name].filter((p) => p && p.trim()).join(" "),
+  );
   const senderName = senderDisplayName();
-  // The brief's placeholder ("No medical summary could be read…") is not a condition.
-  const briefSummary =
-    brief?.summary && !/^no medical summary/i.test(brief.summary.trim()) ? brief.summary : null;
 
   const sent: string[] = [];
   const failed: Array<{ hospital: string; message: string }> = [];
@@ -160,8 +161,9 @@ export async function sendHospitalOpinionRequests(
       nationality: person?.nationality ?? null,
       countryOfResidence: person?.country_of_residence ?? null,
       specialty: caseRow.specialty ?? brief?.likely_specialty ?? null,
-      condition: caseRow.diagnosis ?? reports.diagnosis ?? reports.lines[0] ?? briefSummary ?? null,
-      keyFindings: reports.findings.length ? reports.findings : (brief?.key_findings ?? []),
+      // Medical reports only: never the brief, which can come from messages or voice notes.
+      condition: caseRow.diagnosis ?? reports.diagnosis ?? reports.lines[0] ?? null,
+      keyFindings: reports.findings,
       reportSummaries: reports.lines,
       attachmentNames: names,
       coordinatorNote: params.note,

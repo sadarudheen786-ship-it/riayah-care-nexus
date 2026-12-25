@@ -5,6 +5,8 @@ import {
   buildHospitalOpinionEmail,
   buildHospitalReminderEmail,
   buildPatientSummary,
+  tidyPatientName,
+  withExtension,
   summarizeReports,
   hospitalOpinionSubject,
 } from "./hospital-email";
@@ -50,7 +52,7 @@ describe("hospital opinion email", () => {
   it("writes a patient summary from recorded facts only", () => {
     assert.equal(
       buildPatientSummary({ ...base, patientName: "Ahmed Ali" }),
-      "Ahmed Ali, a 52-year-old male Omani, has been referred to us with severe osteoarthritis of the right knee. The reports show Grade 4 changes. The patient is seeking an orthopaedics opinion and treatment in Kerala.",
+      "Ahmed Ali, a 52-year-old male Omani, has been referred to us with severe osteoarthritis of the right knee. The reports show grade 4 changes. The patient is seeking an orthopaedics opinion and treatment in Kerala.",
     );
     assert.equal(
       buildPatientSummary({
@@ -99,6 +101,25 @@ describe("hospital opinion email", () => {
   it("lists report summaries in the email", () => {
     const email = buildHospitalOpinionEmail({ ...base, reportSummaries: ["MRI knee (KIMS)"] });
     assert.ok(email.text.includes("Medical report summary:\n- MRI knee (KIMS)"));
+  });
+
+  it("tidies WhatsApp profile names", () => {
+    assert.equal(tidyPatientName("Sadarudheen_anwar"), "Sadarudheen Anwar");
+    assert.equal(tidyPatientName("Ahmed Al-Farsi"), "Ahmed Al-Farsi");
+    assert.equal(tidyPatientName("الحمد لله"), "الحمد لله");
+    assert.equal(tidyPatientName("  "), null);
+    assert.equal(tidyPatientName("+91 95629"), null);
+  });
+
+  it("adds a file extension when missing", () => {
+    assert.equal(withExtension("image-20261224112448", "image/jpeg"), "image-20261224112448.jpg");
+    assert.equal(withExtension("report.pdf", "application/pdf"), "report.pdf");
+    assert.equal(withExtension("scan", "application/octet-stream"), "scan");
+  });
+
+  it("keeps acronyms in the summary", () => {
+    const text = buildPatientSummary({ ...base, keyFindings: ["MRI shows tear", "Swelling"] });
+    assert.ok(text.includes("The reports show MRI shows tear; swelling."));
   });
 
   it("works out age from a birth date", () => {
