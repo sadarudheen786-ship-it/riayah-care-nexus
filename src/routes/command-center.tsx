@@ -1,7 +1,17 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { AlertTriangle, Bot, Loader2, Mail, Newspaper, RefreshCw } from "lucide-react";
+import {
+  AlertTriangle,
+  Bot,
+  ChevronDown,
+  ChevronRight,
+  Loader2,
+  Mail,
+  Newspaper,
+  RefreshCw,
+} from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Widget } from "@/components/common/Widget";
@@ -10,7 +20,13 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getMyProfile } from "@/lib/me.functions";
 import { getCommandCenter, sendDailyBriefNow } from "@/lib/command-center.functions";
-import { DAY_COUNT_LABELS, formatAge, type ActionItem } from "@/lib/command-center";
+import {
+  DAY_COUNT_LABELS,
+  formatAge,
+  groupActionItems,
+  type ActionEntry,
+  type ActionItem,
+} from "@/lib/command-center";
 
 export const Route = createFileRoute("/command-center")({
   head: () => ({
@@ -65,11 +81,18 @@ function CommandCenterPage() {
   });
   const sendMutation = useMutation({
     mutationFn: () => sendNow(),
-    onSuccess: (outcome) => {
-      toast.success(outcome.message);
-      void queryClient.invalidateQueries({ queryKey: ["command-center"] });
+    onSuccess: async (outcome) => {
+      // Refresh the Daily brief card first, so the toast and the new brief appear together.
+      await queryClient.invalidateQueries({ queryKey: ["command-center"] });
+      toast.success("Daily brief sent", { description: outcome.message });
     },
-    onError: (error: Error) => toast.error(error.message),
+    onError: async (error: unknown) => {
+      // A failed email still saves the brief with its error: show that too.
+      await queryClient.invalidateQueries({ queryKey: ["command-center"] });
+      toast.error("Daily brief not sent", {
+        description: error instanceof Error ? error.message : "Something went wrong.",
+      });
+    },
   });
 
   const d = data.data;
@@ -154,9 +177,13 @@ function CommandCenterPage() {
           >
             {d.actions.length ? (
               <ul className="divide-y divide-border">
-                {d.actions.map((item) => (
-                  <ActionRow key={item.key} item={item} />
-                ))}
+                {groupActionItems(d.actions).map((entry) =>
+                  entry.kind === "item" ? (
+                    <ActionRow key={entry.key} item={entry.item} />
+                  ) : (
+                    <ActionGroupRow key={entry.key} entry={entry} />
+                  ),
+                )}
               </ul>
             ) : (
               <div className="p-5">
@@ -262,6 +289,64 @@ function CommandCenterPage() {
   );
 }
 
+function SeverityBadge({ severity }: { severity: number }) {
+  return (
+    <Badge
+      variant="outline"
+      className={cn("w-16 justify-center text-[11px]", SEVERITY_TONE[severity])}
+    >
+      {SEVERITY_LABEL[severity]}
+    </Badge>
+  );
+}
+
+/** Low-priority items of one kind on one line, e.g. "6 leads have no coordinator"; click to expand. */
+function ActionGroupRow({ entry }: { entry: Extract<ActionEntry, { kind: "group" }> }) {
+  const [open, setOpen] = useState(false);
+  const preview = entry.items.slice(0, 6).map((i) => i.leadId);
+  const oldest = entry.items.reduce((max, i) => Math.max(max, i.ageHours), 0);
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full flex-wrap items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-muted/50"
+      >
+        <SeverityBadge severity={entry.severity} />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1 text-sm font-medium text-foreground">
+            {open ? (
+              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+            )}
+            {entry.text}
+          </p>
+          {!open && (
+            <p className="truncate font-mono text-xs text-muted-foreground">
+              {preview.join(", ")}
+              {entry.items.length > preview.length
+                ? ` and ${entry.items.length - preview.length} more`
+                : ""}
+            </p>
+          )}
+        </div>
+        <span className="text-xs text-muted-foreground" title="Oldest">
+          {formatAge(oldest)}
+        </span>
+      </button>
+      {open && (
+        <ul className="divide-y divide-border border-t border-border bg-muted/20 pl-6">
+          {entry.items.map((item) => (
+            <ActionRow key={item.key} item={item} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 function ActionRow({ item }: { item: ActionItem }) {
   return (
     <li>
@@ -270,12 +355,7 @@ function ActionRow({ item }: { item: ActionItem }) {
         params={{ caseNumber: item.leadId }}
         className="flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/50"
       >
-        <Badge
-          variant="outline"
-          className={cn("w-16 justify-center text-[11px]", SEVERITY_TONE[item.severity])}
-        >
-          {SEVERITY_LABEL[item.severity]}
-        </Badge>
+        <SeverityBadge severity={item.severity} />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-medium text-foreground">{item.text}</p>
           <p className="text-xs text-muted-foreground">

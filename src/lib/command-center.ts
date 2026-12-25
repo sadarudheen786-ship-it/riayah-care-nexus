@@ -244,10 +244,95 @@ export function formatAge(hours: number): string {
   return `${Math.floor(hours / 24)}d`;
 }
 
-/** One line per action item, for the plain brief and for the AI. */
+/** One line per action item: the same wording the Command Center page shows. */
 export function actionLine(item: ActionItem): string {
   const who = `${item.leadId} ${item.name}${item.condition ? ` (${item.condition})` : ""}`;
   return `${who}: ${item.text}, ${formatAge(item.ageHours)}`;
+}
+
+/**
+ * Low-priority reasons shown as one line when two or more leads share them, so
+ * urgent items are not buried. The label gets the number of leads.
+ */
+export const GROUPED_REASONS: Partial<Record<ActionReason, (count: number) => string>> = {
+  no_coordinator: (count) => `${count} leads have no coordinator`,
+};
+
+export type ActionEntry =
+  | { kind: "item"; key: string; severity: number; item: ActionItem }
+  | {
+      kind: "group";
+      key: string;
+      severity: number;
+      reason: ActionReason;
+      text: string;
+      items: ActionItem[];
+    };
+
+/**
+ * The "Needs action now" list as shown on the page and in the brief: the items
+ * in their order (severity, then oldest), with each grouped reason folded into
+ * one entry at the place of its first (oldest) item.
+ */
+export function groupActionItems(actions: readonly ActionItem[]): ActionEntry[] {
+  const members = new Map<ActionReason, ActionItem[]>();
+  for (const a of actions) {
+    if (!GROUPED_REASONS[a.reason]) continue;
+    const list = members.get(a.reason) ?? [];
+    list.push(a);
+    members.set(a.reason, list);
+  }
+  const entries: ActionEntry[] = [];
+  const done = new Set<ActionReason>();
+  for (const a of actions) {
+    const label = GROUPED_REASONS[a.reason];
+    const group = members.get(a.reason) ?? [];
+    if (label && group.length > 1) {
+      if (done.has(a.reason)) continue;
+      done.add(a.reason);
+      entries.push({
+        kind: "group",
+        key: `group:${a.reason}`,
+        severity: a.severity,
+        reason: a.reason,
+        text: label(group.length),
+        items: group,
+      });
+      continue;
+    }
+    entries.push({ kind: "item", key: a.key, severity: a.severity, item: a });
+  }
+  return entries;
+}
+
+/** How many Lead IDs a group line lists before "and N more". */
+export const GROUP_LINE_MAX_IDS = 15;
+
+/** One line per entry, e.g. "6 leads have no coordinator: RC-1, RC-2, …". */
+export function entryLine(entry: ActionEntry): string {
+  if (entry.kind === "item") return actionLine(entry.item);
+  const ids = entry.items.slice(0, GROUP_LINE_MAX_IDS).map((i) => i.leadId);
+  const rest = entry.items.length - ids.length;
+  return `${entry.text}: ${ids.join(", ")}${rest > 0 ? ` and ${rest} more` : ""}`;
+}
+
+/** The brief lists at most this many entries; the rest are on the Command Center. */
+export const BRIEF_MAX_ENTRIES = 30;
+
+/** The brief's "Needs action now" lines, built from the data, never by the AI. */
+export function briefActionLines(actions: readonly ActionItem[]): {
+  lines: string[];
+  more: string | null;
+} {
+  const entries = groupActionItems(actions);
+  const shown = entries.slice(0, BRIEF_MAX_ENTRIES);
+  const hidden = entries
+    .slice(BRIEF_MAX_ENTRIES)
+    .reduce((n, e) => n + (e.kind === "group" ? e.items.length : 1), 0);
+  return {
+    lines: shown.length ? shown.map(entryLine) : ["Nothing urgent. Well done."],
+    more: hidden ? `…and ${hidden} more on the Command Center.` : null,
+  };
 }
 
 export type BriefInput = {
@@ -258,35 +343,25 @@ export type BriefInput = {
   appUrl: string;
 };
 
-/** What the AI adds; null summary and the plain action list when AI is not available. */
-export type BriefContent = { summary: string | null; priorities: string[] };
-
-export function plainBriefContent(input: BriefInput): BriefContent {
-  return { summary: null, priorities: input.actions.slice(0, 12).map(actionLine) };
-}
-
 const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** The brief's email subject, text and HTML. Counts and the pipeline always come from the data. */
+/**
+ * The brief's email subject, text and HTML. Everything comes from the data; the
+ * AI adds only the opening `summary` (null without AI).
+ */
 export function renderDailyBrief(
   input: BriefInput,
-  content: BriefContent,
+  summary: string | null,
 ): { subject: string; text: string; html: string } {
   const counts = DAY_COUNT_LABELS.map(([key, label]) => `${label}: ${input.yesterday[key]}`);
   const pipeline = input.pipeline.filter((p) => p.count > 0).map((p) => `${p.label}: ${p.count}`);
-  const priorities = content.priorities.length
-    ? content.priorities
-    : ["Nothing urgent. Well done."];
-  const more =
-    input.actions.length > priorities.length && content.priorities.length
-      ? `…and ${input.actions.length - priorities.length} more on the Command Center.`
-      : null;
+  const { lines: priorities, more } = briefActionLines(input.actions);
 
   const text = [
     `RiayahCare daily brief, ${input.dateLabel}`,
     "",
-    ...(content.summary ? [content.summary, ""] : []),
+    ...(summary ? [summary, ""] : []),
     `NEEDS ACTION NOW (${input.actions.length})`,
     ...priorities.map((p) => `- ${p}`),
     ...(more ? [more] : []),
@@ -307,7 +382,7 @@ export function renderDailyBrief(
     `<h3 style="margin:16px 0 4px;font-size:14px;color:#0f766e;text-transform:uppercase;letter-spacing:.04em">${escapeHtml(t)}</h3>`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f2937;max-width:640px">
 <h2 style="margin:0 0 8px;font-size:18px">RiayahCare daily brief, ${escapeHtml(input.dateLabel)}</h2>
-${content.summary ? `<p style="margin:0 0 12px">${escapeHtml(content.summary)}</p>` : ""}
+${summary ? `<p style="margin:0 0 12px">${escapeHtml(summary)}</p>` : ""}
 ${heading(`Needs action now (${input.actions.length})`)}${list(priorities)}${more ? `<p style="margin:-8px 0 12px;color:#6b7280">${escapeHtml(more)}</p>` : ""}
 ${heading("Yesterday in numbers")}${list(counts)}
 ${heading("Pipeline (open leads)")}${list(pipeline.length ? pipeline : ["No leads yet"])}

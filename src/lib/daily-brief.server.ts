@@ -2,8 +2,10 @@
  * The daily brief: once per India day after 08:00 Asia/Kolkata the cron builds
  * it from the Command Center data, saves it in daily_briefs (the unique
  * brief_date is the "already sent today" marker) and emails it to
- * DAILY_BRIEF_TO. The AI writes only a short summary and the priority lines;
- * when AI is unavailable or fails, a plain list is sent instead. Internal only.
+ * DAILY_BRIEF_TO. The "Needs action now" list, the numbers and the pipeline are
+ * built in code (same items, order and wording as the Command Center page); the
+ * AI writes only the one-or-two-sentence opening summary, and when AI is
+ * unavailable or fails the brief goes out without it. Internal only.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -12,12 +14,10 @@ import { isMissingSchemaError } from "@/lib/hospital-profile";
 import { loadCommandCenter, type CommandCenterData } from "@/lib/command-center.server";
 import {
   DAY_COUNT_LABELS,
-  actionLine,
+  briefActionLines,
   indiaDayRange,
   isAfterIndiaHour,
-  plainBriefContent,
   renderDailyBrief,
-  type BriefContent,
   type BriefInput,
 } from "@/lib/command-center";
 
@@ -40,44 +40,36 @@ function appUrl(): string {
   return (env("APP_URL") ?? DEFAULT_APP_URL).replace(/\/+$/, "");
 }
 
-const BRIEF_SYSTEM = `You write the morning brief for the team at RiayahCare, a medical-tourism
-coordinator that brings GCC patients to partner hospitals in Kerala, India. You get today's list of
-leads that need action, yesterday's numbers and the pipeline.
-- "summary": two or three short sentences in plain English: how yesterday went and what matters most
-  today. Use only the numbers given.
-- "priorities": up to eight lines, most urgent first, each "Lead ID Name: what to do now" in plain
-  words, e.g. "RC-123 Sample Name: reply on WhatsApp, waiting 20h".
+const BRIEF_SYSTEM = `You write the opening of the morning brief for the team at RiayahCare, a
+medical-tourism coordinator that brings GCC patients to partner hospitals in Kerala, India. You get
+today's "Needs action now" list (already sorted, most urgent first), yesterday's numbers and the
+pipeline. The list itself is printed under your text exactly as given, so do not repeat or reorder it.
+- "summary": one or two short sentences in plain English: how yesterday went and what matters most
+  today. If the list is not empty, name its first item (Lead ID and what it needs, in the list's own
+  words). Use only the numbers and facts given.
 - Names and Lead IDs are fine. Mention a medical condition only by its name; never add any other
   medical detail, guess, or advice. Never invent leads, names or numbers.
 Reply with JSON only.`;
 
 const briefSchema = z.object({
-  summary: z.string().transform((s) => s.trim().slice(0, 800)),
-  priorities: z.array(z.string()).transform((list) =>
-    list
-      .map((p) => p.trim().slice(0, 240))
-      .filter(Boolean)
-      .slice(0, 8),
-  ),
+  summary: z.string().transform((s) => s.trim().replace(/\s+/g, " ").slice(0, 500)),
 });
 const briefJsonSchema = {
   type: "object",
-  properties: {
-    summary: { type: "string" },
-    priorities: { type: "array", items: { type: "string" } },
-  },
-  required: ["summary", "priorities"],
+  properties: { summary: { type: "string" } },
+  required: ["summary"],
   additionalProperties: false,
 };
 
-async function aiBriefContent(input: BriefInput): Promise<BriefContent | null> {
+/** The AI's opening summary, or null when AI is not available or fails. */
+async function aiBriefSummary(input: BriefInput): Promise<string | null> {
   const { aiAvailable, aiJson } = await import("@/lib/intake/ai.server");
   if (!aiAvailable()) return null;
+  const { lines, more } = briefActionLines(input.actions);
   const facts = [
-    `Needs action now (${input.actions.length}, most urgent first):`,
-    ...(input.actions.length
-      ? input.actions.slice(0, 25).map((a) => `- ${actionLine(a)}`)
-      : ["- nothing"]),
+    `Needs action now (${input.actions.length} items, most urgent first):`,
+    ...(input.actions.length ? lines.map((l) => `- ${l}`) : ["- nothing"]),
+    ...(more ? [more] : []),
     "",
     "Yesterday:",
     ...DAY_COUNT_LABELS.map(([key, label]) => `- ${label}: ${input.yesterday[key]}`),
@@ -91,15 +83,7 @@ async function aiBriefContent(input: BriefInput): Promise<BriefContent | null> {
     schema: briefSchema,
     jsonSchema: briefJsonSchema,
   }).catch(() => null);
-  if (!result || !result.data.summary) return null;
-  return {
-    summary: result.data.summary,
-    // Keep the data's own list when the AI gives none but there is work to do.
-    priorities:
-      result.data.priorities.length || !input.actions.length
-        ? result.data.priorities
-        : plainBriefContent(input).priorities,
-  };
+  return result?.data.summary || null;
 }
 
 export async function composeDailyBrief(data: CommandCenterData, now = new Date()) {
@@ -116,8 +100,8 @@ export async function composeDailyBrief(data: CommandCenterData, now = new Date(
     pipeline: data.pipeline,
     appUrl: appUrl(),
   };
-  const ai = await aiBriefContent(input);
-  return { ...renderDailyBrief(input, ai ?? plainBriefContent(input)), usedAi: Boolean(ai) };
+  const summary = await aiBriefSummary(input);
+  return { ...renderDailyBrief(input, summary), usedAi: Boolean(summary) };
 }
 
 export type DailyBriefOutcome = {
@@ -159,7 +143,11 @@ export async function sendDailyBrief(
     if (options.force) {
       const { data: saved, error } = await admin
         .from("daily_briefs")
-        .upsert({ ...row, emailed_at: null, email_error: null }, { onConflict: "brief_date" })
+        // created_at only defaults on insert: set it so "Generated at" moves on a re-send.
+        .upsert(
+          { ...row, created_at: now.toISOString(), emailed_at: null, email_error: null },
+          { onConflict: "brief_date" },
+        )
         .select("id")
         .single();
       if (error) throw error;
@@ -203,7 +191,7 @@ export async function sendDailyBrief(
       .eq("id", briefId);
   }
   if (!result.ok) return { status: "failed", message: result.message };
-  const how = brief.usedAi ? "with an AI summary" : "as a plain list (AI not available)";
+  const how = brief.usedAi ? "with an AI summary" : "without an AI summary (AI not available)";
   const saved = tableReady ? "" : " Not saved: apply migration 0015 to keep briefs.";
   return {
     status: "sent",

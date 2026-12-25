@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  BRIEF_MAX_ENTRIES,
+  briefActionLines,
+  entryLine,
+  groupActionItems,
   indiaDayRange,
   isAfterIndiaHour,
   needsActionItems,
   pipelineCounts,
-  plainBriefContent,
   renderDailyBrief,
   type CcCase,
 } from "./command-center";
@@ -173,12 +176,141 @@ describe("pipeline and brief", () => {
       ]),
       appUrl: "https://example.test",
     };
-    const brief = renderDailyBrief(input, plainBriefContent(input));
+    const brief = renderDailyBrief(input, null);
     assert.equal(brief.subject, "RiayahCare daily brief, 10 March 2026");
     assert.match(brief.text, /RC-00000001 Sample <Two> \(Knee pain\): No coordinator assigned, 9d/);
     assert.match(brief.text, /New leads: 2/);
     assert.match(brief.text, /Reports requested: 1/);
     assert.ok(brief.html.includes("Sample &lt;Two&gt;"));
     assert.ok(!brief.html.includes("<Two>"));
+  });
+});
+
+describe("brief and page list", () => {
+  const counts = {
+    newLeads: 0,
+    incomingMessages: 0,
+    voiceNotes: 0,
+    reportsRead: 0,
+    hospitalEmailsSent: 0,
+    hospitalReplies: 0,
+  };
+  // Like the first live brief: six leads with no coordinator, one patient waiting
+  // 5 days and one hospital reply. All made up.
+  const liveLike = () =>
+    needsActionItems({
+      now,
+      cases: [
+        ...[1, 2, 3, 4, 5, 6].map((n) =>
+          lead({
+            caseId: `nc${n}`,
+            leadId: `RC-1000000${n}`,
+            name: `Sample ${n}`,
+            coordinatorId: null,
+            createdAt: `2026-02-0${n}T00:00:00Z`,
+          }),
+        ),
+        lead({ caseId: "w", leadId: "RC-20000001", name: "Sample Waiting" }),
+        lead({
+          caseId: "h",
+          leadId: "RC-20000002",
+          name: "Sample Replied",
+          condition: "Knee pain",
+          workflowStage: "medical_review",
+          status: "awaiting_hospital_opinion",
+        }),
+      ],
+      messages: [{ caseId: "w", direction: "incoming", occurredAt: "2026-03-05T06:00:00Z" }],
+      requests: [
+        {
+          caseId: "h",
+          hospitalName: "Test Hospital",
+          status: "replied",
+          sentAt: "2026-03-08T00:00:00Z",
+          repliedAt: "2026-03-09T06:00:00Z",
+        },
+      ],
+      reports: [],
+    });
+
+  it("lists urgent items first, in the page's wording, with coordinators on one line", () => {
+    const { lines, more } = briefActionLines(liveLike());
+    assert.deepEqual(lines, [
+      "RC-20000001 Sample Waiting: Patient waiting for a reply, 5d",
+      "RC-20000002 Sample Replied (Knee pain): Test Hospital replied; lead still in Medical review, 24h",
+      "6 leads have no coordinator: RC-10000001, RC-10000002, RC-10000003, RC-10000004, RC-10000005, RC-10000006",
+    ]);
+    assert.equal(more, null);
+  });
+
+  it("the page uses the same entries and order as the brief", () => {
+    const actions = liveLike();
+    const entries = groupActionItems(actions);
+    assert.deepEqual(entries.map(entryLine), briefActionLines(actions).lines);
+    const group = entries[2];
+    assert.equal(group.kind, "group");
+    if (group.kind === "group") {
+      assert.equal(group.items.length, 6);
+      assert.equal(group.items[0].leadId, "RC-10000001", "oldest first inside the group");
+    }
+  });
+
+  it("keeps a single low-priority item as its own line", () => {
+    const actions = needsActionItems({
+      now,
+      cases: [lead({ coordinatorId: null })],
+      messages: [],
+      requests: [],
+      reports: [],
+    });
+    const entries = groupActionItems(actions);
+    assert.equal(entries.length, 1);
+    assert.equal(entries[0].kind, "item");
+  });
+
+  it("shortens long groups and long lists", () => {
+    const many = needsActionItems({
+      now,
+      cases: Array.from({ length: 20 }, (_, n) =>
+        lead({ caseId: `c${n}`, leadId: `RC-3${String(n).padStart(7, "0")}`, coordinatorId: null }),
+      ),
+      messages: [],
+      requests: [],
+      reports: [],
+    });
+    const [line] = briefActionLines(many).lines;
+    assert.match(line, /^20 leads have no coordinator: RC-30000000, .*RC-30000014 and 5 more$/);
+
+    const waiting = needsActionItems({
+      now,
+      cases: Array.from({ length: BRIEF_MAX_ENTRIES + 4 }, (_, n) => lead({ caseId: `w${n}` })),
+      messages: Array.from({ length: BRIEF_MAX_ENTRIES + 4 }, (_, n) => ({
+        caseId: `w${n}`,
+        direction: "incoming",
+        occurredAt: "2026-03-09T00:00:00Z",
+      })),
+      requests: [],
+      reports: [],
+    });
+    const brief = briefActionLines(waiting);
+    assert.equal(brief.lines.length, BRIEF_MAX_ENTRIES);
+    assert.equal(brief.more, "…and 4 more on the Command Center.");
+  });
+
+  it("puts the AI summary first and an empty list as 'Nothing urgent'", () => {
+    const brief = renderDailyBrief(
+      {
+        dateLabel: "10 March 2026",
+        actions: [],
+        yesterday: counts,
+        pipeline: pipelineCounts([]),
+        appUrl: "https://example.test",
+      },
+      "A quiet day.",
+    );
+    assert.match(
+      brief.text,
+      /10 March 2026\n\nA quiet day\.\n\nNEEDS ACTION NOW \(0\)\n- Nothing urgent/,
+    );
   });
 });
