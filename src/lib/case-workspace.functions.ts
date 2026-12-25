@@ -22,7 +22,7 @@ import {
   type AttachmentBadge,
 } from "./whatsapp/attachment-status";
 import {
-  auditEventText,
+  buildTimelineEvents,
   cleanStoredReply,
   replyRequestId,
   conversationKind,
@@ -32,6 +32,7 @@ import {
   type ConversationKind,
   type MatchedReply,
   type NextAction,
+  type TimelineEvent,
   type VoiceNoteText,
 } from "./case-workspace";
 
@@ -81,14 +82,7 @@ export type WorkspaceDocument = {
   badges: AttachmentBadge[];
 };
 
-export type WorkspaceEvent = {
-  id: string;
-  at: string;
-  title: string;
-  detail: string | null;
-  by: string | null;
-  byAi: boolean;
-};
+export type WorkspaceEvent = TimelineEvent;
 
 export type CaseWorkspace = {
   caseId: string;
@@ -417,63 +411,18 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
       })),
     ].sort(newestFirst);
 
-    // Keep only the first "lead_created" row (a lead is created once).
-    const auditRows = ((audit.data ?? []) as Row[]).filter((r, i, all) => {
-      if (r.action !== "lead_created") return true;
-      const firstIndex = all.reduce(
-        (best, x, j) =>
-          x.action === "lead_created" &&
-          (best === -1 ||
-            new Date(x.created_at as string).getTime() <
-              new Date(all[best].created_at as string).getTime())
-            ? j
-            : best,
-        -1,
-      );
-      return i === firstIndex;
-    });
+    const auditRows = ((audit.data ?? []) as Row[]).map((r) => ({
+      id: r.id as string,
+      action: r.action as string,
+      human_change: r.human_change,
+      output: r.output,
+      input_source: str(r.input_source),
+      changed_by: str(r.changed_by),
+      created_at: r.created_at as string,
+      case_id: caseId,
+    }));
     const timeline: WorkspaceEvent[] = [
-      ...auditRows.map((r) => {
-        const text = auditEventText({
-          action: r.action as string,
-          human_change: r.human_change,
-          output: r.output,
-          input_source: str(r.input_source),
-        });
-        return {
-          id: `a:${r.id as string}`,
-          at: r.created_at as string,
-          title: text.title,
-          detail: text.detail,
-          by: text.byAi ? "AI" : (staffNames.get(str(r.changed_by) ?? "") ?? null),
-          byAi: text.byAi,
-        };
-      }),
-      ...hospitalRequests.flatMap((r) => [
-        {
-          id: `h:${r.id}`,
-          at: r.sentAt,
-          title:
-            r.status === "failed"
-              ? `Email to ${r.hospitalName} failed`
-              : `Sent to ${r.hospitalName}`,
-          detail: r.toEmail,
-          by: null,
-          byAi: false,
-        },
-        ...(r.repliedAt
-          ? [
-              {
-                id: `hr:${r.id}`,
-                at: r.repliedAt,
-                title: `${r.hospitalName} replied`,
-                detail: null,
-                by: null,
-                byAi: false,
-              },
-            ]
-          : []),
-      ]),
+      ...buildTimelineEvents({ audit: auditRows, requests: hospitalRequests, staffNames }),
       // The intake audit records "Lead created" for most leads; add it only when missing.
       ...(auditRows.some((r) => r.action === "lead_created")
         ? []
@@ -485,6 +434,7 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
               detail: str(caseRow.lead_source)?.replace(/_/g, " ") ?? null,
               by: null,
               byAi: false,
+              caseId,
             },
           ]),
     ].sort(newestFirst);

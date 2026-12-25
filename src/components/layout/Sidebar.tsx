@@ -50,14 +50,8 @@ interface NavItem {
 }
 
 const ALL_NAV: NavItem[] = [
+  { label: "Command Center", to: "/command-center", icon: Radar, group: "Workspace" },
   { label: "Dashboard", to: "/", icon: LayoutDashboard, group: "Workspace" },
-  {
-    label: "Executive Command Center",
-    to: "/command-center",
-    icon: Radar,
-    group: "Workspace",
-    parked: true,
-  },
   { label: "Lead Management", to: "/leads", icon: UserPlus, group: "Workspace" },
   { label: "Patients", to: "/patients", icon: Users, group: "Workspace" },
   {

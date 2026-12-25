@@ -40,11 +40,13 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 /**
  * The cron jobs (only the in-process cron request carries the one-time token):
- * retry one pending AI reading, then send due hospital reminders.
+ * retry one pending AI reading, send due hospital reminders, and once a day
+ * after 08:00 India time send the daily brief.
  */
 async function runInternalJob(): Promise<Response> {
   let ai: unknown = null;
   let reminders: unknown = null;
+  let dailyBrief: unknown = null;
   let ok = true;
   try {
     const { retryPendingAi } = await import("./lib/whatsapp/process.server");
@@ -64,7 +66,17 @@ async function runInternalJob(): Promise<Response> {
     ok = false;
     console.error("[cron] the hospital reminder job failed.");
   }
-  return Response.json({ ok, ai, reminders }, { status: ok ? 200 : 500 });
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runDailyBriefJob } = await import("./lib/daily-brief.server");
+    const outcome = await runDailyBriefJob(supabaseAdmin as never);
+    dailyBrief = outcome.status;
+    if (outcome.status === "failed") console.error("[cron] the daily brief was not sent.");
+  } catch {
+    ok = false;
+    console.error("[cron] the daily brief job failed.");
+  }
+  return Response.json({ ok, ai, reminders, dailyBrief }, { status: ok ? 200 : 500 });
 }
 
 export default {

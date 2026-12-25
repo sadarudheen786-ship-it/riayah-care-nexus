@@ -33,7 +33,7 @@ const SECTIONS = [
   {
     heading: "Workspaces",
     items: [
-      { icon: Radar, label: "Executive Command Center", to: "/command-center" },
+      { icon: Radar, label: "Command Center", to: "/command-center" },
       { icon: Workflow, label: "Automation Engine", to: "/automation" },
     ],
   },

@@ -400,3 +400,93 @@ export function auditEventText(row: AuditRowLike): {
       };
   }
 }
+
+export type TimelineAuditRow = {
+  id: string;
+  action: string;
+  human_change: unknown;
+  output?: unknown;
+  input_source?: string | null;
+  changed_by?: string | null;
+  created_at: string;
+  case_id?: string | null;
+};
+
+export type TimelineRequest = {
+  id: string;
+  caseId?: string | null;
+  hospitalName: string;
+  toEmail: string;
+  status: string;
+  sentAt: string;
+  repliedAt: string | null;
+};
+
+export type TimelineEvent = {
+  id: string;
+  at: string;
+  title: string;
+  detail: string | null;
+  by: string | null;
+  byAi: boolean;
+  caseId: string | null;
+};
+
+/**
+ * Timeline events from audit rows and hospital requests, newest first. Each
+ * lead's "Lead created" appears once (its earliest row). Used by the Case
+ * Workspace (one lead) and the Command Center (all leads).
+ */
+export function buildTimelineEvents(params: {
+  audit: readonly TimelineAuditRow[];
+  requests: readonly TimelineRequest[];
+  staffNames?: ReadonlyMap<string, string>;
+}): TimelineEvent[] {
+  const firstCreated = new Map<string, TimelineAuditRow>();
+  for (const row of params.audit) {
+    if (row.action !== "lead_created") continue;
+    const key = row.case_id ?? "";
+    const seen = firstCreated.get(key);
+    if (!seen || new Date(row.created_at).getTime() < new Date(seen.created_at).getTime()) {
+      firstCreated.set(key, row);
+    }
+  }
+  const events: TimelineEvent[] = [];
+  for (const row of params.audit) {
+    if (row.action === "lead_created" && firstCreated.get(row.case_id ?? "") !== row) continue;
+    const text = auditEventText(row);
+    events.push({
+      id: `a:${row.id}`,
+      at: row.created_at,
+      title: text.title,
+      detail: text.detail,
+      by: text.byAi ? "AI" : (params.staffNames?.get(row.changed_by ?? "") ?? null),
+      byAi: text.byAi,
+      caseId: row.case_id ?? null,
+    });
+  }
+  for (const r of params.requests) {
+    events.push({
+      id: `h:${r.id}`,
+      at: r.sentAt,
+      title:
+        r.status === "failed" ? `Email to ${r.hospitalName} failed` : `Sent to ${r.hospitalName}`,
+      detail: r.toEmail,
+      by: null,
+      byAi: false,
+      caseId: r.caseId ?? null,
+    });
+    if (r.repliedAt) {
+      events.push({
+        id: `hr:${r.id}`,
+        at: r.repliedAt,
+        title: `${r.hospitalName} replied`,
+        detail: null,
+        by: null,
+        byAi: false,
+        caseId: r.caseId ?? null,
+      });
+    }
+  }
+  return events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+}
