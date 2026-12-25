@@ -21,7 +21,9 @@ import {
   aiErrorMessage,
   aiUnavailableNote,
   extractReport,
+  isMostlyArabic,
   retryLaterReason,
+  translateVoiceNote,
   transcribeAudio,
   transcriptionAvailable,
   transcriptionUnavailableNote,
@@ -208,13 +210,38 @@ async function readAttachmentWithAi(
         }
       }
 
+      // Arabic voice notes get an English translation and summary for staff.
+      let readableText = transcript;
+      if (isMostlyArabic(transcript) && aiAvailable()) {
+        const translation = await translateVoiceNote(transcript).catch(() => null);
+        if (translation) {
+          readableText = `${transcript}\n\nEnglish translation: ${translation.english}`;
+          if (context.communicationId) {
+            const lines = [
+              `Voice note transcript: ${transcript}`,
+              "",
+              `English: ${translation.english}`,
+              translation.summary ? `\nSummary: ${translation.summary}` : null,
+              translation.unclear.length
+                ? `\nUnclear (listen to the audio): ${translation.unclear.join("; ")}`
+                : null,
+            ].filter((line): line is string => line !== null);
+            await admin
+              .from("communications")
+              .update({ body: lines.join("\n") })
+              .eq("id", context.communicationId)
+              .eq("body", `Voice note transcript: ${transcript}`);
+          }
+        }
+      }
+
       if (!isTextWorthReading(transcript)) {
         return setAi(admin, attachment.id, "completed", "Transcribed. Too short for AI reading.");
       }
       if (!aiAvailable()) return setAi(admin, attachment.id, "pending", aiUnavailableNote());
       const extraction = await extractReport({
         kind: "text",
-        text: transcript,
+        text: readableText,
         source: "voice_transcript",
       });
       if (!extraction)

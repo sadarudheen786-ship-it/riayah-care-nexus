@@ -47,6 +47,8 @@ import {
   reportExtractionSchema,
   treatmentOptionsJsonSchema,
   treatmentOptionsSchema,
+  voiceTranslationJsonSchema,
+  voiceTranslationSchema,
   triageJsonSchema,
   triageSchema,
   type ReportExtraction,
@@ -528,4 +530,42 @@ export async function suggestTreatmentOptions(
   });
   if (!result) return null;
   return { options: result.data.possible_treatments, model: result.model };
+}
+
+/* ------------------------------------------------------------------ */
+/*  7. English translation of Arabic voice notes                       */
+/* ------------------------------------------------------------------ */
+
+const VOICE_TRANSLATION_SYSTEM = `You translate WhatsApp voice-note transcripts from patients for the
+staff of RiayahCare, a medical-tourism coordinator. The transcript was made by speech recognition,
+often from Gulf Arabic, so some words may be misheard.
+
+- "english": a faithful, plain English translation of the whole message. Keep names, places and
+  numbers as heard. Where words make no sense, translate your best reading and mark it "(unclear)".
+- "summary": one or two sentences for staff: who is speaking, where from, and what they want.
+- "unclear": short notes on parts that sound misheard or uncertain, especially medical words,
+  names and numbers, so staff know to listen to the audio. Empty if everything is clear.
+Never add facts that are not in the transcript. Reply with JSON only.`;
+
+/** True when the text is mostly Arabic script. */
+export function isMostlyArabic(text: string): boolean {
+  const letters = text.replace(/[^\p{L}]/gu, "");
+  if (!letters) return false;
+  const arabic = letters.replace(/[^\u0600-\u06FF\u0750-\u077F]/g, "");
+  return arabic.length / letters.length > 0.5;
+}
+
+/** English translation, short summary and unclear parts of an Arabic voice-note transcript. */
+export async function translateVoiceNote(
+  transcript: string,
+): Promise<{ english: string; summary: string; unclear: string[]; model: string } | null> {
+  if (!transcript.trim()) return null;
+  const result = await aiJson({
+    system: VOICE_TRANSLATION_SYSTEM,
+    content: `Transcript:\n"""\n${transcript.slice(0, 8000)}\n"""`,
+    schema: voiceTranslationSchema,
+    jsonSchema: voiceTranslationJsonSchema,
+  });
+  if (!result) return null;
+  return { ...result.data, model: result.model };
 }

@@ -1,0 +1,309 @@
+/**
+ * Sends a lead's case to hospital international desks by email and chases
+ * them: one polite reminder once a request has had no reply for
+ * HOSPITAL_REMINDER_HOURS (default 24). Server-only; callers check access
+ * before using the service-role client passed in.
+ */
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { bytesToBase64 } from "@/lib/intake/bytes";
+import { INTAKE_BUCKET, untypedDb } from "@/lib/whatsapp/attachments.server";
+import { leadDisplayId } from "@/lib/phone-country";
+import { stageIndex } from "@/lib/lead-stages";
+import {
+  ageFromBirthDate,
+  buildHospitalOpinionEmail,
+  buildHospitalReminderEmail,
+} from "@/lib/email/hospital-email";
+import {
+  sendEmail,
+  senderDisplayName,
+  senderMailbox,
+  type EmailAttachment,
+} from "@/lib/email/resend.server";
+
+type Admin = SupabaseClient<Database>;
+
+const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
+const MAX_ATTACHMENTS = 10;
+
+export type HospitalEmailRow = {
+  id: string;
+  case_id: string;
+  hospital_id: string | null;
+  hospital_name: string;
+  to_email: string;
+  subject: string;
+  status: "sent" | "failed" | "replied" | "cancelled";
+  error_message: string | null;
+  sent_at: string;
+  reminder_count: number;
+  last_reminder_at: string | null;
+  replied_at: string | null;
+};
+
+function reminderHours(): number {
+  const value = Number(process.env["HOSPITAL_REMINDER_HOURS"]);
+  return Number.isFinite(value) && value > 0 ? value : 24;
+}
+
+async function caseEmailContext(admin: Admin, caseId: string) {
+  const { data: caseRow, error } = await admin
+    .from("cases")
+    .select(
+      "id, case_number, person_id, workflow_stage, status, diagnosis, specialty, persons ( first_name, last_name, gender, date_of_birth, nationality, country_of_residence )",
+    )
+    .eq("id", caseId)
+    .single();
+  if (error || !caseRow) throw new Error("Lead not found.");
+
+  const { data: brief } = await admin
+    .from("lead_ai_briefs")
+    .select("summary, key_findings, likely_specialty")
+    .eq("lead_id", caseId)
+    .order("generated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const person = (Array.isArray(caseRow.persons) ? caseRow.persons[0] : caseRow.persons) as {
+    first_name: string | null;
+    last_name: string | null;
+    gender: string | null;
+    date_of_birth: string | null;
+    nationality: string | null;
+    country_of_residence: string | null;
+  } | null;
+
+  return { caseRow, brief, person };
+}
+
+async function caseAttachments(admin: Admin, caseId: string) {
+  const { data } = await untypedDb(admin)
+    .from("lead_intake_attachments")
+    .select("file_name, mime_type, storage_path, size_bytes, attachment_type, download_status")
+    .eq("lead_id", caseId)
+    .eq("download_status", "stored")
+    .order("created_at", { ascending: true });
+  const rows = (
+    (data ?? []) as Array<{
+      file_name: string;
+      mime_type: string;
+      storage_path: string;
+      size_bytes: number;
+      attachment_type: string;
+    }>
+  ).filter((r) => !["voice_note", "audio", "video"].includes(r.attachment_type));
+
+  const files: EmailAttachment[] = [];
+  const names: string[] = [];
+  let total = 0;
+  for (const row of rows.slice(0, MAX_ATTACHMENTS)) {
+    const { data: blob } = await admin.storage.from(INTAKE_BUCKET).download(row.storage_path);
+    if (!blob) continue;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    if (total + bytes.byteLength > MAX_ATTACHMENT_BYTES) break;
+    total += bytes.byteLength;
+    files.push({ filename: row.file_name, content: bytesToBase64(bytes) });
+    names.push(row.file_name);
+  }
+  return { files, names };
+}
+
+export async function sendHospitalOpinionRequests(
+  admin: Admin,
+  params: { caseId: string; hospitalIds: string[]; note: string | null; staffId: string | null },
+): Promise<{ sent: string[]; failed: Array<{ hospital: string; message: string }> }> {
+  const { data: hospitals, error } = await admin
+    .from("hospitals")
+    .select("id, name, email")
+    .in("id", params.hospitalIds)
+    .is("deleted_at", null);
+  if (error) throw error;
+  const targets = (hospitals ?? []).filter((h) => h.email?.trim());
+  if (!targets.length) throw new Error("None of the chosen hospitals has an email address yet.");
+
+  const { caseRow, brief, person } = await caseEmailContext(admin, params.caseId);
+  const { files, names } = await caseAttachments(admin, params.caseId);
+  const leadId = leadDisplayId(caseRow.case_number, caseRow.id);
+  const patientName =
+    [person?.first_name, person?.last_name].filter((p) => p && p.trim()).join(" ") || null;
+  const senderName = senderDisplayName();
+
+  const sent: string[] = [];
+  const failed: Array<{ hospital: string; message: string }> = [];
+
+  for (const hospital of targets) {
+    const email = buildHospitalOpinionEmail({
+      leadId,
+      hospitalName: hospital.name,
+      patientName,
+      age: ageFromBirthDate(person?.date_of_birth ?? null),
+      gender: person?.gender ?? null,
+      nationality: person?.nationality ?? null,
+      countryOfResidence: person?.country_of_residence ?? null,
+      specialty: caseRow.specialty ?? brief?.likely_specialty ?? null,
+      condition: caseRow.diagnosis ?? brief?.summary ?? null,
+      keyFindings: brief?.key_findings ?? [],
+      attachmentNames: names,
+      coordinatorNote: params.note,
+      senderName,
+    });
+    const to = hospital.email!.trim();
+    const result = await sendEmail({
+      to: [to],
+      bcc: [senderMailbox()],
+      subject: email.subject,
+      html: email.html,
+      text: email.text,
+      attachments: files,
+    });
+
+    await untypedDb(admin)
+      .from("hospital_case_emails")
+      .insert({
+        case_id: caseRow.id,
+        hospital_id: hospital.id,
+        hospital_name: hospital.name,
+        to_email: to,
+        subject: email.subject,
+        provider_message_id: result.ok ? result.id : null,
+        status: result.ok ? "sent" : "failed",
+        error_message: result.ok ? null : result.message,
+        sent_by: params.staffId,
+      });
+
+    if (!result.ok) {
+      failed.push({ hospital: hospital.name, message: result.message });
+      continue;
+    }
+    sent.push(hospital.name);
+    await admin.from("communications").insert({
+      case_id: caseRow.id,
+      person_id: caseRow.person_id,
+      channel: "email",
+      direction: "outgoing",
+      subject: email.subject,
+      body: `Sent to ${hospital.name} (${to}) with ${names.length} report file(s).\n\n${email.text}`,
+      to_identifier: to,
+      from_identifier: senderMailbox(),
+      provider: "resend",
+      external_message_id: result.id,
+      occurred_at: new Date().toISOString(),
+      created_by: params.staffId,
+    });
+  }
+
+  // First request to a hospital moves the lead to "Medical review" (sent to hospital).
+  if (sent.length && stageIndex(caseRow.workflow_stage) < stageIndex("medical_review")) {
+    await admin
+      .from("cases")
+      .update({ workflow_stage: "medical_review", status: "awaiting_hospital_opinion" })
+      .eq("id", caseRow.id);
+    await admin.from("ai_intake_audit").insert({
+      case_id: caseRow.id,
+      person_id: caseRow.person_id,
+      action: "stage_change",
+      human_change: {
+        from: caseRow.workflow_stage,
+        to: "medical_review",
+        previous_status: caseRow.status,
+        status: "awaiting_hospital_opinion",
+        note: `Sent to ${sent.join(", ")} by email`,
+      },
+      changed_by: params.staffId,
+    });
+  }
+
+  return { sent, failed };
+}
+
+/** Sends one reminder for a request (used by the cron and the "Remind now" button). */
+export async function sendHospitalReminder(admin: Admin, row: HospitalEmailRow): Promise<boolean> {
+  const { data: caseRow } = await admin
+    .from("cases")
+    .select("id, case_number, person_id")
+    .eq("id", row.case_id)
+    .single();
+  if (!caseRow) return false;
+
+  // Record the reminder before sending, and only while the request is still waiting
+  // and nobody else has just reminded it. If anything fails after the email goes out,
+  // the next cron run can then never remind the same hospital again.
+  const { data: claimed } = await untypedDb(admin)
+    .from("hospital_case_emails")
+    .update({ reminder_count: row.reminder_count + 1, last_reminder_at: new Date().toISOString() })
+    .eq("id", row.id)
+    .eq("status", "sent")
+    .eq("reminder_count", row.reminder_count)
+    .select("id");
+  if (!claimed?.length) return false;
+
+  const reminder = buildHospitalReminderEmail({
+    originalSubject: row.subject,
+    hospitalName: row.hospital_name,
+    leadId: leadDisplayId(caseRow.case_number, caseRow.id),
+    senderName: senderDisplayName(),
+  });
+  const result = await sendEmail({
+    to: [row.to_email],
+    bcc: [senderMailbox()],
+    subject: reminder.subject,
+    html: reminder.html,
+    text: reminder.text,
+  });
+  if (!result.ok) {
+    // Not sent: undo the record so the reminder can be tried again.
+    await untypedDb(admin)
+      .from("hospital_case_emails")
+      .update({ reminder_count: row.reminder_count, last_reminder_at: row.last_reminder_at })
+      .eq("id", row.id)
+      .eq("reminder_count", row.reminder_count + 1);
+    return false;
+  }
+  await admin.from("communications").insert({
+    case_id: caseRow.id,
+    person_id: caseRow.person_id,
+    channel: "email",
+    direction: "outgoing",
+    subject: reminder.subject,
+    body: `Reminder sent to ${row.hospital_name} (${row.to_email}).`,
+    to_identifier: row.to_email,
+    from_identifier: senderMailbox(),
+    provider: "resend",
+    external_message_id: result.id,
+    occurred_at: new Date().toISOString(),
+  });
+  return true;
+}
+
+/**
+ * Cron: one reminder per unanswered request older than the reminder window,
+ * skipping leads that have already moved past waiting for the hospital.
+ */
+export async function runHospitalReminders(admin: Admin): Promise<{ reminded: number }> {
+  const before = new Date(Date.now() - reminderHours() * 3600_000).toISOString();
+  const { data } = await untypedDb(admin)
+    .from("hospital_case_emails")
+    .select("*, cases ( workflow_stage, status )")
+    .eq("status", "sent")
+    .eq("reminder_count", 0)
+    .lt("sent_at", before)
+    .limit(10);
+  let reminded = 0;
+  for (const raw of (data ?? []) as Array<
+    HospitalEmailRow & {
+      cases: { workflow_stage: string; status: string } | null;
+    }
+  >) {
+    const stage = raw.cases?.workflow_stage ?? null;
+    const status = raw.cases?.status ?? null;
+    const stillWaiting =
+      stageIndex(stage) <= stageIndex("hospital_opinion_requested") &&
+      status !== "lost" &&
+      status !== "cancelled";
+    if (!stillWaiting) continue;
+    if (await sendHospitalReminder(admin, raw)) reminded += 1;
+  }
+  return { reminded };
+}

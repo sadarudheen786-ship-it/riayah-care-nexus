@@ -38,15 +38,33 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   });
 }
 
-/** The cron's AI retry job (only the in-process cron request carries the one-time token). */
+/**
+ * The cron jobs (only the in-process cron request carries the one-time token):
+ * retry one pending AI reading, then send due hospital reminders.
+ */
 async function runInternalJob(): Promise<Response> {
+  let ai: unknown = null;
+  let reminders: unknown = null;
+  let ok = true;
   try {
     const { retryPendingAi } = await import("./lib/whatsapp/process.server");
-    return Response.json(await retryPendingAi());
+    ai = await retryPendingAi();
   } catch {
+    ok = false;
     console.error("[cron] the AI retry job failed.");
-    return Response.json({ ok: false }, { status: 500 });
   }
+  try {
+    const { emailSendingConfigured } = await import("./lib/email/resend.server");
+    if (emailSendingConfigured()) {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { runHospitalReminders } = await import("./lib/email/hospital-referral.server");
+      reminders = await runHospitalReminders(supabaseAdmin);
+    }
+  } catch {
+    ok = false;
+    console.error("[cron] the hospital reminder job failed.");
+  }
+  return Response.json({ ok, ai, reminders }, { status: ok ? 200 : 500 });
 }
 
 export default {

@@ -203,3 +203,21 @@ export type TreatmentOptions = z.infer<typeof treatmentOptionsSchema>;
 export const treatmentOptionsJsonSchema = objectSchema({
   possible_treatments: stringArray,
 });
+
+/* ------------------------------------------------------------------ */
+/*  English translation and summary of an Arabic voice note           */
+/* ------------------------------------------------------------------ */
+
+export const voiceTranslationSchema = z.object({
+  english: z.string().trim().min(1),
+  summary: z.string().trim(),
+  unclear: textList.transform((items) => items.slice(0, 5)),
+});
+
+export type VoiceTranslation = z.infer<typeof voiceTranslationSchema>;
+
+export const voiceTranslationJsonSchema = objectSchema({
+  english: { type: "string" },
+  summary: { type: "string" },
+  unclear: stringArray,
+});

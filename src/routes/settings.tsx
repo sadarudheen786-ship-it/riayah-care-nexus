@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Copy, UserPlus, Users } from "lucide-react";
+import { Building2, Copy, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,12 @@ import {
   type StaffMember,
 } from "@/lib/staff.functions";
 import { STAFF_ROLE_CHOICES, type StaffRole } from "@/lib/auth-access";
+import {
+  listHospitalContacts,
+  removeHospitalContact,
+  saveHospitalContact,
+  type HospitalContact,
+} from "@/lib/hospital-referral.functions";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -58,7 +64,10 @@ function SettingsPage() {
       {profile.isLoading ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : profile.data?.isAdmin ? (
-        <StaffSection />
+        <>
+          <StaffSection />
+          <HospitalsSection />
+        </>
       ) : (
         <div className="rounded-lg border border-border bg-card p-5 text-sm text-muted-foreground">
           Only the admin can manage staff and settings.
@@ -316,5 +325,136 @@ function StaffSection() {
         )}
       </div>
     </div>
+  );
+}
+
+function HospitalsSection() {
+  const queryClient = useQueryClient();
+  const fetchHospitals = useServerFn(listHospitalContacts);
+  const save = useServerFn(saveHospitalContact);
+  const remove = useServerFn(removeHospitalContact);
+  const hospitals = useQuery({ queryKey: ["hospital-contacts"], queryFn: () => fetchHospitals() });
+  const [editing, setEditing] = useState<HospitalContact | null>(null);
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [city, setCity] = useState("");
+
+  const reset = () => {
+    setEditing(null);
+    setName("");
+    setEmail("");
+    setCity("");
+  };
+  const startEdit = (h: HospitalContact) => {
+    setEditing(h);
+    setName(h.name);
+    setEmail(h.email ?? "");
+    setCity(h.city ?? "");
+  };
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["hospital-contacts"] });
+
+  const saveMutation = useMutation({
+    mutationFn: () => save({ data: { id: editing?.id, name, email, city: city || undefined } }),
+    onSuccess: (result) => {
+      toast.success(result.message);
+      reset();
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const removeMutation = useMutation({
+    mutationFn: (id: string) => remove({ data: { id } }),
+    onSuccess: (result) => {
+      toast.success(result.message);
+      refresh();
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+
+  function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    saveMutation.mutate();
+  }
+
+  return (
+    <section className="rounded-lg border border-border bg-card p-5">
+      <div className="flex items-center gap-2">
+        <Building2 className="h-4 w-4 text-primary" />
+        <h2 className="font-display text-base font-semibold">Hospitals</h2>
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        The international desk email of each hospital. These appear in "Send to hospital" on every
+        lead.
+      </p>
+      <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <ul className="divide-y divide-border">
+          {hospitals.isLoading && <li className="py-2 text-sm text-muted-foreground">Loading…</li>}
+          {(hospitals.data ?? []).map((h) => (
+            <li key={h.id} className="flex flex-wrap items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium">{h.name}</div>
+                <div className="truncate text-xs text-muted-foreground">
+                  {[h.email ?? "No email yet", h.city].filter(Boolean).join(" · ")}
+                </div>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => startEdit(h)}>
+                Edit
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={removeMutation.isPending}
+                onClick={() => removeMutation.mutate(h.id)}
+              >
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <form className="space-y-3" onSubmit={handleSave}>
+          <h3 className="text-sm font-semibold">
+            {editing ? `Edit ${editing.name}` : "Add hospital"}
+          </h3>
+          <div className="space-y-1.5">
+            <Label htmlFor="hospital-name">Hospital name</Label>
+            <Input
+              id="hospital-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              minLength={2}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="hospital-email">International desk email</Label>
+            <Input
+              id="hospital-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="hospital-city">City</Label>
+            <Input
+              id="hospital-city"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="Kochi"
+            />
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit" disabled={saveMutation.isPending}>
+              {saveMutation.isPending ? "Saving…" : editing ? "Save changes" : "Add hospital"}
+            </Button>
+            {editing && (
+              <Button type="button" variant="ghost" onClick={reset}>
+                Cancel
+              </Button>
+            )}
+          </div>
+        </form>
+      </div>
+    </section>
   );
 }
