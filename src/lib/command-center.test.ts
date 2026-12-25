@@ -9,6 +9,7 @@ import {
   isAfterIndiaHour,
   needsActionItems,
   pipelineCounts,
+  quickActionsFor,
   renderDailyBrief,
   type CcCase,
 } from "./command-center";
@@ -312,5 +313,45 @@ describe("brief and page list", () => {
       brief.text,
       /10 March 2026\n\nA quiet day\.\n\nNEEDS ACTION NOW \(0\)\n- Nothing urgent/,
     );
+  });
+});
+
+describe("quick actions", () => {
+  it("offers the step each item needs", () => {
+    const items = needsActionItems({
+      now,
+      cases: [
+        lead({ caseId: "w", whatsapp: "+971500000000" }),
+        lead({ caseId: "n", workflowStage: "lead_captured", status: "new", coordinatorId: null }),
+        lead({ caseId: "h", workflowStage: "medical_review", status: "awaiting_hospital_opinion" }),
+        lead({ caseId: "r", workflowStage: "reports_received", status: "in_review" }),
+      ],
+      messages: [{ caseId: "w", direction: "incoming", occurredAt: "2026-03-09T00:00:00Z" }],
+      requests: [
+        {
+          caseId: "h",
+          hospitalName: "Example Hospital",
+          status: "replied",
+          sentAt: "2026-03-05T00:00:00Z",
+          repliedAt: "2026-03-09T00:00:00Z",
+        },
+      ],
+      reports: [{ caseId: "r", createdAt: "2026-03-08T00:00:00Z" }],
+    });
+    const byKey = Object.fromEntries(
+      items.map((i) => [
+        `${i.caseId}:${i.reason}`,
+        quickActionsFor(i).map((a) => (a.kind === "move" ? `move:${a.stage}` : a.kind)),
+      ]),
+    );
+    assert.deepEqual(byKey, {
+      "w:patient_waiting": ["open_whatsapp"],
+      "h:hospital_replied": ["hospitals", "move:hospital_opinion_received"],
+      "n:new_lead_uncontacted": ["open_whatsapp", "move:reports_requested"],
+      "r:reports_not_sent": ["hospitals"],
+      "n:no_coordinator": ["assign"],
+    });
+    assert.equal(items.find((i) => i.caseId === "w")?.whatsapp, "+971500000000");
+    assert.equal(items.find((i) => i.caseId === "h")?.workflowStage, "medical_review");
   });
 });

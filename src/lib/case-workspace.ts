@@ -5,7 +5,14 @@
  */
 
 import { stripQuotedReply } from "./email/inbound";
-import { STAGE_CHOICES, STAGE_ORDER, lostReasonLabel, stageIndex, stageLabel } from "./lead-stages";
+import {
+  STAGE_CHOICES,
+  STAGE_ORDER,
+  lostReasonLabel,
+  stageIndex,
+  stageLabel,
+  type WorkflowStage,
+} from "./lead-stages";
 
 /** The journey steps the lifecycle tracker shows (the stages staff can choose). */
 export const LIFECYCLE_STEPS = STAGE_CHOICES.map((c) => ({ value: c.value, label: c.label }));
@@ -32,9 +39,51 @@ export type NextActionSignals = {
   hospitalWaiting: boolean;
   /** At least one hospital has replied. */
   hospitalReplied: boolean;
+  /** Hours since the patient's first unanswered WhatsApp message; null when nobody is waiting. */
+  patientWaitingHours?: number | null;
 };
 
-export type NextAction = { title: string; detail: string; also: string[] };
+/**
+ * Something staff can do in place from a suggestion. Every one runs an existing
+ * Leads server function (or opens a link), so permissions and the audit trail
+ * are the same as on the Leads page.
+ */
+export type CaseAction =
+  | { kind: "assign"; label: string }
+  | { kind: "move"; label: string; stage: WorkflowStage }
+  | { kind: "hospitals"; label: string }
+  | { kind: "read_reply"; label: string }
+  | { kind: "open_whatsapp"; label: string }
+  | { kind: "reopen"; label: string };
+
+export const assignAction = (): CaseAction => ({ kind: "assign", label: "Assign a coordinator" });
+export const moveAction = (stage: WorkflowStage): CaseAction => ({
+  kind: "move",
+  stage,
+  label: `Move to ${stageLabel(stage)}`,
+});
+export const hospitalsAction = (label = "Send to hospital"): CaseAction => ({
+  kind: "hospitals",
+  label,
+});
+export const whatsappAction = (): CaseAction => ({
+  kind: "open_whatsapp",
+  label: "Open WhatsApp chat",
+});
+
+/** The next stage staff can pick after `stage` (null at the end of the journey). */
+export function nextStageChoice(stage: string | null | undefined): WorkflowStage | null {
+  const position = stageIndex(stage);
+  return STAGE_CHOICES.find((c) => stageIndex(c.value) > position)?.value ?? null;
+}
+
+export type NextActionHint = { text: string; actions: CaseAction[] };
+export type NextAction = {
+  title: string;
+  detail: string;
+  actions: CaseAction[];
+  also: NextActionHint[];
+};
 
 const WITH_HOSPITAL = new Set([
   "medical_review",
@@ -50,19 +99,42 @@ const IN_TREATMENT = new Set([
   "recovery",
 ]);
 
+const waitedFor = (hours: number) =>
+  hours < 1 ? "under 1h" : hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+
 /** The one thing staff should do next on this lead, from its stage and what has happened. */
 export function nextBestAction(s: NextActionSignals): NextAction {
   const lost = s.status === "lost" || s.status === "cancelled";
-  const also: string[] = [];
-  if (!lost && s.workflowStage !== "closed" && !s.hasCoordinator) {
-    also.push("Assign a coordinator so someone owns this lead.");
+  const open = !lost && s.workflowStage !== "closed";
+  const also: NextActionHint[] = [];
+  if (open && s.patientWaitingHours != null) {
+    also.push({
+      text: `Patient waiting for a reply (${waitedFor(s.patientWaitingHours)}).`,
+      actions: [whatsappAction()],
+    });
   }
-  const action = (title: string, detail: string): NextAction => ({ title, detail, also });
+  if (open && !s.hasCoordinator) {
+    also.push({
+      text: "Assign a coordinator so someone owns this lead.",
+      actions: [assignAction()],
+    });
+  }
+  const action = (title: string, detail: string, actions: CaseAction[] = []): NextAction => ({
+    title,
+    detail,
+    actions,
+    also,
+  });
+  const moveOn = (stage: string) => {
+    const next = nextStageChoice(stage);
+    return next ? [moveAction(next)] : [];
+  };
 
   if (lost) {
     return {
       title: "Lead closed as lost",
-      detail: "Reopen it from the Leads page if the patient comes back.",
+      detail: "Reopen it if the patient comes back.",
+      actions: [{ kind: "reopen", label: "Reopen lead" }],
       also: [],
     };
   }
@@ -72,18 +144,25 @@ export function nextBestAction(s: NextActionSignals): NextAction {
       ? action(
           "Review the reports and send the case to a hospital",
           "Check the AI brief and the reports, then use Send to hospital.",
+          [hospitalsAction()],
         )
       : action(
           stage === "lead_captured"
             ? "Contact the patient and ask for medical reports"
             : "Follow up with the patient for the medical reports",
           "Reports let a hospital give an opinion and a cost estimate.",
+          [
+            whatsappAction(),
+            moveAction(stage === "lead_captured" ? "reports_requested" : "reports_received"),
+          ],
         );
   }
   if (stage === "reports_received") {
+    // Sending to a hospital moves the lead to Medical review by itself.
     return action(
       "Send the case to a hospital for an opinion",
       "Check the AI brief first, then use Send to hospital.",
+      [hospitalsAction()],
     );
   }
   if (WITH_HOSPITAL.has(stage)) {
@@ -91,47 +170,102 @@ export function nextBestAction(s: NextActionSignals): NextAction {
       return action(
         "A hospital has replied: read the plan",
         'Then move the lead to "Hospital plan received".',
+        [{ kind: "read_reply", label: "Read the reply" }, moveAction("hospital_opinion_received")],
       );
     }
     if (s.hospitalWaiting) {
       return action(
         "Waiting for the hospital's plan",
         "Remind the hospital if there is no reply within 24 hours.",
+        [hospitalsAction("Open hospital requests")],
       );
     }
-    return action("Send the case to a hospital", "No hospital request has been sent yet.");
+    return action("Send the case to a hospital", "No hospital request has been sent yet.", [
+      hospitalsAction(),
+    ]);
   }
   if (stage === "hospital_opinion_received" || stage === "quotation_prepared") {
     return action(
       "Prepare and send the quotation to the patient",
       "Use the hospital's plan and cost.",
+      [whatsappAction(), moveAction("quotation_sent")],
     );
   }
   if (stage === "quotation_sent" || stage === "patient_decision") {
     return action(
       "Follow up with the patient on their decision",
       "Answer questions about the plan, cost and travel.",
+      [whatsappAction(), moveAction("confirmed")],
     );
   }
   if (stage === "confirmed") {
-    return action("Start visa and travel arrangements", "Collect passport copies and dates.");
+    return action(
+      "Start visa and travel arrangements",
+      "Collect passport copies and dates.",
+      moveOn(stage),
+    );
   }
   if (stage === "visa_processing" || stage === "travel_booking") {
     return action(
       "Confirm travel and arrival with the hospital",
       "Share flight details and arrange airport pickup.",
+      moveOn(stage),
     );
   }
   if (IN_TREATMENT.has(stage)) {
-    return action("Support the patient during treatment", "Keep the family updated.");
+    return action(
+      "Support the patient during treatment",
+      "Keep the family updated.",
+      moveOn(stage),
+    );
   }
   if (stage === "discharge" || stage === "follow_up") {
-    return action("Arrange aftercare follow-up", "Check recovery and next appointments.");
+    return action(
+      "Arrange aftercare follow-up",
+      "Check recovery and next appointments.",
+      moveOn(stage),
+    );
   }
   if (stage === "closed") {
-    return { title: "Journey completed", detail: "Nothing more to do on this lead.", also: [] };
+    return {
+      title: "Journey completed",
+      detail: "Nothing more to do on this lead.",
+      actions: [],
+      also: [],
+    };
   }
-  return action(`Continue from "${stageLabel(stage)}"`, "Move the lead on when the step is done.");
+  return action(
+    `Continue from "${stageLabel(stage)}"`,
+    "Move the lead on when the step is done.",
+    moveOn(stage),
+  );
+}
+
+/** Hours since the first incoming WhatsApp message after our last outgoing one; null if none. */
+export function patientWaitingHours(
+  messages: ReadonlyArray<{ kind: string; direction: string; occurredAt: string }>,
+  now = new Date(),
+): number | null {
+  const chat = messages
+    .filter((m) => m.kind === "whatsapp" || m.kind === "voice")
+    .sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime());
+  const outgoing = (d: string) => d === "outgoing" || d === "outbound";
+  let lastOut = -1;
+  chat.forEach((m, i) => {
+    if (outgoing(m.direction)) lastOut = i;
+  });
+  const waiting = chat.slice(lastOut + 1).find((m) => !outgoing(m.direction));
+  if (!waiting) return null;
+  return Math.max(
+    0,
+    Math.floor((now.getTime() - new Date(waiting.occurredAt).getTime()) / 3_600_000),
+  );
+}
+
+/** A wa.me link for the patient's WhatsApp (or phone) number; null when there is no usable number. */
+export function whatsappChatUrl(number: string | null | undefined): string | null {
+  const digits = (number ?? "").replace(/\D/g, "").replace(/^00/, "");
+  return digits.length >= 8 ? `https://wa.me/${digits}` : null;
 }
 
 export type ConversationKind = "whatsapp" | "voice" | "email" | "other";
@@ -258,6 +392,22 @@ export function matchHospitalReplies(
     list.sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
   }
   return out;
+}
+
+/** The newest hospital reply across all requests, for "A hospital has replied: read the plan". */
+export function latestHospitalReply(
+  requests: ReadonlyArray<{ id: string; hospitalName: string }>,
+  repliesByRequest: Record<string, readonly MatchedReply[]>,
+): (MatchedReply & { hospitalName: string }) | null {
+  let latest: (MatchedReply & { hospitalName: string }) | null = null;
+  for (const r of requests) {
+    for (const reply of repliesByRequest[r.id] ?? []) {
+      if (!latest || new Date(reply.occurredAt).getTime() > new Date(latest.occurredAt).getTime()) {
+        latest = { ...reply, hospitalName: r.hospitalName };
+      }
+    }
+  }
+  return latest;
 }
 
 export type AuditRowLike = {

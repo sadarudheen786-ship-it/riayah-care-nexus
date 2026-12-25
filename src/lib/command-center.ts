@@ -4,7 +4,15 @@
  * HTML. Client-safe, shared by the page, the server and the cron job.
  */
 
-import { LIFECYCLE_STEPS, lifecycleIndex } from "./case-workspace";
+import {
+  LIFECYCLE_STEPS,
+  assignAction,
+  hospitalsAction,
+  lifecycleIndex,
+  moveAction,
+  whatsappAction,
+  type CaseAction,
+} from "./case-workspace";
 import { stageIndex } from "./lead-stages";
 
 const IST_OFFSET_MS = 330 * 60_000; // Asia/Kolkata is UTC+5:30 all year.
@@ -45,6 +53,8 @@ export type CcCase = {
   status: string;
   createdAt: string;
   coordinatorId: string | null;
+  /** The patient's WhatsApp (or phone) number, for the "Open WhatsApp" quick action. */
+  whatsapp?: string | null;
 };
 /** WhatsApp messages (text and voice) only: emails to hospitals are not patient replies. */
 export type CcMessage = { caseId: string; direction: string; occurredAt: string };
@@ -86,6 +96,8 @@ export type ActionItem = {
   sinceAt: string;
   ageHours: number;
   severity: number;
+  workflowStage: string;
+  whatsapp: string | null;
 };
 
 const WITH_HOSPITAL = new Set([
@@ -135,6 +147,8 @@ export function needsActionItems(input: {
         sinceAt,
         ageHours: Math.max(0, Math.floor((now - time(sinceAt)) / HOUR_MS)),
         severity: ACTION_SEVERITY[reason],
+        workflowStage: c.workflowStage,
+        whatsapp: c.whatsapp ?? null,
       });
 
     // Messages: has the patient been answered?
@@ -199,6 +213,27 @@ export function needsActionItems(input: {
   }
 
   return items.sort((a, b) => a.severity - b.severity || time(a.sinceAt) - time(b.sinceAt));
+}
+
+/**
+ * The quick actions shown next to a "Needs action now" item. Each runs the same
+ * Leads server function (or link) as the Case Workspace.
+ */
+export function quickActionsFor(item: ActionItem): CaseAction[] {
+  switch (item.reason) {
+    case "patient_waiting":
+      return [whatsappAction()];
+    case "new_lead_uncontacted":
+      return [whatsappAction(), moveAction("reports_requested")];
+    case "hospital_replied":
+      return [hospitalsAction("Read the reply"), moveAction("hospital_opinion_received")];
+    case "reports_not_sent":
+      return [hospitalsAction()];
+    case "hospital_overdue":
+      return [hospitalsAction("Open hospital requests")];
+    case "no_coordinator":
+      return [assignAction()];
+  }
 }
 
 export type PipelineCount = { stage: string; label: string; count: number };

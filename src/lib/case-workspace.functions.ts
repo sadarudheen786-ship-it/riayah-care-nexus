@@ -28,6 +28,7 @@ import {
   conversationKind,
   matchHospitalReplies,
   nextBestAction,
+  patientWaitingHours,
   parseVoiceNote,
   type ConversationKind,
   type MatchedReply,
@@ -486,6 +487,7 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
         hospitalReplied:
           hospitalRequests.some((r) => r.status === "replied") ||
           Object.keys(repliesByRequest).length > 0,
+        patientWaitingHours: patientWaitingHours(conversation),
       }),
       reports,
       conversation,

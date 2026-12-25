@@ -69,7 +69,7 @@ export async function loadCommandCenter(
   const { data: caseRows, error } = await db
     .from("cases")
     .select(
-      "id, case_number, status, workflow_stage, created_at, coordinator_id, disease, diagnosis, persons!cases_person_id_fkey ( first_name, last_name )",
+      "id, case_number, status, workflow_stage, created_at, coordinator_id, disease, diagnosis, persons!cases_person_id_fkey ( first_name, last_name, whatsapp_number, primary_phone )",
     )
     .eq("is_demo", false)
     .is("deleted_at", null)
@@ -94,6 +94,7 @@ export async function loadCommandCenter(
       status: c.status as string,
       createdAt: c.created_at as string,
       coordinatorId: str(c.coordinator_id),
+      whatsapp: str(person?.whatsapp_number) ?? str(person?.primary_phone),
     };
   });
   const caseById = new Map(cases.map((c) => [c.caseId, c]));

@@ -6,10 +6,14 @@ import {
   cleanStoredReply,
   conversationKind,
   fieldsUpdatedTitle,
+  latestHospitalReply,
   lifecycleIndex,
   matchHospitalReplies,
   nextBestAction,
+  nextStageChoice,
   parseVoiceNote,
+  patientWaitingHours,
+  whatsappChatUrl,
 } from "./case-workspace";
 
 // Made-up fixtures only. No real patient data.
@@ -207,5 +211,102 @@ describe("case workspace helpers", () => {
     });
     assert.equal(ai.title, "AI read a voice note");
     assert.equal(ai.byAi, true);
+  });
+});
+
+describe("actions done in place", () => {
+  const kinds = (signals: Parameters<typeof nextBestAction>[0]) =>
+    nextBestAction(signals).actions.map((a) => (a.kind === "move" ? `move:${a.stage}` : a.kind));
+
+  it("gives each suggestion a button that does the step", () => {
+    assert.deepEqual(kinds(base), ["open_whatsapp", "move:reports_requested"]);
+    assert.deepEqual(kinds({ ...base, hasReports: true }), ["hospitals"]);
+    assert.deepEqual(kinds({ ...base, workflowStage: "reports_received" }), ["hospitals"]);
+    assert.deepEqual(kinds({ ...base, workflowStage: "medical_review", hospitalReplied: true }), [
+      "read_reply",
+      "move:hospital_opinion_received",
+    ]);
+    assert.deepEqual(kinds({ ...base, workflowStage: "confirmed" }), ["move:visa_processing"]);
+    assert.deepEqual(kinds({ ...base, workflowStage: "follow_up" }), ["move:closed"]);
+    assert.deepEqual(kinds({ ...base, workflowStage: "closed" }), []);
+    assert.deepEqual(kinds({ ...base, status: "lost" }), ["reopen"]);
+    const move = nextBestAction({ ...base, workflowStage: "medical_review", hospitalReplied: true })
+      .actions[1];
+    assert.equal(move.label, "Move to Hospital plan received");
+  });
+
+  it("adds patient-waiting and coordinator hints with their own buttons", () => {
+    const next = nextBestAction({ ...base, hasCoordinator: false, patientWaitingHours: 120 });
+    assert.deepEqual(
+      next.also.map((h) => [h.text, h.actions.map((a) => a.kind)]),
+      [
+        ["Patient waiting for a reply (5d).", ["open_whatsapp"]],
+        ["Assign a coordinator so someone owns this lead.", ["assign"]],
+      ],
+    );
+    assert.equal(nextBestAction({ ...base, status: "lost", hasCoordinator: false }).also.length, 0);
+  });
+
+  it("knows the next stage staff can pick", () => {
+    assert.equal(nextStageChoice("lead_captured"), "reports_requested");
+    assert.equal(nextStageChoice("hospital_shortlist"), "hospital_opinion_received");
+    assert.equal(nextStageChoice("icu"), "discharge");
+    assert.equal(nextStageChoice("closed"), null);
+  });
+
+  it("times how long the patient has waited on WhatsApp", () => {
+    const now = new Date("2026-03-10T12:00:00Z");
+    const msg = (kind: string, direction: string, occurredAt: string) => ({
+      kind,
+      direction,
+      occurredAt,
+    });
+    assert.equal(
+      patientWaitingHours(
+        [
+          msg("whatsapp", "incoming", "2026-03-09T00:00:00Z"),
+          msg("whatsapp", "outgoing", "2026-03-09T01:00:00Z"),
+          msg("voice", "incoming", "2026-03-10T00:00:00Z"),
+          msg("whatsapp", "incoming", "2026-03-10T06:00:00Z"),
+          // Hospital emails are not patient messages.
+          msg("email", "outgoing", "2026-03-10T07:00:00Z"),
+        ],
+        now,
+      ),
+      12,
+    );
+    assert.equal(
+      patientWaitingHours(
+        [
+          msg("whatsapp", "incoming", "2026-03-09T00:00:00Z"),
+          msg("whatsapp", "outgoing", "2026-03-09T01:00:00Z"),
+        ],
+        now,
+      ),
+      null,
+    );
+  });
+
+  it("builds a WhatsApp link only from a usable number", () => {
+    assert.equal(whatsappChatUrl("+971 50 000 0000"), "https://wa.me/971500000000");
+    assert.equal(whatsappChatUrl("00971500000000"), "https://wa.me/971500000000");
+    assert.equal(whatsappChatUrl("123"), null);
+    assert.equal(whatsappChatUrl(null), null);
+  });
+
+  it("finds the newest hospital reply", () => {
+    const latest = latestHospitalReply(
+      [
+        { id: "r1", hospitalName: "Example Hospital" },
+        { id: "r2", hospitalName: "Sample Clinic" },
+      ],
+      {
+        r1: [{ id: "a", occurredAt: "2026-03-08T00:00:00Z", text: "Older plan" }],
+        r2: [{ id: "b", occurredAt: "2026-03-09T00:00:00Z", text: "Newer plan" }],
+      },
+    );
+    assert.equal(latest?.hospitalName, "Sample Clinic");
+    assert.equal(latest?.text, "Newer plan");
+    assert.equal(latestHospitalReply([], {}), null);
   });
 });

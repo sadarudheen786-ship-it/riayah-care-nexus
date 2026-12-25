@@ -7,8 +7,10 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
+  Building2,
   Loader2,
   Mail,
+  MessageCircle,
   Newspaper,
   RefreshCw,
 } from "lucide-react";
@@ -17,6 +19,9 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Widget } from "@/components/common/Widget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CoordinatorPicker, MoveStageButton } from "@/components/leads/LeadActions";
+import { useCanManageLeads } from "@/components/leads/lead-action-hooks";
+import { whatsappChatUrl } from "@/lib/case-workspace";
 import { cn } from "@/lib/utils";
 import { getMyProfile } from "@/lib/me.functions";
 import { getCommandCenter, sendDailyBriefNow } from "@/lib/command-center.functions";
@@ -24,6 +29,7 @@ import {
   DAY_COUNT_LABELS,
   formatAge,
   groupActionItems,
+  quickActionsFor,
   type ActionEntry,
   type ActionItem,
 } from "@/lib/command-center";
@@ -347,26 +353,94 @@ function ActionGroupRow({ entry }: { entry: Extract<ActionEntry, { kind: "group"
   );
 }
 
+/** The quick actions next to an item: the same server functions as the Case Workspace. */
+function QuickActions({ item }: { item: ActionItem }) {
+  const canManage = useCanManageLeads();
+  const chatUrl = whatsappChatUrl(item.whatsapp);
+  return (
+    <>
+      {quickActionsFor(item).map((a) => {
+        switch (a.kind) {
+          case "assign":
+            return canManage ? (
+              <CoordinatorPicker key={a.kind} caseId={item.caseId} coordinatorId={null} compact />
+            ) : null;
+          case "move":
+            return canManage ? (
+              <MoveStageButton
+                key={a.kind}
+                caseId={item.caseId}
+                stage={a.stage}
+                label={a.label}
+                size="xs"
+              />
+            ) : null;
+          case "hospitals":
+            return (
+              <Button
+                key={a.kind}
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-8 px-2.5 text-xs"
+              >
+                <Link
+                  to="/case-workspace/$caseNumber"
+                  params={{ caseNumber: item.leadId }}
+                  search={{ tab: "hospitals" }}
+                >
+                  <Building2 className="mr-1.5 h-3.5 w-3.5" /> {a.label}
+                </Link>
+              </Button>
+            );
+          case "open_whatsapp":
+            return chatUrl ? (
+              <Button
+                key={a.kind}
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-8 px-2.5 text-xs"
+              >
+                <a href={chatUrl} target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Open WhatsApp
+                </a>
+              </Button>
+            ) : null;
+          default:
+            return null;
+        }
+      })}
+    </>
+  );
+}
+
 function ActionRow({ item }: { item: ActionItem }) {
   return (
-    <li>
+    <li className="flex flex-wrap items-center gap-3 px-5 py-3">
+      <SeverityBadge severity={item.severity} />
       <Link
         to="/case-workspace/$caseNumber"
         params={{ caseNumber: item.leadId }}
-        className="flex flex-wrap items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/50"
+        className="group min-w-0 flex-1"
       >
-        <SeverityBadge severity={item.severity} />
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-foreground">{item.text}</p>
-          <p className="text-xs text-muted-foreground">
-            <span className="font-mono">{item.leadId}</span> · {item.name}
-            {item.condition ? ` · ${item.condition}` : ""}
-          </p>
-        </div>
-        <span className="text-xs text-muted-foreground" title={`Since ${when(item.sinceAt)}`}>
-          {formatAge(item.ageHours)}
-        </span>
+        <p className="text-sm font-medium text-foreground group-hover:text-primary">{item.text}</p>
+        <p className="text-xs text-muted-foreground">
+          <span className="font-mono">{item.leadId}</span> · {item.name}
+          {item.condition ? ` · ${item.condition}` : ""}
+        </p>
       </Link>
+      <span className="text-xs text-muted-foreground" title={`Since ${when(item.sinceAt)}`}>
+        {formatAge(item.ageHours)}
+      </span>
+      <div className="flex flex-wrap items-center gap-2">
+        <QuickActions item={item} />
+        <Button asChild size="sm" variant="ghost" className="h-8 px-2.5 text-xs">
+          <Link to="/case-workspace/$caseNumber" params={{ caseNumber: item.leadId }}>
+            Open <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+          </Link>
+        </Button>
+      </div>
     </li>
   );
 }

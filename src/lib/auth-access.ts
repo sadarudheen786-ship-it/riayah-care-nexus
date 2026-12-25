@@ -9,6 +9,24 @@ export function hasAdminRole(roles: readonly string[]): boolean {
   return roles.includes("admin");
 }
 
+/**
+ * Roles that may change a lead (assign a coordinator, move its stage, mark it
+ * lost or reopen it). The same list as the database's private.is_staff(), which
+ * the "Staff can manage cases" policy uses: everyone but "viewer".
+ */
+const LEAD_MANAGER_ROLES = [
+  "admin",
+  "coordinator",
+  "medical_reviewer",
+  "hospital_relations",
+  "finance",
+  "travel",
+];
+
+export function canManageLeads(roles: readonly string[]): boolean {
+  return roles.some((role) => LEAD_MANAGER_ROLES.includes(role));
+}
+
 /** Pages only admins can open. Other staff are sent to the dashboard. */
 const ADMIN_ONLY_PATHS = ["/finance"];
 

@@ -9,7 +9,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
-import { hasAdminRole } from "./auth-access";
+import { canManageLeads, hasAdminRole } from "./auth-access";
 
 export type MyProfile = {
   staffId: string | null;
@@ -18,6 +18,8 @@ export type MyProfile = {
   jobTitle: string | null;
   roles: string[];
   isAdmin: boolean;
+  /** May assign coordinators, move stages and mark leads lost (same as the cases policy). */
+  canManageLeads: boolean;
 };
 
 export const getMyProfile = createServerFn({ method: "GET" })
@@ -44,6 +46,7 @@ export const getMyProfile = createServerFn({ method: "GET" })
       jobTitle: staff.data?.job_title ?? null,
       roles: roleList,
       isAdmin: hasAdminRole(roleList),
+      canManageLeads: canManageLeads(roleList),
     };
   });
 

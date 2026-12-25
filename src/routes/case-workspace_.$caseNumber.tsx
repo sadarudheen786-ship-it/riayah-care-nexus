@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -27,13 +27,26 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Widget } from "@/components/common/Widget";
 import { LifecycleTracker } from "@/components/case-workspace/LifecycleTracker";
 import { SendToHospitalCard } from "@/components/leads/SendToHospitalCard";
+import {
+  CoordinatorPicker,
+  LeadStageControls,
+  MoveStageButton,
+  ReopenLeadButton,
+} from "@/components/leads/LeadActions";
+import { useCanManageLeads } from "@/components/leads/lead-action-hooks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { countryFlag } from "@/lib/flags";
 import { cn } from "@/lib/utils";
-import { LIFECYCLE_STEPS, lifecycleIndex } from "@/lib/case-workspace";
+import {
+  LIFECYCLE_STEPS,
+  latestHospitalReply,
+  lifecycleIndex,
+  whatsappChatUrl,
+  type CaseAction,
+} from "@/lib/case-workspace";
 import {
   getCaseDocumentSignedUrl,
   getCaseWorkspace,
@@ -44,7 +57,22 @@ import { getLeadReportSignedUrl, regenerateLeadBrief } from "@/lib/leads.functio
 import { getMyProfile } from "@/lib/me.functions";
 import { formatPhoneInternational } from "@/lib/phone-country";
 
+const WORKSPACE_TABS = [
+  "overview",
+  "medical",
+  "conversation",
+  "hospitals",
+  "documents",
+  "timeline",
+] as const;
+type WorkspaceTabValue = (typeof WORKSPACE_TABS)[number];
+
 export const Route = createFileRoute("/case-workspace_/$caseNumber")({
+  // ?tab=hospitals opens a tab directly (e.g. from the Command Center).
+  validateSearch: (search: Record<string, unknown>): { tab?: WorkspaceTabValue } =>
+    WORKSPACE_TABS.includes(search.tab as WorkspaceTabValue)
+      ? { tab: search.tab as WorkspaceTabValue }
+      : {},
   head: ({ params }) => ({
     meta: [
       { title: `${params.caseNumber} — Case Workspace — RiayahOS` },
@@ -87,7 +115,17 @@ function CaseWorkspacePage() {
     queryKey: ["case-workspace", caseNumber.toUpperCase()],
     queryFn: () => fetchWorkspace({ data: { caseNumber } }),
   });
-  const [tab, setTab] = useState("overview");
+  const { tab = "overview" } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const setTab = (next: string) =>
+    void navigate({
+      search: next === "overview" ? {} : { tab: next as WorkspaceTabValue },
+      replace: true,
+    });
+  const openHospitals = () => {
+    setTab("hospitals");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   if (workspace.isLoading) {
     return (
@@ -189,7 +227,7 @@ function CaseWorkspacePage() {
               </TabsList>
             </div>
             <TabsContent value="overview" className="m-0 space-y-4">
-              <OverviewTab ws={ws} />
+              <OverviewTab ws={ws} onOpenHospitals={openHospitals} />
             </TabsContent>
             <TabsContent value="medical" className="m-0">
               <MedicalTab ws={ws} />
@@ -264,7 +302,8 @@ function Field({ label, value, mono }: { label: string; value: ReactNode; mono?:
 
 function PatientPanel({ ws }: { ws: CaseWorkspace }) {
   const p = ws.patient;
-  const waDigits = (p.whatsapp ?? "").replace(/\D/g, "");
+  const chatUrl = whatsappChatUrl(p.whatsapp ?? p.phone);
+  const canManage = useCanManageLeads();
   return (
     <aside className="space-y-4">
       <section className="surface-card p-5">
@@ -289,9 +328,9 @@ function PatientPanel({ ws }: { ws: CaseWorkspace }) {
             )}
           </div>
         </div>
-        {waDigits && (
+        {chatUrl && (
           <Button asChild variant="outline" size="sm" className="mt-4 w-full">
-            <a href={`https://wa.me/${waDigits}`} target="_blank" rel="noopener noreferrer">
+            <a href={chatUrl} target="_blank" rel="noopener noreferrer">
               <MessageCircle className="mr-1.5 h-4 w-4" /> Open WhatsApp chat
             </a>
           </Button>
@@ -306,9 +345,36 @@ function PatientPanel({ ws }: { ws: CaseWorkspace }) {
           <Field label="Language" value={p.language} />
         </dl>
         <Separator className="my-4" />
+        {canManage ? (
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                Coordinator
+              </div>
+              <CoordinatorPicker caseId={ws.caseId} coordinatorId={ws.coordinator?.id ?? null} />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] uppercase tracking-wide text-muted-foreground">
+                <span>Stage</span>
+                <span className="normal-case tracking-normal text-foreground">
+                  {ws.isLost ? "Lost" : ws.stageLabel}
+                </span>
+              </div>
+              <LeadStageControls
+                caseId={ws.caseId}
+                workflowStage={ws.workflowStage}
+                isLost={ws.isLost}
+              />
+            </div>
+          </div>
+        ) : (
+          <dl className="space-y-2.5 text-xs">
+            <Field label="Coordinator" value={ws.coordinator?.name ?? "Unassigned"} />
+            <Field label="Stage" value={ws.isLost ? "Lost" : ws.stageLabel} />
+          </dl>
+        )}
+        <Separator className="my-4" />
         <dl className="space-y-2.5 text-xs">
-          <Field label="Coordinator" value={ws.coordinator?.name ?? "Unassigned"} />
-          <Field label="Stage" value={ws.isLost ? "Lost" : ws.stageLabel} />
           <Field label="Condition" value={ws.condition} />
           <Field label="Specialty" value={ws.specialty} />
           <Field label="Urgency" value={titleCase(ws.urgency)} />
@@ -316,9 +382,6 @@ function PatientPanel({ ws }: { ws: CaseWorkspace }) {
           <Field label="Created" value={when(ws.createdAt)} />
           <Field label="Updated" value={when(ws.updatedAt)} />
         </dl>
-        <p className="mt-4 text-[11px] text-muted-foreground">
-          Change the stage or coordinator from the lead panel on the Leads page.
-        </p>
       </section>
     </aside>
   );
@@ -338,7 +401,85 @@ function BriefList({ title, items, tone }: { title: string; items: string[]; ton
   );
 }
 
-function OverviewTab({ ws }: { ws: CaseWorkspace }) {
+/** The buttons for one suggestion: each does the step in place. */
+function CaseActionButtons({
+  ws,
+  actions,
+  onOpenHospitals,
+}: {
+  ws: CaseWorkspace;
+  actions: CaseAction[];
+  onOpenHospitals: () => void;
+}) {
+  const canManage = useCanManageLeads();
+  const chatUrl = whatsappChatUrl(ws.patient.whatsapp ?? ws.patient.phone);
+  const reply = actions.some((a) => a.kind === "read_reply")
+    ? latestHospitalReply(ws.hospitalRequests, ws.repliesByRequest)
+    : null;
+  const buttons = actions.map((a) => {
+    switch (a.kind) {
+      case "assign":
+        return canManage ? (
+          <CoordinatorPicker
+            key={a.kind}
+            caseId={ws.caseId}
+            coordinatorId={ws.coordinator?.id ?? null}
+            compact
+          />
+        ) : null;
+      case "move":
+        return canManage ? (
+          <MoveStageButton key={a.kind} caseId={ws.caseId} stage={a.stage} label={a.label} />
+        ) : null;
+      case "reopen":
+        return canManage ? <ReopenLeadButton key={a.kind} caseId={ws.caseId} /> : null;
+      case "hospitals":
+        return (
+          <Button key={a.kind} size="sm" variant="outline" onClick={onOpenHospitals}>
+            <Building2 className="mr-1.5 h-3.5 w-3.5" /> {a.label}
+          </Button>
+        );
+      case "open_whatsapp":
+        return chatUrl ? (
+          <Button key={a.kind} asChild size="sm" variant="outline">
+            <a href={chatUrl} target="_blank" rel="noopener noreferrer">
+              <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> {a.label}
+            </a>
+          </Button>
+        ) : null;
+      case "read_reply":
+        return null; // Shown as the reply text below.
+    }
+  });
+  return (
+    <div className="mt-2 space-y-2">
+      {reply && (
+        <div className="rounded-lg border border-border bg-muted/30 p-3">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <span>
+              Latest reply from{" "}
+              <span className="font-medium text-foreground">{reply.hospitalName}</span> ·{" "}
+              {when(reply.occurredAt)}
+            </span>
+            <button
+              type="button"
+              className="text-primary underline-offset-2 hover:underline"
+              onClick={onOpenHospitals}
+            >
+              All replies
+            </button>
+          </div>
+          <p className="max-h-60 overflow-y-auto whitespace-pre-line text-sm text-foreground">
+            {reply.text || "The reply has no text. See its attachments on the Hospitals tab."}
+          </p>
+        </div>
+      )}
+      {buttons.some(Boolean) && <div className="flex flex-wrap items-center gap-2">{buttons}</div>}
+    </div>
+  );
+}
+
+function OverviewTab({ ws, onOpenHospitals }: { ws: CaseWorkspace; onOpenHospitals: () => void }) {
   const brief = ws.brief;
   const queryClient = useQueryClient();
   const fetchProfile = useServerFn(getMyProfile);
@@ -365,13 +506,23 @@ function OverviewTab({ ws }: { ws: CaseWorkspace }) {
       >
         <div className="flex items-start gap-3">
           <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-          <div>
+          <div className="min-w-0 flex-1">
             <p className="text-sm font-semibold text-foreground">{ws.nextAction.title}</p>
             <p className="mt-0.5 text-sm text-muted-foreground">{ws.nextAction.detail}</p>
-            {ws.nextAction.also.map((line) => (
-              <p key={line} className="mt-1 text-xs text-warning">
-                {line}
-              </p>
+            <CaseActionButtons
+              ws={ws}
+              actions={ws.nextAction.actions}
+              onOpenHospitals={onOpenHospitals}
+            />
+            {ws.nextAction.also.map((hint) => (
+              <div key={hint.text} className="mt-3 border-t border-border pt-3">
+                <p className="text-xs font-medium text-warning">{hint.text}</p>
+                <CaseActionButtons
+                  ws={ws}
+                  actions={hint.actions}
+                  onOpenHospitals={onOpenHospitals}
+                />
+              </div>
             ))}
           </div>
         </div>

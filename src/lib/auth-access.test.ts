@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { hasAdminRole, requiresPageAuthentication } from "./auth-access";
+import { canManageLeads, hasAdminRole, requiresPageAuthentication } from "./auth-access";
 
 describe("application authentication access rules", () => {
   it("allows only the login and password-reset pages outside the session gate", () => {
@@ -16,5 +16,13 @@ describe("application authentication access rules", () => {
     assert.equal(hasAdminRole(["admin"]), true);
     assert.equal(hasAdminRole(["coordinator", "finance"]), false);
     assert.equal(hasAdminRole([]), false);
+  });
+
+  it("lets every staff role but viewer change leads, like the cases policy", () => {
+    assert.equal(canManageLeads(["coordinator"]), true);
+    assert.equal(canManageLeads(["medical_reviewer"]), true);
+    assert.equal(canManageLeads(["admin"]), true);
+    assert.equal(canManageLeads(["viewer"]), false);
+    assert.equal(canManageLeads([]), false);
   });
 });
