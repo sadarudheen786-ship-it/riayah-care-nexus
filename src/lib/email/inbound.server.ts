@@ -1,0 +1,182 @@
+/**
+ * Saves hospital replies on the right lead. A copy of each reply reaches
+ * Resend's receiving address (forwarded from the RiayahCare mailbox), Resend
+ * calls our webhook, and this fetches the email, finds the Lead ID in the
+ * subject and records the reply. Emails without a known Lead ID are ignored and
+ * nothing of them is stored.
+ */
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { untypedDb } from "@/lib/whatsapp/attachments.server";
+import { leadDisplayId } from "@/lib/phone-country";
+import { emailAddressOf, emailDomainOf, findLeadId, stripQuotedReply } from "@/lib/email/inbound";
+import { senderMailbox } from "@/lib/email/resend.server";
+
+type Admin = SupabaseClient<Database>;
+
+type ReceivedEmail = {
+  id: string;
+  from: string | null;
+  subject: string | null;
+  text: string | null;
+  html: string | null;
+  headers?: Record<string, string> | null;
+  attachments?: Array<{ filename?: string | null; size?: number | null }> | null;
+};
+
+export type InboundResult =
+  | { status: "saved"; caseId: string; hospital: string | null }
+  | { status: "ignored"; reason: string };
+
+function receivingKey(): string | null {
+  return (
+    process.env["RESEND_RECEIVING_API_KEY"]?.trim() || process.env["RESEND_API_KEY"]?.trim() || null
+  );
+}
+
+async function fetchReceivedEmail(emailId: string): Promise<ReceivedEmail | null> {
+  const key = receivingKey();
+  if (!key) return null;
+  const response = await fetch(
+    `https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`,
+    { headers: { Authorization: `Bearer ${key}` } },
+  );
+  if (!response.ok) {
+    console.error(`[inbound-email] could not fetch a received email (${response.status}).`);
+    return null;
+  }
+  return (await response.json()) as ReceivedEmail;
+}
+
+/** Plain text from HTML when an email has no text part. */
+function htmlToText(html: string | null): string {
+  if (!html) return "";
+  return html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|li|tr|h\d)>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#39;/g, "'")
+    .replace(/&quot;/g, '"');
+}
+
+/** When a reply was forwarded, the original sender may be in these headers. */
+function originalSender(email: ReceivedEmail): string | null {
+  const headers = email.headers ?? {};
+  const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+  return (
+    emailAddressOf(lower["x-original-from"]) ??
+    emailAddressOf(lower["reply-to"]) ??
+    emailAddressOf(email.from)
+  );
+}
+
+export async function handleReceivedEmail(admin: Admin, emailId: string): Promise<InboundResult> {
+  const db = untypedDb(admin);
+
+  // The same email can be delivered to the webhook twice.
+  const { data: existing } = await admin
+    .from("communications")
+    .select("id")
+    .eq("provider", "resend_inbound")
+    .eq("external_message_id", emailId)
+    .maybeSingle();
+  if (existing) return { status: "ignored", reason: "already saved" };
+
+  const email = await fetchReceivedEmail(emailId);
+  if (!email) return { status: "ignored", reason: "could not read the email" };
+
+  const leadId = findLeadId(email.subject);
+  if (!leadId) return { status: "ignored", reason: "no Lead ID in the subject" };
+
+  const caseNumber = leadId.toUpperCase().replace(/^RC-/, "RC-");
+  const { data: byNumber } = await admin
+    .from("cases")
+    .select("id, case_number, person_id")
+    .eq("case_number", caseNumber)
+    .maybeSingle();
+  let caseRow = byNumber;
+  if (!caseRow && /^RC-[0-9a-f]{8}$/i.test(leadId)) {
+    // Fallback IDs are the first 8 characters of the case id.
+    const { data: rows } = await admin
+      .from("cases")
+      .select("id, case_number, person_id")
+      .is("case_number", null)
+      .limit(500);
+    caseRow =
+      (rows ?? []).find(
+        (r) => leadDisplayId(r.case_number, r.id).toLowerCase() === leadId.toLowerCase(),
+      ) ?? null;
+  }
+  if (!caseRow) return { status: "ignored", reason: "no lead with that ID" };
+
+  const from = originalSender(email);
+  // Our own copies (the BCC of what we sent) are not replies.
+  if (from && from === senderMailbox().toLowerCase()) {
+    return { status: "ignored", reason: "our own copy" };
+  }
+
+  // Which hospital request is this a reply to?
+  const { data: requests } = await db
+    .from("hospital_case_emails")
+    .select("id, hospital_name, to_email, status, sent_at")
+    .eq("case_id", caseRow.id)
+    .order("sent_at", { ascending: false });
+  const list = (requests ?? []) as Array<{
+    id: string;
+    hospital_name: string;
+    to_email: string;
+    status: string;
+  }>;
+  const fromDomain = emailDomainOf(from);
+  const match =
+    list.find((r) => r.to_email.toLowerCase() === from) ??
+    list.find((r) => fromDomain && emailDomainOf(r.to_email.toLowerCase()) === fromDomain) ??
+    (list.filter((r) => r.status === "sent").length === 1
+      ? list.find((r) => r.status === "sent")
+      : undefined) ??
+    null;
+
+  const bodyText = stripQuotedReply(email.text || htmlToText(email.html));
+  const attachmentNames = (email.attachments ?? [])
+    .map((a) => a.filename?.trim())
+    .filter((n): n is string => !!n);
+  const header = match ? `Reply from ${match.hospital_name}` : "Reply received";
+  const body = [
+    `${header}${from ? ` (${from})` : ""}:`,
+    "",
+    bodyText || "(No text in the email; see attachments.)",
+    ...(attachmentNames.length
+      ? ["", `Attachments (in your RiayahCare inbox): ${attachmentNames.join(", ")}`]
+      : []),
+  ].join("\n");
+
+  const { error } = await admin.from("communications").insert({
+    case_id: caseRow.id,
+    person_id: caseRow.person_id,
+    channel: "email",
+    direction: "incoming",
+    subject: email.subject,
+    body,
+    from_identifier: from,
+    to_identifier: senderMailbox(),
+    provider: "resend_inbound",
+    external_message_id: emailId,
+    occurred_at: new Date().toISOString(),
+  });
+  if (error) throw error;
+
+  if (match && match.status !== "replied") {
+    await db
+      .from("hospital_case_emails")
+      .update({ status: "replied", replied_at: new Date().toISOString() })
+      .eq("id", match.id);
+  }
+
+  return { status: "saved", caseId: caseRow.id, hospital: match?.hospital_name ?? null };
+}

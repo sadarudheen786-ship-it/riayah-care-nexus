@@ -35,6 +35,7 @@ import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
 import { Route as ApiPublicIntakeLeadRouteImport } from './routes/api/public/intake/lead'
 import { Route as ApiPublicIntakeN8nLeadRouteImport } from './routes/api/public/intake/n8n-lead'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
+import { Route as ApiPublicWebhooksResendRouteImport } from './routes/api/public/webhooks/resend'
 import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
 
 const IndexRoute = IndexRouteImport.update({
@@ -167,6 +168,11 @@ const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
   path: '/api/public/webhooks/meta',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicWebhooksResendRoute = ApiPublicWebhooksResendRouteImport.update({
+  id: '/api/public/webhooks/resend',
+  path: '/api/public/webhooks/resend',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksWhatsappRoute =
   ApiPublicWebhooksWhatsappRouteImport.update({
     id: '/api/public/webhooks/whatsapp',
@@ -201,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
+  '/api/public/webhooks/resend': typeof ApiPublicWebhooksResendRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRoutesByTo {
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
+  '/api/public/webhooks/resend': typeof ApiPublicWebhooksResendRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRoutesById {
@@ -260,6 +268,7 @@ export interface FileRoutesById {
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
+  '/api/public/webhooks/resend': typeof ApiPublicWebhooksResendRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
 }
 export interface FileRouteTypes {
@@ -291,6 +300,7 @@ export interface FileRouteTypes {
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
     | '/api/public/webhooks/meta'
+    | '/api/public/webhooks/resend'
     | '/api/public/webhooks/whatsapp'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -320,6 +330,7 @@ export interface FileRouteTypes {
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
     | '/api/public/webhooks/meta'
+    | '/api/public/webhooks/resend'
     | '/api/public/webhooks/whatsapp'
   id:
     | '__root__'
@@ -349,6 +360,7 @@ export interface FileRouteTypes {
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
     | '/api/public/webhooks/meta'
+    | '/api/public/webhooks/resend'
     | '/api/public/webhooks/whatsapp'
   fileRoutesById: FileRoutesById
 }
@@ -379,6 +391,7 @@ export interface RootRouteChildren {
   ApiPublicIntakeLeadRoute: typeof ApiPublicIntakeLeadRoute
   ApiPublicIntakeN8nLeadRoute: typeof ApiPublicIntakeN8nLeadRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
+  ApiPublicWebhooksResendRoute: typeof ApiPublicWebhooksResendRoute
   ApiPublicWebhooksWhatsappRoute: typeof ApiPublicWebhooksWhatsappRoute
 }
 
@@ -566,6 +579,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicWebhooksMetaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/webhooks/resend': {
+      id: '/api/public/webhooks/resend'
+      path: '/api/public/webhooks/resend'
+      fullPath: '/api/public/webhooks/resend'
+      preLoaderRoute: typeof ApiPublicWebhooksResendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/whatsapp': {
       id: '/api/public/webhooks/whatsapp'
       path: '/api/public/webhooks/whatsapp'
@@ -603,6 +623,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicIntakeLeadRoute: ApiPublicIntakeLeadRoute,
   ApiPublicIntakeN8nLeadRoute: ApiPublicIntakeN8nLeadRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
+  ApiPublicWebhooksResendRoute: ApiPublicWebhooksResendRoute,
   ApiPublicWebhooksWhatsappRoute: ApiPublicWebhooksWhatsappRoute,
 }
 export const routeTree = rootRouteImport
