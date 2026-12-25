@@ -15,7 +15,7 @@ export type SendEmailInput = {
   html: string;
   text: string;
   bcc?: string[];
-  replyTo?: string;
+  replyTo?: string | string[];
   attachments?: EmailAttachment[];
 };
 
@@ -37,6 +37,15 @@ export function senderAddress(): string {
 export function senderMailbox(): string {
   const from = senderAddress();
   return from.match(/<([^>]+)>/)?.[1] ?? from;
+}
+
+/**
+ * Where hospital replies should go: the RiayahCare mailbox, plus the CRM's
+ * receiving address (HOSPITAL_REPLY_COPY_ADDRESS) so replies reach the lead.
+ */
+export function hospitalReplyTo(): string[] {
+  const copy = env("HOSPITAL_REPLY_COPY_ADDRESS");
+  return copy ? [senderMailbox(), copy] : [senderMailbox()];
 }
 
 export function senderDisplayName(): string {

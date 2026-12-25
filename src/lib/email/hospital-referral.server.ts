@@ -22,6 +22,7 @@ import {
 } from "@/lib/email/hospital-email";
 import {
   sendEmail,
+  hospitalReplyTo,
   senderDisplayName,
   senderMailbox,
   type EmailAttachment,
@@ -175,6 +176,7 @@ export async function sendHospitalOpinionRequests(
     const result = await sendEmail({
       to: [to],
       bcc: [senderMailbox()],
+      replyTo: hospitalReplyTo(),
       subject: email.subject,
       html: email.html,
       text: email.text,
@@ -270,6 +272,7 @@ export async function sendHospitalReminder(admin: Admin, row: HospitalEmailRow):
   const result = await sendEmail({
     to: [row.to_email],
     bcc: [senderMailbox()],
+    replyTo: hospitalReplyTo(),
     subject: reminder.subject,
     html: reminder.html,
     text: reminder.text,
