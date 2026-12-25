@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Activity,
@@ -40,7 +40,9 @@ import {
   type CaseWorkspace,
   type WorkspaceMessage,
 } from "@/lib/case-workspace.functions";
-import { getLeadReportSignedUrl } from "@/lib/leads.functions";
+import { getLeadReportSignedUrl, regenerateLeadBrief } from "@/lib/leads.functions";
+import { getMyProfile } from "@/lib/me.functions";
+import { formatPhoneInternational } from "@/lib/phone-country";
 
 export const Route = createFileRoute("/case-workspace_/$caseNumber")({
   head: ({ params }) => ({
@@ -196,11 +198,7 @@ function CaseWorkspacePage() {
               <ConversationTab messages={ws.conversation} />
             </TabsContent>
             <TabsContent value="hospitals" className="m-0">
-              <SendToHospitalCard
-                caseId={ws.caseId}
-                leadId={ws.leadId}
-                repliesByRequest={ws.repliesByRequest}
-              />
+              <SendToHospitalCard caseId={ws.caseId} leadId={ws.leadId} />
             </TabsContent>
             <TabsContent value="documents" className="m-0">
               <DocumentsTab ws={ws} />
@@ -301,8 +299,8 @@ function PatientPanel({ ws }: { ws: CaseWorkspace }) {
         <Separator className="my-4" />
         <dl className="space-y-2.5 text-xs">
           <Field label="Lead ID" value={ws.leadId} mono />
-          <Field label="Phone" value={p.phone} />
-          <Field label="WhatsApp" value={p.whatsapp} />
+          <Field label="Phone" value={formatPhoneInternational(p.phone)} />
+          <Field label="WhatsApp" value={formatPhoneInternational(p.whatsapp)} />
           <Field label="Email" value={p.email} />
           <Field label="Nationality" value={p.nationality} />
           <Field label="Language" value={p.language} />
@@ -342,6 +340,23 @@ function BriefList({ title, items, tone }: { title: string; items: string[]; ton
 
 function OverviewTab({ ws }: { ws: CaseWorkspace }) {
   const brief = ws.brief;
+  const queryClient = useQueryClient();
+  const fetchProfile = useServerFn(getMyProfile);
+  const regenerate = useServerFn(regenerateLeadBrief);
+  const profile = useQuery({
+    queryKey: ["my-profile"],
+    queryFn: () => fetchProfile(),
+    staleTime: 5 * 60_000,
+  });
+  const regenerateMutation = useMutation({
+    mutationFn: () => regenerate({ data: { caseId: ws.caseId } }),
+    onSuccess: (result) => {
+      toast.success(result.message);
+      void queryClient.invalidateQueries({ queryKey: ["case-workspace"] });
+      void queryClient.invalidateQueries({ queryKey: ["lead-detail", ws.caseId] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   return (
     <>
       <Widget
@@ -370,9 +385,27 @@ function OverviewTab({ ws }: { ws: CaseWorkspace }) {
             : undefined
         }
         actions={
-          <Badge className="border border-warning/30 bg-warning/10 text-warning">
-            Internal only · not for the patient
-          </Badge>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Badge className="border border-warning/30 bg-warning/10 text-warning">
+              Internal only · not for the patient
+            </Badge>
+            {profile.data?.isAdmin && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={regenerateMutation.isPending}
+                onClick={() => regenerateMutation.mutate()}
+                title="Rewrite the brief from all reports, voice notes and messages"
+              >
+                {regenerateMutation.isPending ? (
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="mr-1.5 h-4 w-4" />
+                )}
+                Regenerate brief
+              </Button>
+            )}
+          </div>
         }
       >
         {!brief ? (

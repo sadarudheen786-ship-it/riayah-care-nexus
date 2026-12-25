@@ -528,6 +528,39 @@ export const retryLeadAttachment = createServerFn({ method: "POST" })
     return retryWhatsAppAttachment(data.attachmentId);
   });
 
+/** Admin only: writes a fresh AI brief from ALL evidence on the lead (reports first). */
+export const regenerateLeadBrief = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ caseId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: roles, error: rolesError } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId);
+    if (rolesError || !hasAdminRole((roles ?? []).map((row) => row.role as string))) {
+      throw new Error("Only admins can regenerate the AI brief.");
+    }
+    // The caller must be able to see the lead before the service role reads it.
+    const { data: visible } = await context.supabase
+      .from("cases")
+      .select("id")
+      .eq("id", data.caseId)
+      .maybeSingle();
+    if (!visible) throw new Error("Lead not found.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { regenerateCaseBrief } = await import("./intake/case-brief.server");
+    const result = await regenerateCaseBrief(supabaseAdmin, data.caseId);
+    if (!result.ok) throw new Error(result.message);
+    await supabaseAdmin.from("ai_intake_audit").insert({
+      case_id: data.caseId,
+      action: "brief_regenerated",
+      model: result.model,
+      changed_by: await staffIdFor(context),
+    });
+    return { ok: true, message: "AI brief rewritten from all reports, voice notes and messages." };
+  });
+
 /* ------------------------------------------------------------------ */
 /*  Moving a lead through the journey                                  */
 /* ------------------------------------------------------------------ */

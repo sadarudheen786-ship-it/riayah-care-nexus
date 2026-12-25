@@ -77,11 +77,14 @@ import {
   retryLeadAttachment,
   updateLeadStage,
   reviewExtractedFact,
+  regenerateLeadBrief,
   type LeadAiBrief,
   type LeadIntakeAttachment,
   type LeadRow,
 } from "@/lib/leads.functions";
 import { getMyProfile } from "@/lib/me.functions";
+import { formatPhoneInternational } from "@/lib/phone-country";
+import { cleanStoredReply } from "@/lib/case-workspace";
 import {
   LOST_REASONS,
   STAGE_CHOICES,
@@ -544,7 +547,8 @@ function LeadManagement() {
                           <div className="font-medium text-foreground">{lead.name}</div>
                           <div className="text-xs text-muted-foreground">
                             <span className="font-mono">{lead.leadId}</span> ·{" "}
-                            {lead.whatsapp ?? lead.phone ?? "No contact number"}
+                            {formatPhoneInternational(lead.whatsapp ?? lead.phone) ??
+                              "No contact number"}
                           </div>
                         </TableCell>
                         <TableCell className="text-sm">
@@ -973,7 +977,13 @@ function LeadDetailSheet({
       source: titleCase(message.channel),
       direction: titleCase(message.direction),
       occurredAt: message.occurred_at,
-      text: message.body,
+      // Hospital replies saved before the quoted-text fix still carry "On … wrote:".
+      text:
+        message.channel === "email" &&
+        message.direction === "incoming" &&
+        /^Reply (from|received)/.test(message.body ?? "")
+          ? cleanStoredReply(message.body, true)
+          : message.body,
       attachments: [] as Array<{ url: string; type: string }>,
     })),
     ...(detail.data?.leadMessages ?? []).map((message) => ({
@@ -997,6 +1007,11 @@ function LeadDetailSheet({
           <p className="text-xs text-muted-foreground">
             {titleCase(lead?.source)} · {lead?.country ?? "Country not stated"} · {lead?.stage}
           </p>
+          {lead && (lead.whatsapp || lead.phone) && (
+            <p className="text-xs text-muted-foreground">
+              {formatPhoneInternational(lead.whatsapp ?? lead.phone)}
+            </p>
+          )}
           {lead && (
             <Button asChild size="sm" variant="outline" className="mt-2 w-fit">
               <Link to="/case-workspace/$caseNumber" params={{ caseNumber: lead.leadId }}>
@@ -1136,6 +1151,7 @@ function LeadDetailSheet({
                   <>
                     <AiCaseBriefPanel
                       caseId={lead?.caseId ?? null}
+                      isAdmin={profile.data?.isAdmin === true}
                       brief={detail.data?.aiBriefHistory[0] ?? null}
                       history={detail.data?.aiBriefHistory ?? []}
                     />
@@ -1359,14 +1375,26 @@ function BriefList({ title, items }: { title: string; items: string[] }) {
 
 function AiCaseBriefPanel({
   caseId,
+  isAdmin,
   brief,
   history,
 }: {
   caseId: string | null;
+  isAdmin: boolean;
   brief: LeadAiBrief | null;
   history: LeadAiBrief[];
 }) {
   const queryClient = useQueryClient();
+  const regenerate = useServerFn(regenerateLeadBrief);
+  const regenerateMutation = useMutation({
+    mutationFn: () => regenerate({ data: { caseId: caseId! } }),
+    onSuccess: (result) => {
+      toast.success(result.message);
+      void queryClient.invalidateQueries({ queryKey: ["lead-detail", caseId] });
+      void queryClient.invalidateQueries({ queryKey: ["case-workspace"] });
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   const runTreatmentOptions = useServerFn(generateTreatmentOptions);
   const treatmentMutation = useMutation({
     mutationFn: () => runTreatmentOptions({ data: { caseId: caseId ?? undefined } }),
@@ -1385,6 +1413,23 @@ function AiCaseBriefPanel({
           <Badge className="mt-2 border border-warning/30 bg-warning/10 text-warning">
             Not for patient. Decision support only
           </Badge>
+          {isAdmin && caseId && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2 ml-2"
+              disabled={regenerateMutation.isPending}
+              onClick={() => regenerateMutation.mutate()}
+              title="Rewrite the brief from all reports, voice notes and messages"
+            >
+              {regenerateMutation.isPending ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+              ) : (
+                <RotateCcw className="mr-1.5 h-4 w-4" />
+              )}
+              Regenerate brief
+            </Button>
+          )}
         </div>
         {brief && (
           <div className="flex flex-wrap gap-2">

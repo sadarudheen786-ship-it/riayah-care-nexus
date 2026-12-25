@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { countryFromPhone, leadDisplayId } from "./phone-country";
+import { countryFromPhone, formatPhoneInternational, leadDisplayId } from "./phone-country";
 
 describe("countryFromPhone", () => {
   it("reads GCC calling codes", () => {
@@ -31,5 +31,21 @@ describe("leadDisplayId", () => {
   it("falls back to a short code from the case id", () => {
     assert.equal(leadDisplayId(null, "588459e6-12da-4bdd-95b9-7a2da30fae37"), "RC-588459E6");
     assert.equal(leadDisplayId("  ", "abcdef12-0000"), "RC-ABCDEF12");
+  });
+});
+
+describe("formatPhoneInternational", () => {
+  it("groups known countries", () => {
+    assert.equal(formatPhoneInternational("919876543210"), "+91 98765 43210");
+    assert.equal(formatPhoneInternational("+971501234567"), "+971 50 123 4567");
+    assert.equal(formatPhoneInternational("00966501234567"), "+966 50 123 4567");
+    assert.equal(formatPhoneInternational("96891234567"), "+968 9123 4567");
+  });
+
+  it("keeps unknown or short numbers readable", () => {
+    assert.equal(formatPhoneInternational("8612345678901"), "+8612345678901");
+    assert.equal(formatPhoneInternational("12345"), "12345");
+    assert.equal(formatPhoneInternational(null), null);
+    assert.equal(formatPhoneInternational("9198765432"), "+91 987 654 32");
   });
 });

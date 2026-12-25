@@ -826,6 +826,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
     }
 
     /* 12. Coordinator assignment --------------------------------------- */
+    let autoAssignedCoordinatorId: string | null = null;
     if (caseId && !openCase?.coordinator_id) {
       const { coordinatorId } = await assignCoordinator(admin, {
         channel: input.channel,
@@ -836,6 +837,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
       });
       if (coordinatorId) {
         await admin.from("cases").update({ coordinator_id: coordinatorId }).eq("id", caseId);
+        autoAssignedCoordinatorId = coordinatorId;
       } else {
         notes.push("No matching assignment rule — lead placed in the unassigned queue.");
       }
@@ -855,7 +857,11 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
         media_storage_path: mediaPath,
       }),
       model: extractionModel,
-      output: toJson({ extracted_fields: extracted, transcript_present: !!transcript }),
+      output: toJson({
+        extracted_fields: extracted,
+        transcript_present: !!transcript,
+        coordinator_assigned: autoAssignedCoordinatorId,
+      }),
       evidence: toJson(extracted.map((f) => ({ field: f.field, quote: f.quote ?? null }))),
     });
 

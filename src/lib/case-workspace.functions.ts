@@ -23,6 +23,8 @@ import {
 } from "./whatsapp/attachment-status";
 import {
   auditEventText,
+  cleanStoredReply,
+  replyRequestId,
   conversationKind,
   matchHospitalReplies,
   nextBestAction,
@@ -228,7 +230,7 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
         db
           .from("communications")
           .select(
-            "id, channel, direction, subject, body, occurred_at, from_identifier, to_identifier, provider",
+            "id, channel, direction, subject, body, occurred_at, from_identifier, to_identifier, provider, provider_payload",
           )
           .eq("case_id", caseId)
           .is("deleted_at", null)
@@ -242,7 +244,7 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
           .limit(200),
         db
           .from("ai_intake_audit")
-          .select("id, action, human_change, input_source, changed_by, created_at")
+          .select("id, action, human_change, output, input_source, changed_by, created_at")
           .eq("case_id", caseId)
           .order("created_at", { ascending: false })
           .limit(300),
@@ -342,7 +344,12 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
           direction: (m.direction as string) ?? "incoming",
           occurredAt: m.occurred_at as string,
           subject: str(m.subject),
-          text: kind === "voice" ? null : body,
+          text:
+            kind === "voice"
+              ? null
+              : m.provider === "resend_inbound"
+                ? cleanStoredReply(body, true)
+                : body,
           voice: kind === "voice" && body ? parseVoiceNote(body) : null,
           counterpart:
             kind === "email" ? str(incoming ? m.from_identifier : m.to_identifier) : null,
@@ -381,6 +388,7 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
           fromAddress: str(m.from_identifier),
           body: str(m.body),
           occurredAt: m.occurred_at as string,
+          requestId: replyRequestId(m.provider_payload),
         })),
     );
 
@@ -409,11 +417,27 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
       })),
     ].sort(newestFirst);
 
+    // Keep only the first "lead_created" row (a lead is created once).
+    const auditRows = ((audit.data ?? []) as Row[]).filter((r, i, all) => {
+      if (r.action !== "lead_created") return true;
+      const firstIndex = all.reduce(
+        (best, x, j) =>
+          x.action === "lead_created" &&
+          (best === -1 ||
+            new Date(x.created_at as string).getTime() <
+              new Date(all[best].created_at as string).getTime())
+            ? j
+            : best,
+        -1,
+      );
+      return i === firstIndex;
+    });
     const timeline: WorkspaceEvent[] = [
-      ...((audit.data ?? []) as Row[]).map((r) => {
+      ...auditRows.map((r) => {
         const text = auditEventText({
           action: r.action as string,
           human_change: r.human_change,
+          output: r.output,
           input_source: str(r.input_source),
         });
         return {
@@ -450,14 +474,19 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
             ]
           : []),
       ]),
-      {
-        id: "created",
-        at: caseRow.created_at as string,
-        title: "Lead created",
-        detail: str(caseRow.lead_source)?.replace(/_/g, " ") ?? null,
-        by: null,
-        byAi: false,
-      },
+      // The intake audit records "Lead created" for most leads; add it only when missing.
+      ...(auditRows.some((r) => r.action === "lead_created")
+        ? []
+        : [
+            {
+              id: "created",
+              at: caseRow.created_at as string,
+              title: "Lead created",
+              detail: str(caseRow.lead_source)?.replace(/_/g, " ") ?? null,
+              by: null,
+              byAi: false,
+            },
+          ]),
     ].sort(newestFirst);
 
     const briefRows = (briefs.data ?? []) as LeadAiBrief[];

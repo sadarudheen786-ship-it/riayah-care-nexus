@@ -27,18 +27,7 @@ function timeAgo(iso: string | null): string {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-export type HospitalReplyText = { id: string; occurredAt: string; text: string };
-
-export function SendToHospitalCard({
-  caseId,
-  leadId,
-  repliesByRequest,
-}: {
-  caseId: string;
-  leadId: string;
-  /** Reply emails per request id, shown under each request (Case Workspace). */
-  repliesByRequest?: Record<string, HospitalReplyText[]>;
-}) {
+export function SendToHospitalCard({ caseId, leadId }: { caseId: string; leadId: string }) {
   const queryClient = useQueryClient();
   const fetchHospitals = useServerFn(listHospitalContacts);
   const fetchEmails = useServerFn(listLeadHospitalEmails);
@@ -193,7 +182,7 @@ export function SendToHospitalCard({
                   {e.repliedAt && ` · replied ${timeAgo(e.repliedAt)}`}
                   {e.errorMessage && ` · ${e.errorMessage}`}
                 </div>
-                {(repliesByRequest?.[e.id] ?? []).map((reply) => (
+                {e.replies.map((reply) => (
                   <div
                     key={reply.id}
                     className="mt-2 rounded-md border border-border bg-muted/40 p-2 text-xs"

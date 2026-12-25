@@ -4,6 +4,7 @@
  * rows read on the timeline. Client-safe: the page and the server share them.
  */
 
+import { stripQuotedReply } from "./email/inbound";
 import { STAGE_CHOICES, STAGE_ORDER, lostReasonLabel, stageIndex, stageLabel } from "./lead-stages";
 
 /** The journey steps the lifecycle tracker shows (the stages staff can choose). */
@@ -188,34 +189,70 @@ export type InboundEmailLike = {
   fromAddress: string | null;
   body: string | null;
   occurredAt: string;
+  /** The request the reply was matched to when it arrived (newer replies). */
+  requestId?: string | null;
 };
 
 export type MatchedReply = { id: string; occurredAt: string; text: string };
 
+const REPLY_HEADER = /^Reply (?:from [^\n]*|received[^\n]*)\n+/;
+const ATTACHMENTS_LINE = /\n*(Attachments \(in your RiayahCare inbox\):[^\n]*)\s*$/;
+
 /**
- * Puts each hospital reply email under the request it answers: the latest
- * request sent before the reply to the same address (or, failing that, named
- * in the reply's "Reply from <hospital>" header line).
+ * A stored hospital reply, ready to show: without the quoted "On … wrote:" tail
+ * (replies saved before that was cut keep it in the database) and, unless
+ * keepHeader, without the "Reply from …:" line. The attachments note is kept.
+ */
+export function cleanStoredReply(body: string | null | undefined, keepHeader = false): string {
+  let text = (body ?? "").replace(/\r\n/g, "\n");
+  const header = text.match(REPLY_HEADER)?.[0] ?? "";
+  text = text.slice(header.length);
+  const attachments = text.match(ATTACHMENTS_LINE)?.[1] ?? null;
+  if (attachments) text = text.replace(ATTACHMENTS_LINE, "");
+  const cleaned = stripQuotedReply(text) || "(No text in the email; see attachments.)";
+  return [keepHeader && header ? header.trim() : null, cleaned, attachments]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+/** The hospital request id a reply was matched to on arrival (communications.provider_payload). */
+export function replyRequestId(payload: unknown): string | null {
+  const id = (payload as { hospital_case_email_id?: unknown } | null)?.hospital_case_email_id;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * Puts each hospital reply under the request it answers: the request recorded
+ * when the reply arrived; for older replies without one, the latest request
+ * sent before the reply to exactly the sender's address.
  */
 export function matchHospitalReplies(
   requests: readonly HospitalRequestLike[],
   replies: readonly InboundEmailLike[],
 ): Record<string, MatchedReply[]> {
   const out: Record<string, MatchedReply[]> = {};
+  const byId = new Map(requests.map((r) => [r.id, r]));
   for (const reply of replies) {
-    const body = reply.body ?? "";
-    const from = reply.fromAddress?.trim().toLowerCase() ?? "";
-    const at = new Date(reply.occurredAt).getTime();
-    const sentBefore = requests.filter((r) => new Date(r.sentAt).getTime() <= at);
-    const byAddress = sentBefore.filter((r) => from && r.toEmail.trim().toLowerCase() === from);
-    const byName = sentBefore.filter((r) => body.startsWith(`Reply from ${r.hospitalName}`));
-    const candidates = byAddress.length ? byAddress : byName;
-    if (!candidates.length) continue;
-    const request = candidates.reduce((a, b) =>
-      new Date(b.sentAt).getTime() > new Date(a.sentAt).getTime() ? b : a,
-    );
-    const text = body.replace(/^Reply (?:from [^\n]*|received[^\n]*)\n+/, "").trim();
-    (out[request.id] ??= []).push({ id: reply.id, occurredAt: reply.occurredAt, text });
+    let request = reply.requestId ? byId.get(reply.requestId) : undefined;
+    if (!request && !reply.requestId) {
+      const from = reply.fromAddress?.trim().toLowerCase() ?? "";
+      const at = new Date(reply.occurredAt).getTime();
+      const candidates = requests.filter(
+        (r) =>
+          from && r.toEmail.trim().toLowerCase() === from && new Date(r.sentAt).getTime() <= at,
+      );
+      request = candidates.length
+        ? candidates.reduce((a, b) =>
+            new Date(b.sentAt).getTime() > new Date(a.sentAt).getTime() ? b : a,
+          )
+        : undefined;
+    }
+    if (!request) continue;
+    (out[request.id] ??= []).push({
+      id: reply.id,
+      occurredAt: reply.occurredAt,
+      text: cleanStoredReply(reply.body),
+    });
   }
   for (const list of Object.values(out)) {
     list.sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
@@ -229,6 +266,47 @@ export type AuditRowLike = {
   output?: unknown;
   input_source?: string | null;
 };
+
+const FIELD_LABEL: Record<string, string> = {
+  patient_name: "name",
+  phone_number: "phone",
+  whatsapp_number: "WhatsApp number",
+  country: "country",
+  city: "city",
+  language: "language",
+  age: "age",
+  gender: "gender",
+  condition: "condition",
+  treatment_requested: "treatment requested",
+  symptoms: "symptoms",
+  current_issue: "current issue",
+  previous_treatment: "previous treatment",
+  preferred_hospital: "preferred hospital",
+  preferred_doctor: "preferred doctor",
+  preferred_treatment_location: "preferred location",
+  expected_timeframe: "timeframe",
+  stated_urgency: "urgency",
+  other_information: "other details",
+};
+
+const RECEIVED_LABEL: Record<string, string> = {
+  voice_transcript: "Voice note received",
+  patient_message: "Message received",
+  lead_form: "Form enquiry received",
+  manual_entry: "Entered by staff",
+};
+
+/** "Condition updated", "Condition, symptoms and age updated", "Name, age, city and 2 more updated". */
+export function fieldsUpdatedTitle(fields: readonly string[]): string | null {
+  const labels = [...new Set(fields.map((f) => FIELD_LABEL[f] ?? f.replace(/_/g, " ")))];
+  if (!labels.length) return null;
+  const shown = labels.length > 4 ? [...labels.slice(0, 3), `${labels.length - 3} more`] : labels;
+  const list =
+    shown.length === 1
+      ? shown[0]
+      : `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}`;
+  return `${list.charAt(0).toUpperCase()}${list.slice(1)} updated`;
+}
 
 const AI_SOURCE_LABEL: Record<string, string> = {
   medical_report: "a medical report",
@@ -279,6 +357,41 @@ export function auditEventText(row: AuditRowLike): {
       };
     case "document_extracted":
       return { title: "AI read an uploaded document", detail: null, byAi: true };
+    case "brief_regenerated":
+      return { title: "AI brief rewritten from all evidence", detail: null, byAi: false };
+    case "lead_created":
+    case "lead_updated": {
+      const output = (row.output ?? {}) as Record<string, unknown>;
+      const fields = Array.isArray(output.extracted_fields)
+        ? (output.extracted_fields as Array<{ field?: unknown }>)
+            .map((f) => (typeof f?.field === "string" ? f.field : null))
+            .filter((f): f is string => !!f)
+        : [];
+      const assigned = Boolean(str(output.coordinator_assigned));
+      if (row.action === "lead_created") {
+        return {
+          title: "Lead created",
+          detail:
+            [
+              fieldsUpdatedTitle(fields)?.replace(/ updated$/, " captured"),
+              assigned ? "Coordinator assigned" : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || null,
+          byAi: false,
+        };
+      }
+      const updated = fieldsUpdatedTitle(fields);
+      return {
+        title:
+          updated ??
+          (assigned
+            ? "Coordinator assigned"
+            : (RECEIVED_LABEL[row.input_source ?? ""] ?? "Message received")),
+        detail: updated && assigned ? "Coordinator assigned" : null,
+        byAi: false,
+      };
+    }
     default:
       return {
         title: row.action.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase()),

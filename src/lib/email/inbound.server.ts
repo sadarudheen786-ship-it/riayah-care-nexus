@@ -194,6 +194,8 @@ export async function handleReceivedEmail(admin: Admin, emailId: string): Promis
     to_identifier: senderMailbox(),
     provider: "resend_inbound",
     external_message_id: emailId,
+    // Which hospital request this reply answers, so pages show it under that request.
+    provider_payload: match ? { hospital_case_email_id: match.id } : null,
     occurred_at: new Date().toISOString(),
   });
   if (error) throw error;

@@ -113,6 +113,8 @@ export type LeadHospitalEmail = {
   reminderCount: number;
   lastReminderAt: string | null;
   repliedAt: string | null;
+  /** Reply emails matched to this request, newest first, quoted tails removed. */
+  replies: Array<{ id: string; occurredAt: string; text: string }>;
 };
 
 async function assertCanSeeCase(context: Context, caseId: string) {
@@ -136,7 +138,32 @@ export const listLeadHospitalEmails = createServerFn({ method: "GET" })
       .eq("case_id", data.caseId)
       .order("sent_at", { ascending: false });
     if (error) throw error;
-    return ((rows ?? []) as Array<Record<string, unknown>>).map((r) => ({
+    const requestRows = (rows ?? []) as Array<Record<string, unknown>>;
+    const { data: replyRows } = await (supabaseAdmin as unknown as SupabaseClient)
+      .from("communications")
+      .select("id, from_identifier, body, occurred_at, provider_payload")
+      .eq("case_id", data.caseId)
+      .eq("provider", "resend_inbound")
+      .is("deleted_at", null)
+      .order("occurred_at", { ascending: false })
+      .limit(100);
+    const { matchHospitalReplies, replyRequestId } = await import("./case-workspace");
+    const replies = matchHospitalReplies(
+      requestRows.map((r) => ({
+        id: r.id as string,
+        hospitalName: r.hospital_name as string,
+        toEmail: r.to_email as string,
+        sentAt: r.sent_at as string,
+      })),
+      ((replyRows ?? []) as Array<Record<string, unknown>>).map((m) => ({
+        id: m.id as string,
+        fromAddress: (m.from_identifier as string | null) ?? null,
+        body: (m.body as string | null) ?? null,
+        occurredAt: m.occurred_at as string,
+        requestId: replyRequestId(m.provider_payload),
+      })),
+    );
+    return requestRows.map((r) => ({
       id: r.id as string,
       hospitalName: r.hospital_name as string,
       toEmail: r.to_email as string,
@@ -147,6 +174,7 @@ export const listLeadHospitalEmails = createServerFn({ method: "GET" })
       reminderCount: (r.reminder_count as number) ?? 0,
       lastReminderAt: (r.last_reminder_at as string | null) ?? null,
       repliedAt: (r.replied_at as string | null) ?? null,
+      replies: replies[r.id as string] ?? [],
     }));
   });
 

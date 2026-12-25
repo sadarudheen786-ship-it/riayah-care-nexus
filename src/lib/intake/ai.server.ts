@@ -501,6 +501,33 @@ export async function extractReport(
   });
 }
 
+const CASE_BRIEF_SYSTEM = `${REPORT_SYSTEM}
+
+This time you get ALL the evidence on one patient's case, not a single document:
+- "KNOWN PATIENT DETAILS" are already on file. Never list any of them under missing_info.
+- When medical reports were received they are the main source for diagnosis, condition_summary,
+  specialty, key_findings, red_flags and possible_treatments. Voice notes and messages add context
+  (symptoms, wishes, timing) but never replace what a report states. If a message mentions another
+  body part or problem, mention both in condition_summary; never drop the reported condition.
+- If medical reports were received, never list "medical reports" as missing; list only specific
+  newer tests that are actually needed.
+- When a report states a condition, possible_treatments must not be empty.
+- urgency, temperature and score describe the whole case so far.
+Reply with JSON only.`;
+
+/** A brief for the whole case from all its evidence (see caseEvidenceText). */
+export async function extractCaseBrief(
+  evidenceText: string,
+): Promise<{ data: ReportExtraction; model: string } | null> {
+  if (!evidenceText.trim()) return null;
+  return aiJson({
+    system: CASE_BRIEF_SYSTEM,
+    content: [{ type: "text", text: `Case evidence:\n"""\n${evidenceText.slice(0, 14000)}\n"""` }],
+    schema: reportExtractionSchema,
+    jsonSchema: reportExtractionJsonSchema,
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /*  6. Possible treatment options for reports already read            */
 /* ------------------------------------------------------------------ */

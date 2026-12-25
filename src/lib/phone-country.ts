@@ -51,6 +51,53 @@ export function countryFromPhone(phone: string | null | undefined): string | nul
   return match ? match[1] : null;
 }
 
+/** How the national part of a number is grouped, by calling code: [national length, group sizes]. */
+const GROUPING: Record<string, [number, number[]]> = {
+  "91": [10, [5, 5]],
+  "971": [9, [2, 3, 4]],
+  "966": [9, [2, 3, 4]],
+  "968": [8, [4, 4]],
+  "965": [8, [4, 4]],
+  "974": [8, [4, 4]],
+  "973": [8, [4, 4]],
+  "20": [10, [2, 4, 4]],
+  "92": [10, [3, 7]],
+  "44": [10, [4, 6]],
+  "1": [10, [3, 3, 4]],
+};
+
+/**
+ * A phone number in international format for display, e.g. "+91 98765 43210".
+ * Numbers with an unknown calling code keep their digits behind a "+"; numbers
+ * too short to be international are shown as stored.
+ */
+export function formatPhoneInternational(phone: string | null | undefined): string | null {
+  const raw = phone?.trim();
+  if (!raw) return null;
+  const digits = internationalDigits(raw);
+  if (digits.length < 8) return raw;
+  const match = CALLING_CODES.find(([code]) => digits.startsWith(code));
+  if (!match) return `+${digits}`;
+  const code = match[0];
+  const national = digits.slice(code.length);
+  const grouping = GROUPING[code];
+  if (!grouping || grouping[0] !== national.length) {
+    // Unknown length for this country: group in threes, last group up to four.
+    const groups = national.match(/.{1,3}/g) ?? [national];
+    if (groups.length > 1 && groups[groups.length - 1].length === 1) {
+      groups[groups.length - 2] += groups.pop();
+    }
+    return `+${code} ${groups.join(" ")}`;
+  }
+  const parts: string[] = [];
+  let at = 0;
+  for (const size of grouping[1]) {
+    parts.push(national.slice(at, at + size));
+    at += size;
+  }
+  return `+${code} ${parts.join(" ")}`;
+}
+
 /**
  * The Lead ID staff see and quote: the case number when the database has one,
  * otherwise a short code made from the case id (e.g. RC-588459E6).

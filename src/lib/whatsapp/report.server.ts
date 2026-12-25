@@ -12,6 +12,7 @@ import type { ReportExtraction } from "@/lib/intake/ai-schemas";
 import { recordFacts, recordTriage } from "@/lib/intake/pipeline.server";
 import type { EvidenceSource } from "@/lib/intake/types";
 import { isForwardMove, statusForStage } from "@/lib/lead-stages";
+import { insertCaseBrief, regenerateCaseBrief } from "@/lib/intake/case-brief.server";
 import { planLeadFill, splitFullName, urgencyToPriority, type LeadFill } from "./lead-fill";
 
 type Admin = SupabaseClient<Database>;
@@ -171,30 +172,24 @@ export async function applyReportExtraction(
   const briefRecorded =
     extraction.contains_medical_information || params.source !== "medical_report";
   if (briefRecorded) {
-    const generatedAt = new Date().toISOString();
-    const { error: briefError } = await admin.from("lead_ai_briefs").insert({
-      lead_id: params.caseId,
-      seriousness: extraction.urgency,
-      seriousness_reason: extraction.urgency_reason || "No reason given.",
-      temperature: extraction.temperature,
-      score: extraction.score,
-      summary:
-        extraction.condition_summary ??
-        extraction.diagnosis ??
-        "No medical summary could be read from this message.",
-      key_findings: extraction.key_findings,
-      likely_specialty: extraction.specialty ?? "",
-      suggested_hospitals: [],
-      possible_treatments: extraction.possible_treatments,
-      missing_info: extraction.missing_info,
-      talking_points: extraction.talking_points,
-      questions_to_ask: extraction.questions_to_ask,
-      red_flags: extraction.red_flags,
-      residence_confirmed: !!extraction.country_of_residence,
-      language: extraction.language,
-      generated_at: generatedAt,
-    });
-    if (briefError) throw briefError;
+    // The brief always covers ALL evidence on the case (reports first), never just
+    // this one message. If the AI cannot write it now, the previous brief stays; a
+    // case with no brief yet starts with this reading.
+    const combined = await regenerateCaseBrief(admin, params.caseId, {
+      fresh: { extraction, model: params.model },
+    }).catch(() => null);
+    let briefSource: ReportExtraction = extraction;
+    if (combined?.ok) {
+      briefSource = combined.extraction;
+    } else {
+      const { count } = await admin
+        .from("lead_ai_briefs")
+        .select("id", { count: "exact", head: true })
+        .eq("lead_id", params.caseId);
+      if (!count) {
+        await insertCaseBrief(admin, params.caseId, extraction, false);
+      }
+    }
 
     // A priority a person set by hand always wins over the AI's recommendation.
     const { data: currentTriage } = await admin
@@ -204,7 +199,7 @@ export async function applyReportExtraction(
       .eq("is_current", true)
       .maybeSingle();
     const humanDecided = currentTriage?.decided_by_type === "human";
-    const aiPriority = urgencyToPriority(extraction.urgency);
+    const aiPriority = urgencyToPriority(briefSource.urgency);
 
     // Keep a person's decision current: an AI re-read must not supersede it.
     if (!humanDecided) {
@@ -213,8 +208,8 @@ export async function applyReportExtraction(
         personId,
         intakeEventId: null,
         priority: aiPriority,
-        reason: extraction.urgency_reason || null,
-        evidence: extraction.key_findings.map((summary) => ({ summary, source: params.source })),
+        reason: briefSource.urgency_reason || null,
+        evidence: briefSource.key_findings.map((summary) => ({ summary, source: params.source })),
         informationUsed: { source: params.source, attachment_id: params.attachmentId ?? null },
         confidence: null,
         model: params.model,

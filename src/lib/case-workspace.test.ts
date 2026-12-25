@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import {
   LIFECYCLE_STEPS,
   auditEventText,
+  cleanStoredReply,
   conversationKind,
+  fieldsUpdatedTitle,
   lifecycleIndex,
   matchHospitalReplies,
   nextBestAction,
@@ -98,10 +100,19 @@ describe("case workspace helpers", () => {
         occurredAt: "2026-01-03T09:00:00Z",
       },
       {
+        // Matched on arrival: goes to r3 even though the address differs.
         id: "e2",
         fromAddress: "other@sample.test",
         body: "Reply from Sample Clinic (other@sample.test):\n\nWe can treat.",
         occurredAt: "2026-01-04T09:00:00Z",
+        requestId: "r3",
+      },
+      {
+        // Old reply without an id, from an address no request went to: not placed.
+        id: "e4",
+        fromAddress: "someone@sample.test",
+        body: "Reply from Sample Clinic (someone@sample.test):\n\nHello",
+        occurredAt: "2026-01-04T10:00:00Z",
       },
       {
         id: "e3",
@@ -115,8 +126,65 @@ describe("case workspace helpers", () => {
       { id: "e1", occurredAt: "2026-01-03T09:00:00Z", text: "Plan attached." },
     ]);
     assert.equal(matched.r2, undefined);
-    assert.equal(matched.r3[0].text, "We can treat.");
+    assert.deepEqual(
+      matched.r3.map((r) => r.text),
+      ["We can treat."],
+    );
     assert.equal(Object.values(matched).flat().length, 2);
+  });
+
+  it("cleans stored replies saved before the quoted-text fix", () => {
+    const old =
+      "Reply from Example Hospital (desk@example.org):\n\nWe can see the patient next week.\n\nOn Mon, 5 Jan 2026 at 10:00, RiayahCare <care@example.com>\nwrote:\n> Dear team\n> Please review\n\nAttachments (in your RiayahCare inbox): plan.pdf";
+    assert.equal(
+      cleanStoredReply(old),
+      "We can see the patient next week.\n\nAttachments (in your RiayahCare inbox): plan.pdf",
+    );
+    assert.equal(
+      cleanStoredReply(old, true).split("\n")[0],
+      "Reply from Example Hospital (desk@example.org):",
+    );
+    assert.equal(
+      cleanStoredReply("Reply received:\n\n> only quoted"),
+      "(No text in the email; see attachments.)",
+    );
+  });
+
+  it("says what changed on intake updates and keeps one Lead created", () => {
+    const updated = auditEventText({
+      action: "lead_updated",
+      human_change: null,
+      output: { extracted_fields: [{ field: "condition" }, { field: "symptoms" }] },
+    });
+    assert.equal(updated.title, "Condition and symptoms updated");
+    assert.equal(
+      auditEventText({
+        action: "lead_updated",
+        human_change: null,
+        output: { extracted_fields: [], coordinator_assigned: "staff-1" },
+      }).title,
+      "Coordinator assigned",
+    );
+    assert.equal(
+      auditEventText({
+        action: "lead_updated",
+        human_change: null,
+        input_source: "voice_transcript",
+        output: { extracted_fields: [] },
+      }).title,
+      "Voice note received",
+    );
+    const created = auditEventText({
+      action: "lead_created",
+      human_change: null,
+      output: { extracted_fields: [{ field: "patient_name" }], coordinator_assigned: "staff-1" },
+    });
+    assert.equal(created.title, "Lead created");
+    assert.equal(created.detail, "Name captured · Coordinator assigned");
+    assert.equal(
+      fieldsUpdatedTitle(["patient_name", "age", "city", "country", "gender"]),
+      "Name, age, city and 2 more updated",
+    );
   });
 
   it("reads audit rows for the timeline", () => {
