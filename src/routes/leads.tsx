@@ -1723,7 +1723,8 @@ function SendToHospitalCard({ caseId, leadId }: { caseId: string; leadId: string
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const withEmail = (hospitals.data ?? []).filter((h) => h.email);
+  const allHospitals = hospitals.data ?? [];
+  const withEmail = allHospitals.filter((h) => h.email);
   const toggle = (id: string) =>
     setChosen((current) =>
       current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
@@ -1756,16 +1757,24 @@ function SendToHospitalCard({ caseId, leadId }: { caseId: string; leadId: string
             </p>
           )}
           <div className="space-y-1.5">
-            {withEmail.map((h) => (
-              <label key={h.id} className="flex cursor-pointer items-center gap-2 text-sm">
+            {allHospitals.map((h) => (
+              <label
+                key={h.id}
+                className={`flex items-center gap-2 text-sm ${
+                  h.email ? "cursor-pointer" : "cursor-not-allowed opacity-60"
+                }`}
+              >
                 <input
                   type="checkbox"
                   className="h-4 w-4"
-                  checked={chosen.includes(h.id)}
+                  disabled={!h.email}
+                  checked={Boolean(h.email) && chosen.includes(h.id)}
                   onChange={() => toggle(h.id)}
                 />
                 <span className="font-medium">{h.name}</span>
-                <span className="truncate text-xs text-muted-foreground">{h.email}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {h.email ?? "No email yet"}
+                </span>
               </label>
             ))}
           </div>

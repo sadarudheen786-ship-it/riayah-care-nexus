@@ -34,7 +34,10 @@ async function requireAdmin(context: Context) {
 export type HospitalContact = {
   id: string;
   name: string;
+  /** Where Send to hospital emails go: the "opinion" contact, else the hospital's own email. */
   email: string | null;
+  /** The hospital's own email field (hospitals.email), edited in Settings. */
+  deskEmail: string | null;
   city: string | null;
 };
 
@@ -48,7 +51,18 @@ export const listHospitalContacts = createServerFn({ method: "GET" })
       .eq("is_active", true)
       .order("name");
     if (error) throw error;
-    return (data ?? []).map((h) => ({ id: h.id, name: h.name, email: h.email, city: h.city }));
+    const { resolveOpinionEmails } = await import("./hospital-contacts.server");
+    const opinionEmails = await resolveOpinionEmails(
+      context.supabase as unknown as SupabaseClient,
+      data ?? [],
+    );
+    return (data ?? []).map((h) => ({
+      id: h.id,
+      name: h.name,
+      email: opinionEmails.get(h.id) ?? null,
+      deskEmail: h.email,
+      city: h.city,
+    }));
   });
 
 export const saveHospitalContact = createServerFn({ method: "POST" })

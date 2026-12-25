@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -348,10 +348,13 @@ function HospitalsSection() {
   const startEdit = (h: HospitalContact) => {
     setEditing(h);
     setName(h.name);
-    setEmail(h.email ?? "");
+    setEmail(h.deskEmail ?? "");
     setCity(h.city ?? "");
   };
-  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["hospital-contacts"] });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["hospital-contacts"] });
+    void queryClient.invalidateQueries({ queryKey: ["hospital-profiles"] });
+  };
 
   const saveMutation = useMutation({
     mutationFn: () => save({ data: { id: editing?.id, name, email, city: city || undefined } }),
@@ -383,8 +386,8 @@ function HospitalsSection() {
         <h2 className="font-display text-base font-semibold">Hospitals</h2>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        The international desk email of each hospital. These appear in "Send to hospital" on every
-        lead.
+        Partner hospitals and where "Send to hospital" emails go: the hospital's medical-opinions
+        contact, else its own email. Open "Edit profile" for photos, specialties and contacts.
       </p>
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <ul className="divide-y divide-border">
@@ -397,8 +400,18 @@ function HospitalsSection() {
                   {[h.email ?? "No email yet", h.city].filter(Boolean).join(" · ")}
                 </div>
               </div>
-              <Button size="sm" variant="outline" onClick={() => startEdit(h)}>
-                Edit
+              <Button asChild size="sm" variant="outline">
+                <Link to="/settings/hospitals/$hospitalId" params={{ hospitalId: h.id }}>
+                  Edit profile
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="ghost">
+                <Link to="/hospitals/$hospitalId" params={{ hospitalId: h.id }}>
+                  View
+                </Link>
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => startEdit(h)}>
+                Quick edit
               </Button>
               <Button
                 size="sm"
@@ -426,7 +439,7 @@ function HospitalsSection() {
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="hospital-email">International desk email</Label>
+            <Label htmlFor="hospital-email">Hospital email</Label>
             <Input
               id="hospital-email"
               type="email"

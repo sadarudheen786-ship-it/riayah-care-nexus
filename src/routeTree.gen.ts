@@ -31,7 +31,9 @@ import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as HospitalsHospitalIdRouteImport } from './routes/hospitals_.$hospitalId'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
+import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
 import { Route as ApiPublicIntakeLeadRouteImport } from './routes/api/public/intake/lead'
 import { Route as ApiPublicIntakeN8nLeadRouteImport } from './routes/api/public/intake/n8n-lead'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
@@ -148,11 +150,22 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HospitalsHospitalIdRoute = HospitalsHospitalIdRouteImport.update({
+  id: '/hospitals_/$hospitalId',
+  path: '/hospitals/$hospitalId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiIntakeLeadRoute = ApiIntakeLeadRouteImport.update({
   id: '/api/intake/lead',
   path: '/api/intake/lead',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsHospitalsHospitalIdRoute =
+  SettingsHospitalsHospitalIdRouteImport.update({
+    id: '/settings_/hospitals/$hospitalId',
+    path: '/settings/hospitals/$hospitalId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicIntakeLeadRoute = ApiPublicIntakeLeadRouteImport.update({
   id: '/api/public/intake/lead',
   path: '/api/public/intake/lead',
@@ -203,7 +216,9 @@ export interface FileRoutesByFullPath {
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
+  '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -233,7 +248,9 @@ export interface FileRoutesByTo {
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
+  '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -264,7 +281,9 @@ export interface FileRoutesById {
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
+  '/hospitals_/$hospitalId': typeof HospitalsHospitalIdRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
+  '/settings_/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
@@ -296,7 +315,9 @@ export interface FileRouteTypes {
     | '/reports'
     | '/reset-password'
     | '/settings'
+    | '/hospitals/$hospitalId'
     | '/api/intake/lead'
+    | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
     | '/api/public/webhooks/meta'
@@ -326,7 +347,9 @@ export interface FileRouteTypes {
     | '/reports'
     | '/reset-password'
     | '/settings'
+    | '/hospitals/$hospitalId'
     | '/api/intake/lead'
+    | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
     | '/api/public/webhooks/meta'
@@ -356,7 +379,9 @@ export interface FileRouteTypes {
     | '/reports'
     | '/reset-password'
     | '/settings'
+    | '/hospitals_/$hospitalId'
     | '/api/intake/lead'
+    | '/settings_/hospitals/$hospitalId'
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
     | '/api/public/webhooks/meta'
@@ -387,7 +412,9 @@ export interface RootRouteChildren {
   ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
+  HospitalsHospitalIdRoute: typeof HospitalsHospitalIdRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
+  SettingsHospitalsHospitalIdRoute: typeof SettingsHospitalsHospitalIdRoute
   ApiPublicIntakeLeadRoute: typeof ApiPublicIntakeLeadRoute
   ApiPublicIntakeN8nLeadRoute: typeof ApiPublicIntakeN8nLeadRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
@@ -551,11 +578,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/hospitals_/$hospitalId': {
+      id: '/hospitals_/$hospitalId'
+      path: '/hospitals/$hospitalId'
+      fullPath: '/hospitals/$hospitalId'
+      preLoaderRoute: typeof HospitalsHospitalIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/intake/lead': {
       id: '/api/intake/lead'
       path: '/api/intake/lead'
       fullPath: '/api/intake/lead'
       preLoaderRoute: typeof ApiIntakeLeadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings_/hospitals/$hospitalId': {
+      id: '/settings_/hospitals/$hospitalId'
+      path: '/settings/hospitals/$hospitalId'
+      fullPath: '/settings/hospitals/$hospitalId'
+      preLoaderRoute: typeof SettingsHospitalsHospitalIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/intake/lead': {
@@ -619,7 +660,9 @@ const rootRouteChildren: RootRouteChildren = {
   ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
+  HospitalsHospitalIdRoute: HospitalsHospitalIdRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
+  SettingsHospitalsHospitalIdRoute: SettingsHospitalsHospitalIdRoute,
   ApiPublicIntakeLeadRoute: ApiPublicIntakeLeadRoute,
   ApiPublicIntakeN8nLeadRoute: ApiPublicIntakeN8nLeadRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,

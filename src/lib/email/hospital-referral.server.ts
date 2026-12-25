@@ -28,6 +28,7 @@ import {
   type EmailAttachment,
 } from "@/lib/email/resend.server";
 import { requestThreadToken } from "@/lib/email/inbound";
+import { resolveOpinionEmails } from "@/lib/hospital-contacts.server";
 
 type Admin = SupabaseClient<Database>;
 
@@ -139,7 +140,12 @@ export async function sendHospitalOpinionRequests(
     .in("id", params.hospitalIds)
     .is("deleted_at", null);
   if (error) throw error;
-  const targets = (hospitals ?? []).filter((h) => h.email?.trim());
+  // The hospital's "opinion" contact first, then its own email field.
+  const opinionEmails = await resolveOpinionEmails(untypedDb(admin), hospitals ?? []);
+  const targets = (hospitals ?? []).flatMap((h) => {
+    const to = opinionEmails.get(h.id);
+    return to ? [{ id: h.id, name: h.name, to }] : [];
+  });
   if (!targets.length) throw new Error("None of the chosen hospitals has an email address yet.");
 
   const { caseRow, brief, person, reports } = await caseEmailContext(admin, params.caseId);
@@ -173,7 +179,7 @@ export async function sendHospitalOpinionRequests(
       coordinatorNote: params.note,
       senderName,
     });
-    const to = hospital.email!.trim();
+    const to = hospital.to;
     // The request id is chosen first so the email can carry it in References;
     // the hospital's reply then names this request (see inbound.ts).
     const requestId = crypto.randomUUID();
