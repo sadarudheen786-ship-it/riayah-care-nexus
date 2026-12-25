@@ -101,15 +101,105 @@ export function emailDomainOf(address: string | null): string | null {
   return address?.split("@")[1] ?? null;
 }
 
+/* ------------------------------------------------------------------ */
+/*  Which hospital request a reply answers                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The reference each hospital request email carries in its References header,
+ * e.g. <hospital-request-UUID@riayahcare.com>. Email apps copy References into
+ * replies, so a reply names the request it answers.
+ */
+export function requestThreadToken(requestId: string): string {
+  return `<hospital-request-${requestId.toLowerCase()}@riayahcare.com>`;
+}
+
+/** Request ids named in a reply's In-Reply-To / References text. */
+export function referencedRequestIds(threadHeaders: string | null | undefined): string[] {
+  if (!threadHeaders) return [];
+  const ids = new Set<string>();
+  const pattern =
+    /hospital-request-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})@/gi;
+  for (const match of threadHeaders.matchAll(pattern)) ids.add(match[1].toLowerCase());
+  return [...ids];
+}
+
+export type HospitalRequestCandidate = {
+  id: string;
+  to_email: string;
+  status: string;
+  sent_at: string;
+  provider_message_id: string | null;
+};
+
+/**
+ * Picks the request a reply answers. First by its In-Reply-To / References
+ * headers (our request reference, or Resend's id for the sent email). Otherwise
+ * the most recent request to exactly the sender's address that is still
+ * waiting ("sent"); a request already marked replied is never picked this way.
+ */
+export function pickRepliedRequest<T extends HospitalRequestCandidate>(params: {
+  threadHeaders: string | null;
+  senders: string[];
+  requests: T[];
+}): T | null {
+  const thread = (params.threadHeaders ?? "").toLowerCase();
+  if (thread) {
+    const ids = new Set(referencedRequestIds(thread));
+    const byHeader = params.requests.find(
+      (r) =>
+        ids.has(r.id.toLowerCase()) ||
+        (!!r.provider_message_id &&
+          r.provider_message_id.length >= 16 &&
+          thread.includes(r.provider_message_id.toLowerCase())),
+    );
+    if (byHeader) return byHeader;
+  }
+  const senders = params.senders.map((s) => s.trim().toLowerCase());
+  const waiting = params.requests.filter(
+    (r) => r.status === "sent" && senders.includes(r.to_email.trim().toLowerCase()),
+  );
+  waiting.sort((a, b) => Date.parse(b.sent_at) - Date.parse(a.sent_at));
+  return waiting[0] ?? null;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Reply text                                                         */
+/* ------------------------------------------------------------------ */
+
+const WEEKDAY = /\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b/i;
+const YEAR = /\b(19|20)\d{2}\b/;
+const TIME = /\b\d{1,2}[:.]\d{2}\b/;
+
+/**
+ * The "On <date>, <name> <address> wrote:" line above a quoted message, also
+ * when an email app wraps it over several lines or it is cut off before "wrote:".
+ */
+function isReplyAttribution(lines: string[], index: number): boolean {
+  const line = lines[index].trim();
+  if (!/^on\s/i.test(line)) return false;
+  const dated = YEAR.test(line) || TIME.test(line);
+  if (!dated && !WEEKDAY.test(line)) return false;
+  const window = lines.slice(index, index + 3).map((l) => l.trim());
+  if (window.some((l) => /wrote:?\s*$/i.test(l))) return true;
+  if (dated && /<|@/.test(window.join(" "))) return true;
+  // Cut off at the very end of the text, e.g. "On Thu, 25 Dec 2026 at 16:49 Sadarudheen".
+  const nothingAfter = lines
+    .slice(index + 1)
+    .join("")
+    .trim();
+  return nothingAfter === "" && dated && WEEKDAY.test(line);
+}
+
 /** Keeps the new part of a reply: cuts at "On … wrote:", "-----Original Message-----" or quoted lines. */
 export function stripQuotedReply(text: string | null | undefined, maxLength = 8000): string {
   if (!text) return "";
   const lines = text.replace(/\r\n/g, "\n").split("\n");
   const kept: string[] = [];
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const trimmed = line.trim();
     if (
-      /^on\s.+wrote:$/i.test(trimmed) ||
+      isReplyAttribution(lines, index) ||
       /^-{2,}\s*original message\s*-{2,}$/i.test(trimmed) ||
       (/^from:\s.+/i.test(trimmed) && kept.length > 0) ||
       /^_{5,}$/.test(trimmed)

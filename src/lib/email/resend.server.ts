@@ -17,6 +17,8 @@ export type SendEmailInput = {
   bcc?: string[];
   replyTo?: string | string[];
   attachments?: EmailAttachment[];
+  /** Extra email headers, e.g. References for matching replies to a request. */
+  headers?: Record<string, string>;
 };
 
 export type SendEmailResult = { ok: true; id: string | null } | { ok: false; message: string };
@@ -70,6 +72,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
         html: input.html,
         text: input.text,
         attachments: input.attachments?.length ? input.attachments : undefined,
+        headers: input.headers && Object.keys(input.headers).length ? input.headers : undefined,
       }),
     });
     const body = (await response.json().catch(() => null)) as {

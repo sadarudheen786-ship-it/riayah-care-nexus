@@ -10,7 +10,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { untypedDb } from "@/lib/whatsapp/attachments.server";
 import { leadDisplayId } from "@/lib/phone-country";
-import { emailAddressOf, findLeadId, stripQuotedReply } from "@/lib/email/inbound";
+import {
+  emailAddressOf,
+  findLeadId,
+  pickRepliedRequest,
+  stripQuotedReply,
+  type HospitalRequestCandidate,
+} from "@/lib/email/inbound";
 import { senderMailbox } from "@/lib/email/resend.server";
 
 type Admin = SupabaseClient<Database>;
@@ -22,8 +28,20 @@ type ReceivedEmail = {
   text: string | null;
   html: string | null;
   headers?: Record<string, string> | null;
+  in_reply_to?: string | null;
+  references?: string | null;
   attachments?: Array<{ filename?: string | null; size?: number | null }> | null;
 };
+
+/** The reply's In-Reply-To and References headers as one string, for matching the request. */
+function threadHeaders(email: ReceivedEmail): string | null {
+  const headers = email.headers ?? {};
+  const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+  const parts = [lower["in-reply-to"], lower["references"], email.in_reply_to, email.references]
+    .filter((part): part is string => typeof part === "string" && part.trim() !== "")
+    .map((part) => part.trim());
+  return parts.length ? parts.join(" ") : null;
+}
 
 export type InboundResult =
   | { status: "saved"; caseId: string; hospital: string | null }
@@ -139,19 +157,17 @@ export async function handleReceivedEmail(admin: Admin, emailId: string): Promis
   // Which hospital request is this a reply to?
   const { data: requests } = await db
     .from("hospital_case_emails")
-    .select("id, hospital_name, to_email, status, sent_at")
+    .select("id, hospital_name, to_email, status, sent_at, provider_message_id")
     .eq("case_id", caseRow.id)
     .order("sent_at", { ascending: false });
-  const list = (requests ?? []) as Array<{
-    id: string;
-    hospital_name: string;
-    to_email: string;
-    status: string;
-  }>;
-  // Only an exact sender-address match counts as that hospital's reply. Anything
-  // else is saved as "Reply received" and no request is marked replied.
-  const senders = senderAddresses(email);
-  const match = list.find((r) => senders.includes(r.to_email.trim().toLowerCase())) ?? null;
+  const list = (requests ?? []) as Array<HospitalRequestCandidate & { hospital_name: string }>;
+  // The request named in the reply's headers, else the latest still-waiting request
+  // to exactly the sender's address. Anything else is saved as "Reply received".
+  const match = pickRepliedRequest({
+    threadHeaders: threadHeaders(email),
+    senders: senderAddresses(email),
+    requests: list,
+  });
 
   const bodyText = stripQuotedReply(email.text || htmlToText(email.html));
   const attachmentNames = (email.attachments ?? [])
@@ -182,7 +198,7 @@ export async function handleReceivedEmail(admin: Admin, emailId: string): Promis
   });
   if (error) throw error;
 
-  if (match && match.status !== "replied") {
+  if (match && match.status === "sent") {
     await db
       .from("hospital_case_emails")
       .update({ status: "replied", replied_at: new Date().toISOString() })

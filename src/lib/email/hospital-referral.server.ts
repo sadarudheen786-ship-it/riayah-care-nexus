@@ -27,6 +27,7 @@ import {
   senderMailbox,
   type EmailAttachment,
 } from "@/lib/email/resend.server";
+import { requestThreadToken } from "@/lib/email/inbound";
 
 type Admin = SupabaseClient<Database>;
 
@@ -173,6 +174,9 @@ export async function sendHospitalOpinionRequests(
       senderName,
     });
     const to = hospital.email!.trim();
+    // The request id is chosen first so the email can carry it in References;
+    // the hospital's reply then names this request (see inbound.ts).
+    const requestId = crypto.randomUUID();
     const result = await sendEmail({
       to: [to],
       bcc: [senderMailbox()],
@@ -181,11 +185,13 @@ export async function sendHospitalOpinionRequests(
       html: email.html,
       text: email.text,
       attachments: files,
+      headers: { References: requestThreadToken(requestId) },
     });
 
     await untypedDb(admin)
       .from("hospital_case_emails")
       .insert({
+        id: requestId,
         case_id: caseRow.id,
         hospital_id: hospital.id,
         hospital_name: hospital.name,
@@ -276,6 +282,11 @@ export async function sendHospitalReminder(admin: Admin, row: HospitalEmailRow):
     subject: reminder.subject,
     html: reminder.html,
     text: reminder.text,
+    // Threads the reminder onto the request, so a reply to it names the request too.
+    headers: {
+      "In-Reply-To": requestThreadToken(row.id),
+      References: requestThreadToken(row.id),
+    },
   });
   if (!result.ok) {
     // Not sent: undo the record so the reminder can be tried again.

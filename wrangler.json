@@ -1,8 +1,5 @@
 {
   "name": "riayahos",
   "ai": { "binding": "AI" },
-  "triggers": { "crons": ["*/15 * * * *"] },
-  "vars": {
-    "HOSPITAL_REPLY_COPY_ADDRESS": "replies@reply.riayahcare.com"
-  }
+  "triggers": { "crons": ["*/15 * * * *"] }
 }
