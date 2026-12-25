@@ -10,7 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { untypedDb } from "@/lib/whatsapp/attachments.server";
 import { leadDisplayId } from "@/lib/phone-country";
-import { emailAddressOf, emailDomainOf, findLeadId, stripQuotedReply } from "@/lib/email/inbound";
+import { emailAddressOf, findLeadId, stripQuotedReply } from "@/lib/email/inbound";
 import { senderMailbox } from "@/lib/email/resend.server";
 
 type Admin = SupabaseClient<Database>;
@@ -35,16 +35,20 @@ function receivingKey(): string | null {
   );
 }
 
-async function fetchReceivedEmail(emailId: string): Promise<ReceivedEmail | null> {
+/**
+ * Fetches a received email from Resend. Throws when it can't, so the webhook
+ * answers with an error and Resend delivers the event again later.
+ */
+async function fetchReceivedEmail(emailId: string): Promise<ReceivedEmail> {
   const key = receivingKey();
-  if (!key) return null;
+  if (!key) throw new Error("No Resend receiving API key is set.");
   const response = await fetch(
     `https://api.resend.com/emails/receiving/${encodeURIComponent(emailId)}`,
     { headers: { Authorization: `Bearer ${key}` } },
   );
   if (!response.ok) {
     console.error(`[inbound-email] could not fetch a received email (${response.status}).`);
-    return null;
+    throw new Error(`Resend returned ${response.status} for a received email.`);
   }
   return (await response.json()) as ReceivedEmail;
 }
@@ -76,6 +80,18 @@ function originalSender(email: ReceivedEmail): string | null {
   );
 }
 
+/**
+ * The addresses that actually sent the email: From, or X-Original-From on a
+ * forwarded copy. Not Reply-To, which a sender can set to anything.
+ */
+function senderAddresses(email: ReceivedEmail): string[] {
+  const headers = email.headers ?? {};
+  const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+  return [emailAddressOf(lower["x-original-from"]), emailAddressOf(email.from)].filter(
+    (address): address is string => !!address,
+  );
+}
+
 export async function handleReceivedEmail(admin: Admin, emailId: string): Promise<InboundResult> {
   const db = untypedDb(admin);
 
@@ -89,7 +105,6 @@ export async function handleReceivedEmail(admin: Admin, emailId: string): Promis
   if (existing) return { status: "ignored", reason: "already saved" };
 
   const email = await fetchReceivedEmail(emailId);
-  if (!email) return { status: "ignored", reason: "could not read the email" };
 
   const leadId = findLeadId(email.subject);
   if (!leadId) return { status: "ignored", reason: "no Lead ID in the subject" };
@@ -133,14 +148,10 @@ export async function handleReceivedEmail(admin: Admin, emailId: string): Promis
     to_email: string;
     status: string;
   }>;
-  const fromDomain = emailDomainOf(from);
-  const match =
-    list.find((r) => r.to_email.toLowerCase() === from) ??
-    list.find((r) => fromDomain && emailDomainOf(r.to_email.toLowerCase()) === fromDomain) ??
-    (list.filter((r) => r.status === "sent").length === 1
-      ? list.find((r) => r.status === "sent")
-      : undefined) ??
-    null;
+  // Only an exact sender-address match counts as that hospital's reply. Anything
+  // else is saved as "Reply received" and no request is marked replied.
+  const senders = senderAddresses(email);
+  const match = list.find((r) => senders.includes(r.to_email.trim().toLowerCase())) ?? null;
 
   const bodyText = stripQuotedReply(email.text || htmlToText(email.html));
   const attachmentNames = (email.attachments ?? [])
