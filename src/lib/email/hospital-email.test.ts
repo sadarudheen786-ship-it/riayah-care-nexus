@@ -4,6 +4,8 @@ import {
   ageFromBirthDate,
   buildHospitalOpinionEmail,
   buildHospitalReminderEmail,
+  buildPatientSummary,
+  summarizeReports,
   hospitalOpinionSubject,
 } from "./hospital-email";
 
@@ -27,7 +29,7 @@ describe("hospital opinion email", () => {
   it("puts the Lead ID and condition in the subject", () => {
     assert.equal(
       hospitalOpinionSubject(base),
-      "Medical opinion request – RC-24122608 – Orthopaedics – Severe osteoarthritis of the right knee",
+      "Medical opinion request – RC-24122608 – Ahmed <b>Ali</b> – Orthopaedics – Severe osteoarthritis of the right knee",
     );
   });
 
@@ -43,6 +45,60 @@ describe("hospital opinion email", () => {
     for (const word of ["Readiness", "score", "temperature", "Possible treatment"]) {
       assert.ok(!email.text.includes(word), word);
     }
+  });
+
+  it("writes a patient summary from recorded facts only", () => {
+    assert.equal(
+      buildPatientSummary({ ...base, patientName: "Ahmed Ali" }),
+      "Ahmed Ali, a 52-year-old male Omani, has been referred to us with severe osteoarthritis of the right knee. The reports show Grade 4 changes. The patient is seeking an orthopaedics opinion and treatment in Kerala.",
+    );
+    assert.equal(
+      buildPatientSummary({
+        ...base,
+        patientName: null,
+        age: null,
+        gender: null,
+        nationality: null,
+        countryOfResidence: null,
+        specialty: null,
+        condition: null,
+        keyFindings: [],
+      }),
+      "The patient has shared medical reports with us for review. The patient is seeking a specialist opinion and treatment in Kerala.",
+    );
+  });
+
+  it("shows the summary in the email", () => {
+    const email = buildHospitalOpinionEmail(base);
+    assert.ok(email.text.includes("Patient summary:"));
+    assert.ok(email.html.includes("Patient summary"));
+  });
+
+  it("summarizes medical report readings", () => {
+    const result = summarizeReports([
+      {
+        diagnosis: "Severe knee osteoarthritis",
+        condition_summary: "Severe wear of the right knee joint",
+        hospital_or_lab: "KIMS",
+        report_date: "12 Nov 2026",
+        key_findings: ["Grade 4 changes", "Joint space loss"],
+      },
+      { contains_medical_information: false, condition_summary: "Blurry photo" },
+      {
+        condition_summary: "Severe wear of the right knee joint",
+        hospital_or_lab: "KIMS",
+        report_date: "12 Nov 2026",
+        key_findings: ["grade 4 changes"],
+      },
+    ]);
+    assert.deepEqual(result.lines, ["Severe wear of the right knee joint (KIMS, 12 Nov 2026)"]);
+    assert.deepEqual(result.findings, ["Grade 4 changes", "Joint space loss"]);
+    assert.equal(result.diagnosis, "Severe knee osteoarthritis");
+  });
+
+  it("lists report summaries in the email", () => {
+    const email = buildHospitalOpinionEmail({ ...base, reportSummaries: ["MRI knee (KIMS)"] });
+    assert.ok(email.text.includes("Medical report summary:\n- MRI knee (KIMS)"));
   });
 
   it("works out age from a birth date", () => {

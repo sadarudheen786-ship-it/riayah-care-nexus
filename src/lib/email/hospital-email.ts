@@ -17,6 +17,8 @@ export type HospitalEmailInput = {
   specialty: string | null;
   condition: string | null;
   keyFindings: string[];
+  /** One short line per medical report, e.g. "MRI knee (KIMS, 12 Nov 2026): ...". */
+  reportSummaries?: string[];
   attachmentNames: string[];
   coordinatorNote: string | null;
   senderName: string;
@@ -52,14 +54,79 @@ export function ageFromBirthDate(dateOfBirth: string | null, now = new Date()): 
 }
 
 export function hospitalOpinionSubject(
-  input: Pick<HospitalEmailInput, "leadId" | "specialty" | "condition">,
+  input: Pick<HospitalEmailInput, "leadId" | "specialty" | "condition"> & {
+    patientName?: string | null;
+  },
 ): string {
   const parts = ["Medical opinion request", input.leadId];
+  const name = oneLine(input.patientName, 50);
+  if (name) parts.push(name);
   const specialty = oneLine(input.specialty, 40);
   const condition = oneLine(input.condition, 60);
   if (specialty) parts.push(specialty);
   if (condition) parts.push(condition);
   return parts.join(" – ");
+}
+
+/**
+ * A short written summary of the patient for the hospital, built only from
+ * what is recorded (no AI, so nothing is invented).
+ */
+export function buildPatientSummary(
+  input: Pick<
+    HospitalEmailInput,
+    | "patientName"
+    | "age"
+    | "gender"
+    | "nationality"
+    | "countryOfResidence"
+    | "specialty"
+    | "condition"
+    | "keyFindings"
+  >,
+): string {
+  const name = input.patientName?.trim() || "The patient";
+  const gender = input.gender?.trim().toLowerCase();
+  const genderWord =
+    gender === "male" || gender === "m"
+      ? "male"
+      : gender === "female" || gender === "f"
+        ? "female"
+        : null;
+  const who = [
+    input.age !== null ? `${input.age}-year-old` : null,
+    genderWord,
+    input.nationality?.trim() || null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  let first = name;
+  if (who) first += `, a ${who}${genderWord || input.nationality ? "" : " patient"},`;
+
+  const condition = input.condition?.trim().replace(/[.\s]+$/, "");
+  const sentences: string[] = [];
+  sentences.push(
+    condition
+      ? `${first} has been referred to us with ${condition.charAt(0).toLowerCase()}${condition.slice(1)}.`
+      : `${first} has shared medical reports with us for review.`,
+  );
+  const findings = input.keyFindings.map((f) => f.trim().replace(/[.\s]+$/, "")).filter(Boolean);
+  if (findings.length) {
+    const shown = findings.slice(0, 4);
+    sentences.push(
+      `The reports show ${shown.join("; ")}${findings.length > shown.length ? ", among other findings" : ""}.`,
+    );
+  }
+  const specialty = input.specialty?.trim();
+  sentences.push(
+    specialty
+      ? `The patient is seeking ${/^[aeiou]/i.test(specialty) ? "an" : "a"} ${specialty.toLowerCase()} opinion and treatment in Kerala.`
+      : "The patient is seeking a specialist opinion and treatment in Kerala.",
+  );
+  return sentences
+    .join(" ")
+    .replace(/\s+,/g, ",")
+    .replace(/\s{2,}/g, " ");
 }
 
 export function buildHospitalOpinionEmail(input: HospitalEmailInput): BuiltEmail {
@@ -70,10 +137,13 @@ export function buildHospitalOpinionEmail(input: HospitalEmailInput): BuiltEmail
     ["Age", input.age !== null ? String(input.age) : "Not stated yet"],
     ["Gender", input.gender?.trim() || "Not stated yet"],
     ["Nationality", input.nationality?.trim() || "Not stated yet"],
-    ["Country of residence", input.countryOfResidence?.trim() || "Not stated yet"],
     ["Specialty", input.specialty?.trim() || "Not stated yet"],
   ];
-  const condition = input.condition?.trim() || "Please see the attached reports.";
+  const summary = buildPatientSummary(input);
+  const reports = (input.reportSummaries ?? [])
+    .map((r) => r.trim())
+    .filter(Boolean)
+    .slice(0, 6);
   const findings = input.keyFindings
     .map((f) => f.trim())
     .filter(Boolean)
@@ -98,7 +168,9 @@ export function buildHospitalOpinionEmail(input: HospitalEmailInput): BuiltEmail
     "",
     ...rows.map(([k, v]) => `${k}: ${v}`),
     "",
-    `Condition: ${condition}`,
+    "Patient summary:",
+    summary,
+    ...(reports.length ? ["", "Medical report summary:", ...reports.map((r) => `- ${r}`)] : []),
     ...(findings.length ? ["", "Key findings:", ...findings.map((f) => `- ${f}`)] : []),
     ...(note ? ["", `Note from our coordinator: ${note}`] : []),
     "",
@@ -122,8 +194,9 @@ export function buildHospitalOpinionEmail(input: HospitalEmailInput): BuiltEmail
 <table style="border-collapse:collapse;width:100%;margin:12px 0;">
 ${rows.map(([k, v]) => `<tr><td ${cell}><strong>${escapeHtml(k)}</strong></td><td ${cell}>${escapeHtml(v)}</td></tr>`).join("\n")}
 </table>
-<p style="font-size:15px;margin:16px 0 4px;"><strong>Condition</strong></p>
-<p style="font-size:14px;margin:0;">${escapeHtml(condition)}</p>
+<p style="font-size:15px;margin:16px 0 4px;"><strong>Patient summary</strong></p>
+<p style="font-size:14px;margin:0;line-height:1.5;">${escapeHtml(summary)}</p>
+${reports.length ? `<p style="font-size:15px;margin:16px 0 4px;"><strong>Medical report summary</strong></p><ul style="font-size:14px;margin:0;padding-left:20px;">${reports.map((r) => `<li>${escapeHtml(r)}</li>`).join("")}</ul>` : ""}
 ${findings.length ? `<p style="font-size:15px;margin:16px 0 4px;"><strong>Key findings</strong></p><ul style="font-size:14px;margin:0;padding-left:20px;">${findings.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}</ul>` : ""}
 ${note ? `<p style="font-size:15px;margin:16px 0 4px;"><strong>Note from our coordinator</strong></p><p style="font-size:14px;margin:0;">${escapeHtml(note)}</p>` : ""}
 <p style="font-size:14px;margin:16px 0;color:#374151;">${escapeHtml(attachments)}</p>
@@ -161,4 +234,54 @@ export function buildHospitalReminderEmail(params: {
 <p>Thank you,<br>${escapeHtml(params.senderName)}<br>RiayahCare</p>
 </body></html>`;
   return { subject, html, text };
+}
+
+export type ReportExtractionLike = {
+  diagnosis?: string | null;
+  condition_summary?: string | null;
+  report_date?: string | null;
+  hospital_or_lab?: string | null;
+  key_findings?: string[] | null;
+  contains_medical_information?: boolean | null;
+};
+
+/**
+ * Turns the AI readings of a lead's medical reports (newest first) into short
+ * report lines, merged key findings and the most recent stated diagnosis.
+ */
+export function summarizeReports(items: ReportExtractionLike[]): {
+  lines: string[];
+  findings: string[];
+  diagnosis: string | null;
+} {
+  const usable = items.filter((i) => i.contains_medical_information !== false);
+  const lines: string[] = [];
+  const findings: string[] = [];
+  const seenLines = new Set<string>();
+  const seenFindings = new Set<string>();
+  let diagnosis: string | null = null;
+  for (const item of usable) {
+    const summary = (item.condition_summary ?? item.diagnosis ?? "").replace(/\s+/g, " ").trim();
+    if (!diagnosis && item.diagnosis?.trim()) diagnosis = item.diagnosis.trim();
+    if (summary) {
+      const where = [item.hospital_or_lab?.trim(), item.report_date?.trim()]
+        .filter(Boolean)
+        .join(", ");
+      const line = where ? `${summary} (${where})` : summary;
+      const key = line.toLowerCase();
+      if (!seenLines.has(key)) {
+        seenLines.add(key);
+        lines.push(line);
+      }
+    }
+    for (const f of item.key_findings ?? []) {
+      const text = f.replace(/\s+/g, " ").trim();
+      const key = text.toLowerCase();
+      if (text && !seenFindings.has(key)) {
+        seenFindings.add(key);
+        findings.push(text);
+      }
+    }
+  }
+  return { lines: lines.slice(0, 6), findings: findings.slice(0, 12), diagnosis };
 }

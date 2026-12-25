@@ -15,6 +15,8 @@ import {
   ageFromBirthDate,
   buildHospitalOpinionEmail,
   buildHospitalReminderEmail,
+  summarizeReports,
+  type ReportExtractionLike,
 } from "@/lib/email/hospital-email";
 import {
   sendEmail,
@@ -75,7 +77,19 @@ async function caseEmailContext(admin: Admin, caseId: string) {
     country_of_residence: string | null;
   } | null;
 
-  return { caseRow, brief, person };
+  // The AI readings of the patient's medical reports (not messages or voice notes).
+  const { data: extractions } = await admin
+    .from("document_extractions")
+    .select("extraction, created_at")
+    .eq("case_id", caseId)
+    .eq("detected_document_type", "medical_report")
+    .order("created_at", { ascending: false })
+    .limit(8);
+  const reports = summarizeReports(
+    (extractions ?? []).map((row) => (row.extraction ?? {}) as ReportExtractionLike),
+  );
+
+  return { caseRow, brief, person, reports };
 }
 
 async function caseAttachments(admin: Admin, caseId: string) {
@@ -123,12 +137,15 @@ export async function sendHospitalOpinionRequests(
   const targets = (hospitals ?? []).filter((h) => h.email?.trim());
   if (!targets.length) throw new Error("None of the chosen hospitals has an email address yet.");
 
-  const { caseRow, brief, person } = await caseEmailContext(admin, params.caseId);
+  const { caseRow, brief, person, reports } = await caseEmailContext(admin, params.caseId);
   const { files, names } = await caseAttachments(admin, params.caseId);
   const leadId = leadDisplayId(caseRow.case_number, caseRow.id);
   const patientName =
     [person?.first_name, person?.last_name].filter((p) => p && p.trim()).join(" ") || null;
   const senderName = senderDisplayName();
+  // The brief's placeholder ("No medical summary could be read…") is not a condition.
+  const briefSummary =
+    brief?.summary && !/^no medical summary/i.test(brief.summary.trim()) ? brief.summary : null;
 
   const sent: string[] = [];
   const failed: Array<{ hospital: string; message: string }> = [];
@@ -143,8 +160,9 @@ export async function sendHospitalOpinionRequests(
       nationality: person?.nationality ?? null,
       countryOfResidence: person?.country_of_residence ?? null,
       specialty: caseRow.specialty ?? brief?.likely_specialty ?? null,
-      condition: caseRow.diagnosis ?? brief?.summary ?? null,
-      keyFindings: brief?.key_findings ?? [],
+      condition: caseRow.diagnosis ?? reports.diagnosis ?? reports.lines[0] ?? briefSummary ?? null,
+      keyFindings: reports.findings.length ? reports.findings : (brief?.key_findings ?? []),
+      reportSummaries: reports.lines,
       attachmentNames: names,
       coordinatorNote: params.note,
       senderName,
