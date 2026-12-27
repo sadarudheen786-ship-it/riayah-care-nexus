@@ -1,4 +1,4 @@
-import { COMPANY_CONTACT } from "@/lib/company-links";
+import { COMPANY_CONTACT, QUOTATION_PREPARED_BY } from "@/lib/company-links";
 import type { Quotation, QuotationHospital, QuotationLanguage } from "@/lib/quotation";
 
 /**
@@ -196,7 +196,7 @@ export function sampleQuotation(
   return {
     number: "Q-RC-2026-0001",
     primaryLanguage,
-    preparedBy: { name: { en: "Sadarudheen Anwar", ar: "صدر الدين أنور" } },
+    preparedBy: { name: QUOTATION_PREPARED_BY },
     issuedOn: "2026-12-27",
     validUntil: "2027-01-26",
     patient: {

@@ -20,6 +20,9 @@ export const COMPANY_CONTACT = {
   website: "www.riayahcare.com",
 };
 
+/** Who greets the patient on a new quotation. Staff can change it on each one. */
+export const QUOTATION_PREPARED_BY = { en: "Sadarudheen Anwar", ar: "صدر الدين أنور" };
+
 /** "https://www.instagram.com/name/?x=1" as "instagram.com/name", readable on paper. */
 export function shortLink(url: string): string {
   const { hostname, pathname } = new URL(url);

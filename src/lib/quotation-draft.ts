@@ -7,13 +7,21 @@
  */
 
 import { z } from "zod";
-import { COMPANY_CONTACT } from "./company-links";
-import type { Bilingual, Quotation, QuotationCurrency, QuotationPrice } from "./quotation";
+import { COMPANY_CONTACT, QUOTATION_PREPARED_BY } from "./company-links";
+import {
+  hasText,
+  type Bilingual,
+  type Quotation,
+  type QuotationCurrency,
+  type QuotationPrice,
+} from "./quotation";
 
 const line = z.string().max(300);
 const paragraph = z.string().max(1500);
 const bilingual = z.object({ en: line, ar: line });
 const bilingualLong = z.object({ en: paragraph, ar: paragraph });
+/** For fields added later: quotations saved before them read as not filled in. */
+const addedLater = bilingual.default({ en: "", ar: "" });
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 /** Whole numbers only, because the document shows no decimals. 0 means not filled in. */
 const amount = z.number().int().min(0).max(100_000_000);
@@ -72,10 +80,15 @@ const draftHospital = z.object({
   treatmentCost: price,
   inclusions: z.array(bilingual).max(20),
   exclusions: z.array(bilingual).max(20),
+  extraStay: addedLater,
+  paymentPolicy: addedLater,
   notes: z.array(bilingual).max(10),
 });
 
 export const quotationDraftSchema = z.object({
+  /** Quotations saved before this choice existed were English first. */
+  primaryLanguage: z.enum(["ar", "en"]).default("en"),
+  preparedBy: addedLater,
   issuedOn: isoDate,
   validUntil: isoDate,
   patient: z.object({ name: bilingual, country: bilingual, condition: bilingual }),
@@ -136,6 +149,9 @@ export function newDraft(
   const known = COUNTRIES[country];
   const currency = known?.currency ?? "OMR";
   return {
+    // Every country in the list speaks Arabic.
+    primaryLanguage: known ? "ar" : "en",
+    preparedBy: { ...QUOTATION_PREPARED_BY },
     issuedOn: today,
     validUntil: addDays(today, 30),
     patient: {
@@ -150,9 +166,9 @@ export function newDraft(
 }
 
 /**
- * A hospital as it is added to a quotation: its profile, plus the doctor and
- * the included and excluded items of an earlier quotation from that hospital.
- * Prices, stays, the plan and notes belong to one patient and are never copied.
+ * A hospital as it is added to a quotation: its profile, plus the doctor, the
+ * payment policy and the included and excluded items of an earlier quotation
+ * from that hospital. Prices (also of extra days), stays, the plan and notes belong to one patient and are never copied.
  */
 export function newDraftHospital(
   profile: {
@@ -189,6 +205,8 @@ export function newDraftHospital(
     treatmentCost: { kind: "range", low: 0, high: 0 },
     inclusions: earlier?.inclusions ?? [],
     exclusions: earlier?.exclusions ?? DEFAULT_EXCLUSIONS,
+    extraStay: blank(),
+    paymentPolicy: earlier?.paymentPolicy ?? blank(),
     notes: DEFAULT_NOTES,
   };
 }
@@ -215,6 +233,7 @@ function dayGaps(label: string, { low, high }: { low: number; high?: number }): 
 /** What still has to be filled in before the quotation may go to a patient. */
 export function missingItems(draft: QuotationDraft): string[] {
   const gaps = [
+    ...textGaps("Prepared by", draft.preparedBy, true),
     ...textGaps("Patient name", draft.patient.name),
     ...textGaps("Country", draft.patient.country),
     ...textGaps("Condition", draft.patient.condition),
@@ -237,6 +256,8 @@ export function missingItems(draft: QuotationDraft): string[] {
       ...dayGaps("stay in India", h.stayInIndia),
       ...priceGaps("evaluation cost", h.evaluationCost),
       ...priceGaps("treatment cost", h.treatmentCost),
+      ...textGaps("extra stay", h.extraStay, true),
+      ...textGaps("deposit and payment", h.paymentPolicy, true),
       ...(h.inclusions.length ? [] : ["at least one included item"]),
       ...(
         [
@@ -265,8 +286,7 @@ export function toQuotation(
   return {
     ...draft,
     number,
-    // Not in the form yet, so real quotations keep English first.
-    primaryLanguage: "en",
+    preparedBy: hasText(draft.preparedBy) ? { name: draft.preparedBy } : undefined,
     contact: COMPANY_CONTACT,
     hospitals: draft.hospitals.map((hospital) => {
       const photo = photos[hospital.id];

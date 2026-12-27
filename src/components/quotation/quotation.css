@@ -434,8 +434,7 @@
 /* ---------- cover ---------- */
 
 .qd-note {
-  display: grid;
-  grid-template-columns: auto 1fr;
+  display: flex;
   align-items: center;
   gap: 1em;
   padding: 0.5em 1em;
@@ -443,8 +442,14 @@
   background: var(--qd-cream);
 }
 
+.qd-note-text {
+  flex: 1;
+  min-width: 0;
+}
+
 .qd-avatar {
   display: grid;
+  flex: none;
   place-items: center;
   width: 4.6em;
   height: 4.6em;

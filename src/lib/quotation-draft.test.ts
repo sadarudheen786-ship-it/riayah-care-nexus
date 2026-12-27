@@ -52,9 +52,30 @@ describe("quotation draft", () => {
     );
     assert.equal(draft.patient.country.ar, "المملكة العربية السعودية");
     assert.equal(draft.currency, "SAR");
+    assert.equal(draft.primaryLanguage, "ar");
+    assert.ok(draft.preparedBy.en && draft.preparedBy.ar);
     assert.equal(draft.exchangeRate.usdPerUnit, 0.2667);
     assert.equal(draft.validUntil, "2027-01-26");
     assert.ok(quotationDraftSchema.safeParse(draft).success);
+  });
+
+  it("starts English first for a country outside the list", () => {
+    const draft = newDraft({ name: null, country: "Germany", condition: null }, "2026-12-27");
+    assert.equal(draft.primaryLanguage, "en");
+  });
+
+  it("still opens a quotation saved before the newer fields, unchanged for the patient", () => {
+    const { primaryLanguage: _p, preparedBy: _b, hospitals, ...rest } = complete();
+    const old = {
+      ...rest,
+      hospitals: hospitals.map(({ extraStay: _e, paymentPolicy: _m, ...h }) => h),
+    };
+    const draft = quotationDraftSchema.parse(old);
+    assert.deepEqual(missingItems(draft), []);
+    const quotation = toQuotation(draft, "Q-RC-2026-0001", {});
+    assert.equal(quotation.primaryLanguage, "en");
+    assert.equal(quotation.preparedBy, undefined);
+    assert.deepEqual(quotation.hospitals[0].extraStay, { en: "", ar: "" });
   });
 
   it("adds days across a year end", () => {
@@ -62,7 +83,14 @@ describe("quotation draft", () => {
   });
 
   it("reuses doctor and inclusions of an earlier quotation, never the patient's part", () => {
-    const next = newDraftHospital(PROFILE, { ...filled(), notes: [both("About one patient")] });
+    const next = newDraftHospital(PROFILE, {
+      ...filled(),
+      notes: [both("About one patient")],
+      extraStay: both("USD 50 per day"),
+      paymentPolicy: both("30% deposit"),
+    });
+    assert.deepEqual(next.paymentPolicy, both("30% deposit"));
+    assert.equal(next.extraStay.en, "");
     assert.equal(next.doctor.name.en, "Dr. Sample");
     assert.deepEqual(next.inclusions, [both("Consultation")]);
     assert.equal(next.treatmentPlan.en, "");
@@ -93,11 +121,13 @@ describe("missingItems", () => {
     draft.exchangeRate.usdPerUnit = 0;
     draft.hospitals[0].treatmentCost = { kind: "range", low: 300, high: 200 };
     draft.hospitals[0].about = { en: "Only English", ar: "" };
+    draft.hospitals[0].extraStay = { en: "USD 50 per day", ar: "" };
     assert.deepEqual(missingItems(draft), [
       "Patient name (Arabic)",
       "Exchange rate",
       "Hospital 1: about (Arabic)",
       'Hospital 1: treatment cost: "from" is higher than "to"',
+      "Hospital 1: extra stay (Arabic)",
     ]);
   });
 
@@ -114,6 +144,8 @@ describe("toQuotation", () => {
     });
     assert.equal(quotation.hospitals[0].photoUrl, "https://example.com/a.jpg");
     assert.equal(quotation.isSample, undefined);
+    assert.equal(quotation.primaryLanguage, "ar");
+    assert.ok(quotation.preparedBy?.name.ar);
     assert.equal(quotation.number, "Q-RC-2026-0002");
   });
 });

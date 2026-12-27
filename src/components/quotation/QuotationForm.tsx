@@ -14,7 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { listHospitalProfiles } from "@/lib/hospitals.functions";
-import type { QuotationCurrency } from "@/lib/quotation";
+import type { QuotationCurrency, QuotationLanguage } from "@/lib/quotation";
 import {
   USD_PER_UNIT,
   type DraftHospital,
@@ -51,6 +51,35 @@ export function QuotationForm({
 
   return (
     <div className="space-y-6">
+      <FormSection
+        title="Language and greeting"
+        hint="Both languages always show. The first one leads on every line."
+      >
+        <div className="max-w-64 space-y-1.5">
+          <Label>First language</Label>
+          <Select
+            value={draft.primaryLanguage}
+            onValueChange={(value) => patch({ primaryLanguage: value as QuotationLanguage })}
+          >
+            <SelectTrigger aria-label="First language">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ar">Arabic first</SelectItem>
+              <SelectItem value="en">English first</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <BilingualField
+          label="Prepared by"
+          value={draft.preparedBy}
+          onChange={(preparedBy) => patch({ preparedBy })}
+        />
+        <p className="text-sm text-muted-foreground">
+          The cover greets the patient from this person. Leave both boxes empty for no greeting.
+        </p>
+      </FormSection>
+
       <FormSection title="Patient">
         <BilingualField
           label="Name"
@@ -205,7 +234,7 @@ function AddHospital({
   return (
     <FormSection
       title="Add a hospital"
-      hint="Up to three. Its details come from the hospital's profile; the doctor and included items from its last quotation."
+      hint="Up to three. Its details come from the hospital's profile; the doctor, payment policy and included items from its last quotation."
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-64">
@@ -295,6 +324,17 @@ function HospitalSection({
           onChange={(stayInIndia) => onChange({ stayInIndia })}
         />
       </div>
+
+      <BilingualField
+        label="Extra stay (optional)"
+        value={hospital.extraStay}
+        onChange={(extraStay) => onChange({ extraStay })}
+      />
+      <BilingualField
+        label="Deposit and payment (optional)"
+        value={hospital.paymentPolicy}
+        onChange={(paymentPolicy) => onChange({ paymentPolicy })}
+      />
 
       <h3 className="border-t border-border pt-4 text-sm font-semibold">Doctor</h3>
       <BilingualField label="Name" value={doctor.name} onChange={(name) => patchDoctor({ name })} />

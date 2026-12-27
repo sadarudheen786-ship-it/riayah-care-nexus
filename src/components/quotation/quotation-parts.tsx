@@ -189,13 +189,16 @@ export function PersonalNote({ quotation }: { quotation: Quotation }) {
   if (!preparedBy) return null;
   return (
     <div className="qd-note">
-      <span className="qd-avatar">
-        {preparedBy.photoUrl ? (
-          <img src={preparedBy.photoUrl} alt={preparedBy.name.en} />
-        ) : (
-          <UserRound aria-hidden />
-        )}
-      </span>
+      {/* The empty photo place is for the sample only; a patient never sees it. */}
+      {preparedBy.photoUrl || quotation.isSample ? (
+        <span className="qd-avatar">
+          {preparedBy.photoUrl ? (
+            <img src={preparedBy.photoUrl} alt={preparedBy.name.en} />
+          ) : (
+            <UserRound aria-hidden />
+          )}
+        </span>
+      ) : null}
       <div className="qd-note-text">
         <Both text={greeting(patient.name)} layout="sides" className="qd-greeting" />
         <Both
