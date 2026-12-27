@@ -136,7 +136,7 @@ function Dashboard() {
             tone="info"
           />
         </Link>
-        <Link to="/hospital-opinions" className={CARD_LINK}>
+        <Link to="/leads" search={{ filter: "with_hospital" }} className={CARD_LINK}>
           <StatCard
             label="Opinions Pending"
             value={num(k?.opinionsPending)}

@@ -14,6 +14,7 @@ export const LEAD_FILTERS = {
   new_today: "New today",
   uncontacted: "Uncontacted",
   reports_pending: "Reports pending",
+  with_hospital: "Waiting for a hospital",
   medical_review: "Medical review",
   opinion_pending: "Opinion pending",
   plan_received: "Hospital plan received",
@@ -41,28 +42,57 @@ export type LeadFacts = {
   coordinatorId: string | null;
   /** A message to the patient exists. */
   isContacted: boolean;
-  documentsCount: number;
+  /** A medical report from the patient is there (see isReportDocument, isReportReading). */
+  hasReport: boolean;
   /** With a hospital for more than 24 hours without a plan. */
   opinionOverdue: boolean;
   isPossibleDuplicate: boolean;
   hasConflicts: boolean;
 };
 
+/**
+ * Whether a stored file, or an AI reading, is a medical report: the same rule as the
+ * proof for "Reports received" in migration 0019. Every WhatsApp photo is first filed
+ * as a report; those count once the AI read one in it.
+ */
+export const isReportDocument = (file: {
+  document_type: string;
+  uploaded_by: string | null;
+  notes: string | null;
+}) =>
+  file.document_type === "medical_report" &&
+  (file.uploaded_by !== null || file.notes !== "Received on WhatsApp.");
+
+/** For a completed reading. */
+export const isReportReading = (reading: {
+  processor_key: string;
+  detected_document_type: string | null;
+  is_medical: string | null;
+}) =>
+  reading.processor_key !== "whatsapp_report_reader" ||
+  (reading.detected_document_type === "medical_report" && reading.is_medical === "true");
+
 export const isLostStatus = (status: string) => status === "lost" || status === "cancelled";
 
-/** Every filter this lead belongs to. */
+/**
+ * Every filter this lead belongs to. A card about a step counts only open leads at
+ * that step: what an earlier step lacks (no report, no message) is no longer a job
+ * once the lead is past it.
+ */
 export function leadFilters(lead: LeadFacts, now = new Date()): LeadFilter[] {
   const isLost = isLostStatus(lead.status);
   const phase = classifyCase(lead.status, lead.workflowStage);
-  const isWithHospital = !isLost && WITH_HOSPITAL.has(lead.workflowStage);
-  const at = (...stages: string[]) => !isLost && stages.includes(lead.workflowStage);
+  const isOpen = isOpenLead(lead.status, lead.workflowStage);
+  const isWithHospital = isOpen && WITH_HOSPITAL.has(lead.workflowStage);
+  const at = (...stages: string[]) => isOpen && stages.includes(lead.workflowStage);
   const today = indiaDayRange(now);
   const created = new Date(lead.createdAt).toISOString();
   const rules: Record<LeadFilter, boolean> = {
     all: true,
     new_today: created >= today.start && created < today.end,
-    uncontacted: !isLost && !lead.isContacted,
-    reports_pending: !isLost && lead.documentsCount === 0,
+    uncontacted: at("lead_captured") && !lead.isContacted,
+    reports_pending: at("lead_captured", "reports_requested") && !lead.hasReport,
+    with_hospital: isWithHospital,
     medical_review: isWithHospital && !lead.opinionOverdue,
     opinion_pending: isWithHospital && lead.opinionOverdue,
     plan_received: at("hospital_opinion_received", "quotation_prepared"),
@@ -70,7 +100,7 @@ export function leadFilters(lead: LeadFacts, now = new Date()): LeadFilter[] {
     converted: !isLost && stageIndex(lead.workflowStage) >= stageIndex("confirmed"),
     lost: isLost,
     // The same leads as "… leads have no coordinator" in the daily brief.
-    unassigned: isOpenLead(lead.status, lead.workflowStage) && !lead.coordinatorId,
+    unassigned: isOpen && !lead.coordinatorId,
     duplicates: lead.isPossibleDuplicate,
     conflicts: lead.hasConflicts,
     active_leads: phase === "lead",

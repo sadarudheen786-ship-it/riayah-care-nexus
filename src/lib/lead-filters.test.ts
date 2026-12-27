@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import { needsActionItems, replyState } from "./command-center";
 import {
   LEAD_FILTERS,
+  isReportDocument,
+  isReportReading,
   leadCounts,
   leadFilters,
   leadsFor,
@@ -21,7 +23,7 @@ const facts = (over: Partial<LeadFacts> = {}): LeadFacts => ({
   createdAt: "2026-03-01T00:00:00Z",
   coordinatorId: "u1",
   isContacted: true,
-  documentsCount: 1,
+  hasReport: true,
   opinionOverdue: false,
   isPossibleDuplicate: false,
   hasConflicts: false,
@@ -45,7 +47,7 @@ describe("count cards", () => {
               status,
               coordinatorId: yes ? "u1" : null,
               isContacted: yes,
-              documentsCount: yes ? 2 : 0,
+              hasReport: yes,
               opinionOverdue: !yes,
               isPossibleDuplicate: yes,
               hasConflicts: !yes,
@@ -66,19 +68,97 @@ describe("count cards", () => {
     const only = (over: Partial<LeadFacts>) =>
       leadFilters(facts(over), now).filter((f) => f !== "all" && !f.startsWith("active_"));
     assert.deepEqual(only({}), []);
-    assert.deepEqual(only({ isContacted: false, documentsCount: 0, coordinatorId: null }), [
-      "uncontacted",
-      "reports_pending",
-      "unassigned",
+    assert.deepEqual(
+      only({
+        workflowStage: "lead_captured",
+        isContacted: false,
+        hasReport: false,
+        coordinatorId: null,
+      }),
+      ["uncontacted", "reports_pending", "unassigned"],
+    );
+    assert.deepEqual(only({ workflowStage: "medical_review" }), [
+      "with_hospital",
+      "medical_review",
     ]);
-    assert.deepEqual(only({ workflowStage: "medical_review" }), ["medical_review"]);
     assert.deepEqual(only({ workflowStage: "medical_review", opinionOverdue: true }), [
+      "with_hospital",
       "opinion_pending",
     ]);
     assert.deepEqual(only({ workflowStage: "hospital_opinion_received" }), ["plan_received"]);
     assert.deepEqual(only({ workflowStage: "patient_decision" }), ["quotation_sent"]);
     assert.deepEqual(only({ workflowStage: "travel_booking" }), ["converted"]);
     assert.deepEqual(only({ status: "lost", isContacted: false, coordinatorId: null }), ["lost"]);
+  });
+
+  it("count a lead only at the stages the card is about, whatever it lacks", () => {
+    // The worst case at every stage: no report, no message, hospital late, nobody assigned.
+    const stagesOf = (filter: LeadFilter, over: Partial<LeadFacts> = {}) =>
+      STAGE_ORDER.filter((workflowStage) =>
+        leadFilters(
+          facts({
+            workflowStage,
+            hasReport: false,
+            isContacted: false,
+            coordinatorId: null,
+            opinionOverdue: true,
+            ...over,
+          }),
+          now,
+        ).includes(filter),
+      );
+    const withHospital = ["medical_review", "hospital_shortlist", "hospital_opinion_requested"];
+    assert.deepEqual(stagesOf("uncontacted"), ["lead_captured"]);
+    assert.deepEqual(stagesOf("reports_pending"), ["lead_captured", "reports_requested"]);
+    assert.deepEqual(stagesOf("reports_pending", { hasReport: true }), []);
+    assert.deepEqual(stagesOf("with_hospital"), withHospital);
+    assert.deepEqual(stagesOf("opinion_pending"), withHospital);
+    assert.deepEqual(stagesOf("medical_review", { opinionOverdue: false }), withHospital);
+    assert.deepEqual(stagesOf("plan_received"), [
+      "hospital_opinion_received",
+      "quotation_prepared",
+    ]);
+    assert.deepEqual(stagesOf("quotation_sent"), ["quotation_sent", "patient_decision"]);
+    assert.deepEqual(stagesOf("converted"), STAGE_ORDER.slice(STAGE_ORDER.indexOf("confirmed")));
+    assert.deepEqual(stagesOf("unassigned"), STAGE_ORDER.slice(0, -1));
+    for (const status of ["lost", "cancelled", "completed"]) {
+      for (const filter of ["uncontacted", "reports_pending", "with_hospital"] as const) {
+        assert.deepEqual(stagesOf(filter, { status }), [], `${filter} ${status}`);
+      }
+    }
+  });
+
+  it("leave late leads without a document out of Reports pending, in the number and the list", () => {
+    const leads = [
+      row("new", { workflowStage: "lead_captured", hasReport: false }),
+      row("asked", { workflowStage: "reports_requested", hasReport: false }),
+      row("has report", { workflowStage: "reports_requested" }),
+      row("received", { workflowStage: "reports_received", hasReport: false }),
+      row("quoted", { workflowStage: "quotation_sent", hasReport: false }),
+      row("confirmed", { workflowStage: "confirmed", hasReport: false }),
+    ];
+    assert.deepEqual(
+      leadsFor(leads, "reports_pending").map((l) => l.id),
+      ["new", "asked"],
+    );
+    assert.equal(leadCounts(leads).reports_pending, 2);
+  });
+
+  it("take only a real medical report as a report", () => {
+    const file = { document_type: "medical_report", uploaded_by: null, notes: null };
+    assert.equal(isReportDocument(file), true);
+    assert.equal(isReportDocument({ ...file, document_type: "passport" }), false);
+    const photo = { ...file, notes: "Received on WhatsApp." };
+    assert.equal(isReportDocument(photo), false);
+    assert.equal(isReportDocument({ ...photo, uploaded_by: "u1" }), true);
+    const reading = {
+      processor_key: "whatsapp_report_reader",
+      detected_document_type: "medical_report",
+      is_medical: "true",
+    };
+    assert.equal(isReportReading(reading), true);
+    assert.equal(isReportReading({ ...reading, is_medical: "false" }), false);
+    assert.equal(isReportReading({ ...reading, processor_key: "lab_report" }), true);
   });
 
   it("count today by the day in India", () => {

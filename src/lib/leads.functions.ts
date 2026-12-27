@@ -15,7 +15,13 @@ import { isMissingSchemaError } from "./hospital-profile";
 import { sortLeadsByAiBrief, type AiBriefSeriousness, type AiBriefTemperature } from "./intake/n8n";
 import { isAttachmentStored, type AttachmentStatusFields } from "./whatsapp/attachment-status";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
-import { leadCounts, leadFilters, type LeadFilter } from "./lead-filters";
+import {
+  isReportDocument,
+  isReportReading,
+  leadCounts,
+  leadFilters,
+  type LeadFilter,
+} from "./lead-filters";
 import {
   LOST_REASONS,
   STAGE_ORDER,
@@ -81,6 +87,8 @@ export function funnelStageFor(
   return mapped;
 }
 
+type ReportReading = Parameters<typeof isReportReading>[0] & { case_id: string | null };
+
 export type LeadRow = {
   caseId: string;
   /** Lead ID staff quote: the case number, or a short code from the case id. */
@@ -111,7 +119,6 @@ export type LeadRow = {
   createdAt: string;
   lastContactAt: string | null;
   hasConflicts: boolean;
-  documentsCount: number;
   /** When the report was last sent to a hospital (moved to Medical review), if known. */
   sentToHospitalAt: string | null;
   /** With a hospital for more than 24 hours without a plan. */
@@ -156,7 +163,7 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
 
     const caseIds = (cases ?? []).map((c) => c.id);
 
-    const [triage, comms, leadMessages, facts, docs, intake, identity, latestBriefs] =
+    const [triage, comms, leadMessages, facts, docs, readings, intake, identity, latestBriefs] =
       await Promise.all([
         caseIds.length
           ? supabase
@@ -168,7 +175,7 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
         caseIds.length
           ? supabase
               .from("communications")
-              .select("case_id, channel, occurred_at, direction")
+              .select("case_id, channel, provider, occurred_at, direction")
               .in("case_id", caseIds)
               .is("deleted_at", null)
               .order("occurred_at", { ascending: false })
@@ -190,9 +197,18 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
         caseIds.length
           ? supabase
               .from("documents")
-              .select("case_id")
+              .select("case_id, document_type, uploaded_by, notes")
               .in("case_id", caseIds)
               .is("deleted_at", null)
+          : Promise.resolve({ data: [], error: null }),
+        caseIds.length
+          ? supabase
+              .from("document_extractions")
+              .select(
+                "case_id, processor_key, detected_document_type, is_medical:extraction->>contains_medical_information",
+              )
+              .in("case_id", caseIds)
+              .eq("status", "completed")
           : Promise.resolve({ data: [], error: null }),
         supabase
           .from("lead_intake_events")
@@ -235,7 +251,10 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
     for (const comm of comms.data ?? []) {
       if (!comm.case_id) continue;
       if (!lastContact.has(comm.case_id)) lastContact.set(comm.case_id, comm.occurred_at);
-      if (comm.channel !== "email" || comm.direction === "outgoing") {
+      // Emails with hospitals are not messages with the patient.
+      const isWithPatient =
+        comm.direction === "outgoing" ? comm.provider !== "resend" : comm.channel !== "email";
+      if (isWithPatient) {
         addToChat(comm.case_id, comm.direction, comm.occurred_at);
       }
     }
@@ -249,10 +268,12 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
     const duplicates = new Set((identity.data ?? []).map((match) => match.new_person_id));
     const conflictCases = new Set((facts.data ?? []).map((f) => f.case_id ?? ""));
     const aiBriefByCase = new Map((latestBriefs.data ?? []).map((brief) => [brief.lead_id, brief]));
-    const docCount = new Map<string, number>();
-    for (const doc of docs.data ?? []) {
-      if (doc.case_id) docCount.set(doc.case_id, (docCount.get(doc.case_id) ?? 0) + 1);
-    }
+    const withReport = new Set([
+      ...(docs.data ?? []).filter(isReportDocument).map((d) => d.case_id),
+      ...((readings.data ?? []) as unknown as ReportReading[])
+        .filter(isReportReading)
+        .map((r) => r.case_id),
+    ]);
 
     const leads: LeadRow[] = sortLeadsByAiBrief(
       (cases ?? []).map((c) => {
@@ -270,7 +291,6 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
           ? null
           : countryFromPhone(person?.whatsapp_number ?? person?.primary_phone);
         const { isContacted, waitingSince } = replyState(chats.get(c.id) ?? []);
-        const documentsCount = docCount.get(c.id) ?? 0;
         const opinionOverdue =
           WITH_HOSPITAL.has(c.workflow_stage) &&
           c.status !== "lost" &&
@@ -304,7 +324,6 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
           createdAt: c.created_at,
           lastContactAt: lastContact.get(c.id) ?? null,
           hasConflicts: conflictCases.has(c.id),
-          documentsCount,
           sentToHospitalAt: sentToHospital.get(c.id) ?? null,
           opinionOverdue,
           waitingSince,
@@ -314,7 +333,7 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
             createdAt: c.created_at,
             coordinatorId: c.coordinator_id ?? null,
             isContacted,
-            documentsCount,
+            hasReport: withReport.has(c.id),
             opinionOverdue,
             isPossibleDuplicate: duplicates.has(c.person_id),
             hasConflicts: conflictCases.has(c.id),

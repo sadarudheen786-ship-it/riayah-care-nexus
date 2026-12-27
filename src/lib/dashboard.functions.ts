@@ -6,6 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { WITH_HOSPITAL, isOpenLead } from "./command-center";
 import { classifyCase, countPipeline, followUpBucket, type PipelineGroupKey } from "./dashboard";
 
 type PersonJoin = {
@@ -61,7 +62,7 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
     const now = new Date();
     const dayEnd = new Date(data.dayEnd);
 
-    const [cases, opinions, followUps] = await Promise.all([
+    const [cases, followUps] = await Promise.all([
       supabase
         .from("cases")
         .select(
@@ -72,15 +73,6 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
         .is("deleted_at", null)
         .order("created_at", { ascending: false })
         .limit(5000),
-      supabase
-        .from("hospital_opinions")
-        .select("id, cases!inner ( is_demo )", {
-          count: "exact",
-          head: true,
-        })
-        .in("status", ["requested", "in_review"])
-        .is("deleted_at", null)
-        .eq("cases.is_demo", false),
       supabase
         .from("follow_ups")
         .select(
@@ -97,7 +89,6 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
         .limit(500),
     ]);
     if (cases.error) throw cases.error;
-    if (opinions.error) throw opinions.error;
     if (followUps.error) throw followUps.error;
 
     const caseRows = cases.data ?? [];
@@ -143,7 +134,10 @@ export const getDashboardOverview = createServerFn({ method: "GET" })
       kpis: {
         activeLeads,
         activeCases,
-        opinionsPending: opinions.count ?? 0,
+        // The same leads as /leads?filter=with_hospital.
+        opinionsPending: caseRows.filter(
+          (c) => isOpenLead(c.status, c.workflow_stage) && WITH_HOSPITAL.has(c.workflow_stage),
+        ).length,
         followUpsOverdue: dueRows.filter((f) => f.bucket === "overdue").length,
         followUpsDueToday: dueRows.filter((f) => f.bucket === "today").length,
       },
