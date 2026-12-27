@@ -9,7 +9,10 @@ import {
   type QuotationHospital,
   type QuotationPrice,
 } from "@/lib/quotation";
+import { COMPANY_LINKS, shortLink } from "@/lib/company-links";
+import { safeHttpUrl } from "@/lib/hospital-profile";
 import {
+  ABOUT_US,
   DISCLAIMER,
   DOCUMENTS_TO_BRING,
   LABELS,
@@ -128,6 +131,7 @@ function buildSections(quotation: Quotation): Section[] {
         { key: "steps", content: <NextSteps /> },
         { key: "documents", content: <DocumentsToBring /> },
         { key: "payment", content: <PaymentNote /> },
+        { key: "about", content: <AboutUs /> },
         { key: "contact", content: <Contact quotation={quotation} /> },
       ],
     },
@@ -172,7 +176,8 @@ function Page({
         </p>
         <p className="qd-foot-line">
           <span>
-            <strong>RiayahCare</strong> · {quotation.contact.website}
+            <strong>RiayahCare</strong> ·{" "}
+            <a href={`https://${quotation.contact.website}`}>{quotation.contact.website}</a>
           </span>
           <span>
             Page {number} of {total} · <Ar>{`صفحة ${number} من ${total}`}</Ar>
@@ -402,6 +407,7 @@ function Price({ price, quotation }: { price: QuotationPrice; quotation: Quotati
 
 function hospitalBlocks(hospital: QuotationHospital): Block[] {
   const { doctor } = hospital;
+  const pageUrl = safeHttpUrl(hospital.pageUrl);
   return [
     {
       key: "intro",
@@ -413,7 +419,14 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
               <Stacked text={hospital.name} />
             </h2>
             <SideBySide text={hospital.city} className="qd-muted" />
-            <Accreditations items={hospital.accreditations} />
+            <div className="qd-intro-foot">
+              <Accreditations items={hospital.accreditations} />
+              {pageUrl ? (
+                <a href={pageUrl} className="qd-link">
+                  <InlineLabel text={LABELS.hospitalPage} />
+                </a>
+              ) : null}
+            </div>
           </div>
         </div>
       ),
@@ -627,7 +640,48 @@ function PaymentNote() {
   );
 }
 
-function Contact({ quotation: { contact } }: { quotation: Quotation }) {
+function AboutUs() {
+  return (
+    <>
+      <Heading text={LABELS.aboutUs} />
+      <SideBySide text={ABOUT_US} className="qd-prose" />
+      {COMPANY_LINKS.about ? (
+        <a href={COMPANY_LINKS.about} className="qd-link qd-read-more">
+          <InlineLabel text={LABELS.readMore} />
+        </a>
+      ) : null}
+    </>
+  );
+}
+
+const SOCIAL_PAGES = ["instagram", "facebook", "googleBusiness"] as const;
+
+/** RiayahCare's pages to follow. A sample also shows the ones that have no address yet. */
+function SocialPages({ showMissing }: { showMissing: boolean }) {
+  const pages = SOCIAL_PAGES.filter((page) => COMPANY_LINKS[page] || showMissing);
+  if (!pages.length) return null;
+  return (
+    <ul className="qd-contact">
+      {pages.map((page) => {
+        const url = COMPANY_LINKS[page];
+        return (
+          <li key={page}>
+            <InlineLabel text={LABELS[page]} />
+            {url ? (
+              <a href={url} dir="ltr">
+                {shortLink(url)}
+              </a>
+            ) : (
+              <InlineLabel text={LABELS.linkMissing} className="qd-missing" />
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function Contact({ quotation: { contact, isSample = false } }: { quotation: Quotation }) {
   const ways: { label: Bilingual; value: string; href: string }[] = [
     {
       label: LABELS.whatsapp,
@@ -654,6 +708,7 @@ function Contact({ quotation: { contact } }: { quotation: Quotation }) {
           </li>
         ))}
       </ul>
+      <SocialPages showMissing={isSample} />
     </>
   );
 }

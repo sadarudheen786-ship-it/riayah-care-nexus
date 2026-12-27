@@ -416,6 +416,29 @@
   font-weight: 600;
 }
 
+.qd-intro-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1mm 4mm;
+}
+
+/* Underlined, so it is seen as a link in the PDF. */
+.qd-link {
+  color: var(--qd-deep);
+  font-size: 9pt;
+  font-weight: 600;
+  border-bottom: 0.25mm solid var(--qd-gold);
+  line-height: 1.3;
+}
+
+.qd-read-more {
+  display: block;
+  width: fit-content;
+  margin: 1mm auto 0;
+}
+
 .qd-centres {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -469,7 +492,14 @@
   gap: 6mm;
 }
 
+.qd-contact + .qd-contact {
+  margin-top: 2mm;
+  padding-top: 1.5mm;
+  border-top: 0.2mm solid var(--qd-line);
+}
+
 .qd-contact li {
+  flex: 1;
   text-align: center;
 }
 
@@ -478,9 +508,16 @@
   font-size: 8.8pt;
 }
 
+.qd-contact .qd-missing {
+  color: var(--qd-muted);
+}
+
 .qd-contact a {
   display: block;
   font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--qd-gold);
+  text-underline-offset: 0.8mm;
   white-space: nowrap;
 }
 

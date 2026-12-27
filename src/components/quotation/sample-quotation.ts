@@ -20,6 +20,7 @@ const TENTATIVE_NOTE = {
 const HOSPITALS: QuotationHospital[] = [
   {
     id: "sample-1",
+    pageUrl: "https://www.riayahcare.com/en/hospitals",
     name: { en: "Palm Harbour Specialty Hospital", ar: "مستشفى بالم هاربر التخصصي" },
     city: { en: "Kochi, Kerala", ar: "كوتشي، كيرالا" },
     accreditations: ["JCI", "NABH", "NABL"],
@@ -72,6 +73,7 @@ const HOSPITALS: QuotationHospital[] = [
   },
   {
     id: "sample-2",
+    pageUrl: "https://www.riayahcare.com/en/hospitals",
     name: { en: "Silver Lagoon Medical Centre", ar: "مركز سيلفر لاغون الطبي" },
     city: { en: "Kozhikode, Kerala", ar: "كاليكوت، كيرالا" },
     accreditations: ["NABH", "NABL"],
@@ -128,6 +130,7 @@ const HOSPITALS: QuotationHospital[] = [
   },
   {
     id: "sample-3",
+    pageUrl: "https://www.riayahcare.com/en/hospitals",
     name: { en: "Green Cape Institute of Orthopaedics", ar: "معهد غرين كيب لجراحة العظام" },
     city: { en: "Thiruvananthapuram, Kerala", ar: "تريفاندروم، كيرالا" },
     accreditations: ["JCI", "NABH"],

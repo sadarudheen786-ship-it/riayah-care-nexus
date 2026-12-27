@@ -33,6 +33,13 @@ export const LABELS = {
   nextSteps: { en: "Next steps", ar: "الخطوات التالية" },
   documentsToBring: { en: "Documents to bring", ar: "المستندات المطلوبة" },
   payment: { en: "Payment", ar: "الدفع" },
+  hospitalPage: { en: "See this hospital on our website", ar: "شاهد هذا المستشفى على موقعنا" },
+  aboutUs: { en: "About us", ar: "من نحن" },
+  readMore: { en: "Read more about us", ar: "اقرأ المزيد عنا" },
+  instagram: { en: "Instagram", ar: "إنستغرام" },
+  facebook: { en: "Facebook", ar: "فيسبوك" },
+  googleBusiness: { en: "Google reviews", ar: "تقييمات Google" },
+  linkMissing: { en: "Link to be added", ar: "سيُضاف الرابط" },
   contact: { en: "Contact us", ar: "تواصل معنا" },
   whatsapp: { en: "WhatsApp", ar: "واتساب" },
   email: { en: "Email", ar: "البريد الإلكتروني" },
@@ -74,6 +81,11 @@ export const DOCUMENTS_TO_BRING: Bilingual[] = [
   { en: "List of current medicines", ar: "قائمة بالأدوية الحالية" },
   { en: "Hospital invitation letter", ar: "خطاب الدعوة من المستشفى" },
 ];
+
+export const ABOUT_US: Bilingual = {
+  en: "RiayahCare connects patients with trusted hospitals and experienced doctors in India. We help you choose the right hospital, arrange your travel and stay, and stay in touch after you return home.",
+  ar: "تربط «رعاية» المرضى بمستشفيات موثوقة وأطباء ذوي خبرة في الهند. نساعدك على اختيار المستشفى المناسب وترتيب السفر والإقامة، ونبقى على تواصل معك بعد عودتك إلى بلدك.",
+};
 
 export const PAYMENT_NOTE: Bilingual = {
   en: "You pay the hospital directly. We share the payment details when you confirm.",

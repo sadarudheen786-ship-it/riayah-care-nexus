@@ -34,6 +34,8 @@ export type QuotationHospital = {
   /** Leave out to show the drawn placeholder. */
   photoUrl?: string;
   photoCredit?: string;
+  /** The hospital's page on www.riayahcare.com. Leave out when that page is not ready. */
+  pageUrl?: string;
   /** Short accreditation names, shown as text chips: JCI, NABH, NABL. */
   accreditations: string[];
   about: Bilingual;
