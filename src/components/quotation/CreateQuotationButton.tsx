@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -10,24 +9,27 @@ import { createQuotation, getUncheckedQuotation } from "@/lib/quotations.functio
  * Opens the quotation that was prepared from the hospital's reply, or starts a new
  * one, where the reply fills it in.
  */
-export function CreateQuotationButton({ caseId }: { caseId: string }) {
+export function CreateQuotationButton({
+  caseId,
+  onOpen,
+}: {
+  caseId: string;
+  /** "fill" is for a new quotation: read the hospital's reply at once. */
+  onOpen: (quotationId: string, fill: boolean) => void;
+}) {
   const create = useServerFn(createQuotation);
   const fetchPrepared = useServerFn(getUncheckedQuotation);
   const prepared = useQuery({
     queryKey: ["quotations", "unchecked", caseId],
     queryFn: () => fetchPrepared({ data: { caseId } }),
   });
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => create({ data: { caseId } }),
     onSuccess: ({ id, isPrepared }) => {
       void queryClient.invalidateQueries({ queryKey: ["quotations"] });
-      void navigate({
-        to: "/quotations/$quotationId",
-        params: { quotationId: id },
-        search: isPrepared ? {} : { fill: true },
-      });
+      void queryClient.invalidateQueries({ queryKey: ["case-workspace"] });
+      onOpen(id, !isPrepared);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not create the quotation."),
   });

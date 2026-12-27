@@ -223,7 +223,8 @@ export async function applyReportExtraction(
 
   // A report with medical content means the reports are in. (Medical review starts only
   // when the report is sent to a hospital.) Only move forward, and never reopen a lead
-  // someone marked lost.
+  // someone marked lost. (With migration 0019 the database has done this already, or
+  // refuses it because an earlier step has no proof yet.)
   const lostOrClosed = caseRow.status === "lost" || caseRow.status === "cancelled";
   if (
     extraction.contains_medical_information &&
@@ -233,7 +234,8 @@ export async function applyReportExtraction(
     await admin
       .from("cases")
       .update({ workflow_stage: "reports_received", status: statusForStage("reports_received") })
-      .eq("id", params.caseId);
+      .eq("id", params.caseId)
+      .eq("workflow_stage", caseRow.workflow_stage);
   }
 
   await admin.from("ai_intake_audit").insert({

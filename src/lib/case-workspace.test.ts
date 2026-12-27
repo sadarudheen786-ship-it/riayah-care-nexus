@@ -9,52 +9,20 @@ import {
   latestHospitalReply,
   lifecycleIndex,
   matchHospitalReplies,
-  nextBestAction,
   nextStageChoice,
   parseVoiceNote,
   patientWaitingHours,
+  waitingHint,
   whatsappChatUrl,
 } from "./case-workspace";
 
 // Made-up fixtures only. No real patient data.
-const base = {
-  workflowStage: "lead_captured",
-  status: "new",
-  hasReports: false,
-  hasCoordinator: true,
-  hospitalWaiting: false,
-  hospitalReplied: false,
-};
-
 describe("case workspace helpers", () => {
   it("places stages on the lifecycle, including stages not in the list", () => {
     assert.equal(LIFECYCLE_STEPS[lifecycleIndex("lead_captured")].value, "lead_captured");
     assert.equal(LIFECYCLE_STEPS[lifecycleIndex("hospital_shortlist")].value, "medical_review");
     assert.equal(LIFECYCLE_STEPS[lifecycleIndex("icu")].value, "surgery");
     assert.equal(lifecycleIndex("unknown_stage"), 0);
-  });
-
-  it("suggests the next action from the stage and what has happened", () => {
-    assert.match(nextBestAction(base).title, /ask for medical reports/);
-    assert.match(
-      nextBestAction({ ...base, hasReports: true }).title,
-      /send the case to a hospital/i,
-    );
-    const waiting = nextBestAction({
-      ...base,
-      workflowStage: "medical_review",
-      hospitalWaiting: true,
-    });
-    assert.match(waiting.title, /Waiting/);
-    const replied = nextBestAction({
-      ...base,
-      workflowStage: "medical_review",
-      hospitalWaiting: true,
-      hospitalReplied: true,
-    });
-    assert.match(replied.title, /replied/);
-    assert.match(nextBestAction({ ...base, status: "lost" }).title, /lost/);
-    assert.deepEqual(nextBestAction({ ...base, hasCoordinator: false }).also.length, 1);
   });
 
   it("recognises voice notes and splits translation and summary", () => {
@@ -214,44 +182,17 @@ describe("case workspace helpers", () => {
   });
 });
 
-describe("actions done in place", () => {
-  const kinds = (signals: Parameters<typeof nextBestAction>[0]) =>
-    nextBestAction(signals).actions.map((a) => (a.kind === "move" ? `move:${a.stage}` : a.kind));
-
-  it("gives each suggestion a button that does the step", () => {
-    assert.deepEqual(kinds(base), ["open_whatsapp", "move:reports_requested"]);
-    assert.deepEqual(kinds({ ...base, hasReports: true }), ["hospitals"]);
-    assert.deepEqual(kinds({ ...base, workflowStage: "reports_received" }), ["hospitals"]);
-    assert.deepEqual(kinds({ ...base, workflowStage: "medical_review", hospitalReplied: true }), [
-      "read_reply",
-      "move:hospital_opinion_received",
-    ]);
-    assert.deepEqual(kinds({ ...base, workflowStage: "confirmed" }), ["move:visa_processing"]);
-    assert.deepEqual(kinds({ ...base, workflowStage: "follow_up" }), ["move:closed"]);
-    assert.deepEqual(kinds({ ...base, workflowStage: "closed" }), []);
-    assert.deepEqual(kinds({ ...base, status: "lost" }), ["reopen"]);
-    const move = nextBestAction({ ...base, workflowStage: "medical_review", hospitalReplied: true })
-      .actions[1];
-    assert.equal(move.label, "Move to Hospital plan received");
-  });
-
-  it("adds patient-waiting and coordinator hints with their own buttons", () => {
-    const next = nextBestAction({ ...base, hasCoordinator: false, patientWaitingHours: 120 });
-    assert.deepEqual(
-      next.also.map((h) => [h.text, h.actions.map((a) => a.kind)]),
-      [
-        ["Patient waiting for a reply (5d).", ["open_whatsapp"]],
-        ["Assign a coordinator so someone owns this lead.", ["assign"]],
-      ],
-    );
-    assert.equal(nextBestAction({ ...base, status: "lost", hasCoordinator: false }).also.length, 0);
-  });
-
+describe("what staff see next", () => {
   it("knows the next stage staff can pick", () => {
     assert.equal(nextStageChoice("lead_captured"), "reports_requested");
     assert.equal(nextStageChoice("hospital_shortlist"), "hospital_opinion_received");
     assert.equal(nextStageChoice("icu"), "discharge");
     assert.equal(nextStageChoice("closed"), null);
+  });
+
+  it("says how long a patient has waited", () => {
+    assert.equal(waitingHint(0), "Patient waiting for a reply (under 1h).");
+    assert.equal(waitingHint(120), "Patient waiting for a reply (5d).");
   });
 
   it("times how long the patient has waited on WhatsApp", () => {
@@ -308,5 +249,57 @@ describe("actions done in place", () => {
     assert.equal(latest?.hospitalName, "Sample Clinic");
     assert.equal(latest?.text, "Newer plan");
     assert.equal(latestHospitalReply([], {}), null);
+  });
+});
+
+describe("proof on the timeline", () => {
+  const event = (action: string, human_change: unknown) =>
+    auditEventText({ action, human_change }, "Sample Admin");
+
+  it("names who moved a lead without proof, and why", () => {
+    const text = event("stage_change", {
+      from: "confirmed",
+      to: "visa_processing",
+      without_proof: true,
+      reason: "Letter seen on the hospital's portal",
+      missing: ["the visa invitation letter uploaded"],
+    });
+    assert.equal(
+      text.title,
+      "Moved without proof by Sample Admin: Letter seen on the hospital's portal",
+    );
+    assert.match(text.detail ?? "", /Visa in process.*Missing: the visa invitation letter/);
+  });
+
+  it("tells automatic moves, moves back and proof apart", () => {
+    const auto = event("stage_change", { from: "arrival", to: "op_consultation", automatic: true });
+    assert.match(auto.detail ?? "", /Automatic/);
+    const back = event("stage_change", {
+      from: "confirmed",
+      to: "patient_decision",
+      moved_back: true,
+      reason: "Pressed too early",
+    });
+    assert.equal(back.title, "Moved back to Patient deciding");
+    assert.match(back.detail ?? "", /Pressed too early/);
+    assert.equal(
+      event("document_uploaded", { document_type: "passport", title: "scan.pdf" }).title,
+      "Passport copy uploaded",
+    );
+    assert.equal(
+      event("document_deleted", { document_type: "final_bill" }).title,
+      "Final bill deleted",
+    );
+    assert.equal(
+      event("travel_item", { item: "pickup_arranged", done: true }).title,
+      "Airport pickup arranged: done",
+    );
+    const id = event("hospital_id_saved", {
+      hospital: "Example Hospital",
+      uhid: "300123",
+      ip_number: "IP-7",
+    });
+    assert.equal(id.title, "Example Hospital UHID: 300123");
+    assert.equal(id.detail, "IP: IP-7");
   });
 });

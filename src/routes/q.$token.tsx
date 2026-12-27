@@ -32,7 +32,8 @@ function PatientQuotationPage() {
   const fetchQuotation = useServerFn(getPatientQuotation);
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["patient-quotation", token],
-    queryFn: () => fetchQuotation({ data: { token } }),
+    // "Open as patient" adds #staff, so that it does not count as opened by the patient.
+    queryFn: () => fetchQuotation({ data: { token, isStaff: window.location.hash === "#staff" } }),
     staleTime: 5 * 60_000,
   });
 

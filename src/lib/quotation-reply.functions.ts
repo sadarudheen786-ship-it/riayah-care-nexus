@@ -39,10 +39,9 @@ export const readQuotationReplies = createServerFn({ method: "POST" })
     const { caseId, draft } = await visibleQuotation(db, data.id);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { findHospitalReplies, readHospitalReply } = await import("./quotation-reply.server");
-    const { sources, unlinked } = await findHospitalReplies(
-      supabaseAdmin as unknown as SupabaseClient,
-      caseId,
-    );
+    const { proposeHospitalId } = await import("./case-journey.server");
+    const admin = supabaseAdmin as unknown as SupabaseClient;
+    const { sources, unlinked } = await findHospitalReplies(admin, caseId);
     const { readSources } = await import("./quotation-sources.server");
     const result = await readSources(
       db,
@@ -50,7 +49,13 @@ export const readQuotationReplies = createServerFn({ method: "POST" })
       sources.slice(0, MAX_HOSPITALS).map((source) => ({
         hospitalId: source.hospitalId,
         hospitalName: source.hospitalName,
-        read: () => readHospitalReply(source),
+        read: async () => {
+          const reading = await readHospitalReply(source);
+          if (reading) {
+            await proposeHospitalId(admin, { caseId, hospitalId: source.hospitalId, reading });
+          }
+          return reading;
+        },
         emptyNote: `${source.hospitalName}: replied, but gave no plan or cost yet.`,
       })),
     );
@@ -68,8 +73,8 @@ export const readQuotationReplies = createServerFn({ method: "POST" })
   });
 
 /**
- * Reads a hospital's quotation that came another way, e.g. on WhatsApp. The file
- * is read and forgotten; it is not stored.
+ * Reads a hospital's quotation that came another way, e.g. on WhatsApp. The file is
+ * kept in the lead's documents: it is the proof of the hospital's plan.
  */
 export const readQuotationFile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -87,27 +92,42 @@ export const readQuotationFile = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<ReadReplies> => {
     const db = context.supabase as unknown as SupabaseClient;
-    const [{ draft }, { profile }] = await Promise.all([
+    const [{ caseId, draft }, { profile }] = await Promise.all([
       visibleQuotation(db, data.id),
       loadQuotationHospital(db, data.hospitalId),
     ]);
     const { base64ToBytes } = await import("./intake/bytes");
-    const start = base64ToBytes(data.base64.slice(0, 64));
-    const isPdf = String.fromCharCode(...start.subarray(0, 5)) === "%PDF-";
-    const mimeType = isPdf ? "application/pdf" : sniffImageType(start);
+    const bytes = base64ToBytes(data.base64);
+    const isPdf = String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-";
+    const mimeType = isPdf ? "application/pdf" : sniffImageType(bytes);
     if (!mimeType) throw new Error("Use a PDF, or a JPG or PNG photo of the quotation.");
     const { readHospitalFiles } = await import("./quotation-reply.server");
     const { readSources } = await import("./quotation-sources.server");
+    const { keepEstimate, leadForStaff, proposeHospitalId } = await import("./case-journey.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as unknown as SupabaseClient;
+    const { personId, staffId } = await leadForStaff(context, caseId);
+    await keepEstimate(admin, {
+      caseId,
+      personId,
+      staffId,
+      hospitalName: profile.name,
+      bytes,
+      mimeType,
+    });
     return readSources(db, draft, [
       {
         hospitalId: profile.id,
         hospitalName: profile.name,
-        read: () =>
-          readHospitalFiles(
+        read: async () => {
+          const reading = await readHospitalFiles(
             profile.name,
             [{ type: "file", mimeType, base64: data.base64 }],
             "The hospital sent the attached file.",
-          ),
+          );
+          if (reading) await proposeHospitalId(admin, { caseId, hospitalId: profile.id, reading });
+          return reading;
+        },
         emptyNote: `${profile.name}: no plan or cost was found in this file.`,
       },
     ]);

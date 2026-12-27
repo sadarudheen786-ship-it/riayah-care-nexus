@@ -9,8 +9,7 @@ import {
   assignAction,
   hospitalsAction,
   lifecycleIndex,
-  moveAction,
-  whatsappAction,
+  replyAction,
   type CaseAction,
 } from "./case-workspace";
 import { stageIndex } from "./lead-stages";
@@ -222,11 +221,11 @@ export function needsActionItems(input: {
 export function quickActionsFor(item: ActionItem): CaseAction[] {
   switch (item.reason) {
     case "patient_waiting":
-      return [whatsappAction()];
+      return [replyAction()];
     case "new_lead_uncontacted":
-      return [whatsappAction(), moveAction("reports_requested")];
+      return [replyAction()];
     case "hospital_replied":
-      return [hospitalsAction("Read the reply"), moveAction("hospital_opinion_received")];
+      return [hospitalsAction("Read the reply")];
     case "reports_not_sent":
       return [hospitalsAction()];
     case "hospital_overdue":

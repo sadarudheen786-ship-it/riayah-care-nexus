@@ -86,12 +86,16 @@ const staffTexts = z
       .slice(0, 6),
   );
 
+const shortText = z
+  .string()
+  .nullish()
+  .transform((value) => value?.trim().slice(0, 120) || null);
+
 export const hospitalReplySchema = z.object({
   has_quotation: z.boolean(),
-  patient_name: z
-    .string()
-    .nullish()
-    .transform((name) => name?.trim().slice(0, 120) || null),
+  patient_name: shortText,
+  patient_uhid: shortText,
+  ip_number: shortText,
   treatment_plan: both(300),
   doctor_name: both(300),
   doctor_specialty: both(300),
@@ -137,6 +141,8 @@ const costJson = object({
 const replyJsonProperties: Record<keyof HospitalReply, unknown> = {
   has_quotation: { type: "boolean" },
   patient_name: orNull({ type: "string" }),
+  patient_uhid: orNull({ type: "string" }),
+  ip_number: orNull({ type: "string" }),
   treatment_plan: pairOrNull,
   doctor_name: pairOrNull,
   doctor_specialty: pairOrNull,
@@ -165,6 +171,8 @@ const REPLY_PARTS = {
   basics: {
     has_quotation: true,
     patient_name: true,
+    patient_uhid: true,
+    ip_number: true,
     treatment_plan: true,
     hospital_stay_days: true,
     india_stay_days: true,

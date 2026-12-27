@@ -117,14 +117,16 @@ export type PatientQuotation =
 
 /** Public. POST, so the token stays out of the request address. */
 export const getPatientQuotation = createServerFn({ method: "POST" })
-  .inputValidator((input: unknown) => z.object({ token: z.string().max(200) }).parse(input))
+  .inputValidator((input: unknown) =>
+    z.object({ token: z.string().max(200), isStaff: z.boolean().default(false) }).parse(input),
+  )
   .handler(async ({ data }): Promise<PatientQuotation> => {
     if (!LINK_TOKEN.test(data.token)) return { status: "not_found" };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as unknown as SupabaseClient;
     const { data: link, error } = await db
       .from("patient_quotation_links")
-      .select("patient_quotations ( quotation_number, document, cases ( deleted_at ) )")
+      .select("patient_quotations ( id, quotation_number, document, cases ( deleted_at ) )")
       .eq("token", data.token)
       .maybeSingle();
     // A plain message: this answer goes to someone outside the company.
@@ -144,6 +146,12 @@ export const getPatientQuotation = createServerFn({ method: "POST" })
       [...new Set(draft.hospitals.map((h) => h.id))],
       doctorPhotoPaths(draft),
     ).catch(() => ({}));
+    // Staff see that the link was opened. The patient's page never depends on it.
+    if (!data.isStaff) {
+      await db
+        .rpc("record_quotation_opened", { p_quotation_id: row.id })
+        .then(undefined, () => undefined);
+    }
     return {
       status: "ok",
       quotation: toQuotation(draft, row.quotation_number as string, photos),

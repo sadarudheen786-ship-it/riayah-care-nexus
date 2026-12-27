@@ -11,6 +11,7 @@ import { createQuotationPdf } from "@/lib/quotation-pdf.functions";
 import { FormSection } from "./form-fields";
 import { PatientLink } from "./PatientLink";
 import { pdfTitle } from "./quotation-fonts";
+import { useRecordSent } from "./use-record-sent";
 
 function toFile(base64: string, name: string): File {
   const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
@@ -56,6 +57,7 @@ export function SendPdf({
   /** The version to make a PDF of at once, after "I checked it". */
   makeNow: string | null;
 }) {
+  const recordSent = useRecordSent(quotationId);
   const makePdf = useServerFn(createQuotationPdf);
   const fetchLink = useServerFn(getQuotationLink);
   const [made, setMade] = useState<{ file: File; version: string } | null>(null);
@@ -95,6 +97,7 @@ export function SendPdf({
   const share = async (shared: File) => {
     try {
       await navigator.share({ files: [shared] });
+      recordSent("pdf");
     } catch (e) {
       // Closing the share screen is not an error.
       if (e instanceof Error && e.name === "AbortError") return;
@@ -123,6 +126,7 @@ export function SendPdf({
                   href={sendLink(contact.data?.phone ?? null, pdfMessage(saved))}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => recordSent("pdf")}
                 >
                   <MessageCircle className="mr-1 h-4 w-4" /> Open WhatsApp chat
                 </a>

@@ -231,11 +231,18 @@ export async function sendHospitalOpinionRequests(
   }
 
   // First request to a hospital moves the lead to "Medical review" (sent to hospital).
-  if (sent.length && stageIndex(caseRow.workflow_stage) < stageIndex("medical_review")) {
-    await admin
-      .from("cases")
-      .update({ workflow_stage: "medical_review", status: "awaiting_hospital_opinion" })
-      .eq("id", caseRow.id);
+  // With migration 0019 the database has done this already, or refuses it.
+  const isEarlier = stageIndex(caseRow.workflow_stage) < stageIndex("medical_review");
+  const moved =
+    sent.length && isEarlier
+      ? await admin
+          .from("cases")
+          .update({ workflow_stage: "medical_review", status: "awaiting_hospital_opinion" })
+          .eq("id", caseRow.id)
+          .eq("workflow_stage", caseRow.workflow_stage)
+          .select("id")
+      : null;
+  if (moved?.data?.length) {
     await admin.from("ai_intake_audit").insert({
       case_id: caseRow.id,
       person_id: caseRow.person_id,

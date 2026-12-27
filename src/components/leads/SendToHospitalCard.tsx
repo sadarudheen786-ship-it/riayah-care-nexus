@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Mail } from "lucide-react";
 import { toast } from "sonner";
+import { useRefreshLeadViews } from "@/components/leads/lead-action-hooks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,7 +17,7 @@ import {
 
 /**
  * Send a lead's case to hospitals by email, and follow the requests: Waiting /
- * Replied, Remind now, Mark replied. Used on the Leads panel and the Case Workspace.
+ * Replied, Remind now, Mark replied. Used in the Case Workspace.
  */
 function timeAgo(iso: string | null): string {
   if (!iso) return "";
@@ -28,7 +29,7 @@ function timeAgo(iso: string | null): string {
 }
 
 export function SendToHospitalCard({ caseId, leadId }: { caseId: string; leadId: string }) {
-  const queryClient = useQueryClient();
+  const refreshViews = useRefreshLeadViews();
   const fetchHospitals = useServerFn(listHospitalContacts);
   const fetchEmails = useServerFn(listLeadHospitalEmails);
   const send = useServerFn(sendLeadToHospitals);
@@ -47,12 +48,7 @@ export function SendToHospitalCard({ caseId, leadId }: { caseId: string; leadId:
     queryKey: ["lead-hospital-emails", caseId],
     queryFn: () => fetchEmails({ data: { caseId } }),
   });
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["lead-hospital-emails", caseId] });
-    void queryClient.invalidateQueries({ queryKey: ["lead-dashboard"] });
-    void queryClient.invalidateQueries({ queryKey: ["lead-detail", caseId] });
-    void queryClient.invalidateQueries({ queryKey: ["case-workspace"] });
-  };
+  const refresh = () => void refreshViews();
 
   const sendMutation = useMutation({
     mutationFn: () =>
@@ -109,7 +105,7 @@ export function SendToHospitalCard({ caseId, leadId }: { caseId: string; leadId:
           <p className="text-xs text-muted-foreground">
             Emails the case for {leadId} from your RiayahCare address with the AI summary and
             reports attached. The readiness score and AI treatment options are never included.
-            Please check the AI summary in the AI Assessment tab first.
+            Please check the AI summary in the Overview tab first.
           </p>
           {hospitals.isLoading && <p className="text-sm text-muted-foreground">Loading…</p>}
           {!hospitals.isLoading && withEmail.length === 0 && (

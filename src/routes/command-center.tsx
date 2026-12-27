@@ -19,9 +19,8 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Widget } from "@/components/common/Widget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CoordinatorPicker, MoveStageButton } from "@/components/leads/LeadActions";
+import { CoordinatorPicker } from "@/components/leads/LeadActions";
 import { useCanManageLeads } from "@/components/leads/lead-action-hooks";
-import { whatsappChatUrl } from "@/lib/case-workspace";
 import { cn } from "@/lib/utils";
 import { getMyProfile } from "@/lib/me.functions";
 import { getCommandCenter, sendDailyBriefNow } from "@/lib/command-center.functions";
@@ -356,7 +355,6 @@ function ActionGroupRow({ entry }: { entry: Extract<ActionEntry, { kind: "group"
 /** The quick actions next to an item: the same server functions as the Case Workspace. */
 function QuickActions({ item }: { item: ActionItem }) {
   const canManage = useCanManageLeads();
-  const chatUrl = whatsappChatUrl(item.whatsapp);
   return (
     <>
       {quickActionsFor(item).map((a) => {
@@ -364,16 +362,6 @@ function QuickActions({ item }: { item: ActionItem }) {
           case "assign":
             return canManage ? (
               <CoordinatorPicker key={a.kind} caseId={item.caseId} coordinatorId={null} compact />
-            ) : null;
-          case "move":
-            return canManage ? (
-              <MoveStageButton
-                key={a.kind}
-                caseId={item.caseId}
-                stage={a.stage}
-                label={a.label}
-                size="xs"
-              />
             ) : null;
           case "hospitals":
             return (
@@ -393,8 +381,8 @@ function QuickActions({ item }: { item: ActionItem }) {
                 </Link>
               </Button>
             );
-          case "open_whatsapp":
-            return chatUrl ? (
+          case "reply":
+            return (
               <Button
                 key={a.kind}
                 asChild
@@ -402,13 +390,15 @@ function QuickActions({ item }: { item: ActionItem }) {
                 variant="outline"
                 className="h-8 px-2.5 text-xs"
               >
-                <a href={chatUrl} target="_blank" rel="noopener noreferrer">
-                  <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> Open WhatsApp
-                </a>
+                <Link
+                  to="/case-workspace/$caseNumber"
+                  params={{ caseNumber: item.leadId }}
+                  search={{ tab: "conversation" }}
+                >
+                  <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> {a.label}
+                </Link>
               </Button>
-            ) : null;
-          default:
-            return null;
+            );
         }
       })}
     </>

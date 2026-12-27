@@ -13,6 +13,7 @@ import {
 } from "@/lib/quotation-links.functions";
 import { formatQuotationDate } from "@/lib/quotation";
 import { FormSection } from "./form-fields";
+import { useRecordSent } from "./use-record-sent";
 
 /** Makes the private link a patient opens on a phone, and sends or turns it off. */
 export function PatientLink({
@@ -29,6 +30,7 @@ export function PatientLink({
   isChanged: boolean;
 }) {
   const queryClient = useQueryClient();
+  const recordSent = useRecordSent(quotationId);
   const fetchLink = useServerFn(getQuotationLink);
   const create = useServerFn(createQuotationLink);
   const remove = useServerFn(removeQuotationLink);
@@ -131,7 +133,12 @@ export function PatientLink({
       <div className="flex flex-wrap gap-2">
         {works ? (
           <Button asChild size="sm">
-            <a href={sendLink(phone, linkMessage(saved, url))} target="_blank" rel="noreferrer">
+            <a
+              href={sendLink(phone, linkMessage(saved, url))}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => recordSent("link")}
+            >
               <MessageCircle className="mr-1 h-4 w-4" /> Send on WhatsApp
             </a>
           </Button>
@@ -140,7 +147,7 @@ export function PatientLink({
           <Copy className="mr-1 h-4 w-4" /> Copy link
         </Button>
         <Button asChild variant="outline" size="sm">
-          <a href={url} target="_blank" rel="noreferrer">
+          <a href={`${url}#staff`} target="_blank" rel="noreferrer">
             <ExternalLink className="mr-1 h-4 w-4" /> Open as patient
           </a>
         </Button>

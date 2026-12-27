@@ -7,6 +7,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { detailsFromDraft, detailsFromReply, type OpinionDetails } from "./doctor-opinions";
 import { storeDoctorPhoto } from "./doctor-photo.server";
+import { proposeHospitalId } from "./case-journey.server";
 import { isMissingSchemaError } from "./hospital-profile";
 import { aiAvailable, retryLaterReason } from "./intake/ai.server";
 import type { QuotationDraft } from "./quotation-draft";
@@ -342,6 +343,11 @@ export async function prepareNextReply(admin: SupabaseClient): Promise<"idle" | 
     }
     const reading = await readHospitalReply(source);
     if (!reading) throw new Error("The reply could not be read.");
+    await proposeHospitalId(admin, {
+      caseId: job.case_id,
+      hospitalId: source.hospitalId,
+      reading,
+    });
     await recordReply(admin, job.case_id, source.hospitalId, reading.reply, received.occurred_at);
     const quotation =
       job.prepare_quotation && reading.reply.has_quotation

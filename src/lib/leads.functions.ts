@@ -10,6 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { hasAdminRole } from "./auth-access";
+import { isMissingSchemaError } from "./hospital-profile";
 import { sortLeadsByAiBrief, type AiBriefSeriousness, type AiBriefTemperature } from "./intake/n8n";
 import { isAttachmentStored, type AttachmentStatusFields } from "./whatsapp/attachment-status";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
@@ -658,7 +659,11 @@ export const assignLeadCoordinator = createServerFn({ method: "POST" })
     return { ok: true, message: name ? `Assigned to ${name}.` : "Lead is now unassigned." };
   });
 
-/** Moves a lead to any journey stage (forward or back) and records who did it. */
+/**
+ * Moves a lead one stage on, when its proof is there. The database decides (migration
+ * 0019) and records who did it; only an admin can move without proof, or back, and only
+ * with a reason (the note).
+ */
 export const updateLeadStage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
@@ -672,6 +677,14 @@ export const updateLeadStage = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const supabase = context.supabase;
+    const { data: moved, error: moveError } = await (supabase as unknown as SupabaseClient).rpc(
+      "move_case_stage",
+      { p_case_id: data.caseId, p_stage: data.stage, p_reason: data.note?.trim() || null },
+    );
+    if (!moveError) return { ok: true, message: `Moved to ${stageLabel(moved as string)}.` };
+    if (!isMissingSchemaError(moveError)) throw new Error(moveError.message);
+
+    // Until migration 0019 is applied, a move works as before.
     const { data: caseRow, error: caseError } = await supabase
       .from("cases")
       .select("id, person_id, workflow_stage, status")

@@ -1,0 +1,256 @@
+/** Reads what migration 0019 adds to a lead, for the Case Workspace. */
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isMissingSchemaError } from "./hospital-profile";
+import { canManageLeads } from "./auth-access";
+import { readPatientId, type Journey } from "./case-journey";
+import type { HospitalReading } from "./quotation-reply.server";
+
+type Row = Record<string, unknown>;
+const text = (v: unknown) => (typeof v === "string" && v ? v : null);
+const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Row | null | undefined;
+
+export type TravelTick = { item: string; done: boolean; byId: string | null; at: string | null };
+export type HospitalPatientId = {
+  id: string;
+  hospitalId: string;
+  hospitalName: string;
+  uhid: string;
+  ipNumber: string | null;
+};
+export type CaseQuotation = {
+  id: string;
+  number: string;
+  hospitals: string[];
+  isUnchecked: boolean;
+  updatedAt: string;
+  sentAt: string | null;
+  sentAs: "pdf" | "link" | null;
+  openedAt: string | null;
+};
+
+/** The lead and the staff member, when this person may change leads. */
+export async function leadForStaff(context: { supabase: unknown; userId: string }, caseId: string) {
+  const db = context.supabase as SupabaseClient;
+  const [roles, staff, found] = await Promise.all([
+    db.from("user_roles").select("role").eq("user_id", context.userId),
+    db.from("users").select("id").eq("auth_user_id", context.userId).maybeSingle(),
+    db
+      .from("cases")
+      .select("id, person_id, persons!cases_person_id_fkey ( primary_phone, whatsapp_number )")
+      .eq("id", caseId)
+      .is("deleted_at", null)
+      .maybeSingle(),
+  ]);
+  if (roles.error) throw roles.error;
+  if (!canManageLeads(((roles.data ?? []) as Row[]).map((r) => r.role as string))) {
+    throw new Error("Your role cannot change leads.");
+  }
+  if (found.error) throw found.error;
+  if (!found.data) throw new Error("Lead not found.");
+  if (!staff.data) throw new Error("Your staff profile is missing. Ask an admin.");
+  const row = found.data as Row;
+  return {
+    personId: row.person_id as string,
+    person: one(row.persons),
+    staffId: (staff.data as Row).id as string,
+  };
+}
+
+/** A table that may not be there yet counts as empty. */
+async function rows(query: PromiseLike<{ data: unknown; error: unknown }>): Promise<Row[]> {
+  const { data, error } = await query;
+  if (error && !isMissingSchemaError(error)) throw error;
+  return error ? [] : ((data ?? []) as Row[]);
+}
+
+export async function loadCaseJourney(db: SupabaseClient, caseId: string) {
+  const [journey, travel, ids, proposals, quotations, sends, views, yes, otherYes] =
+    await Promise.all([
+      db.rpc("get_case_journey", { p_case_id: caseId }),
+      rows(
+        db.from("travel_checklist").select("item, done, done_by, done_at").eq("case_id", caseId),
+      ),
+      rows(
+        db
+          .from("case_hospital_ids")
+          .select("id, hospital_id, uhid, ip_number, hospitals ( name )")
+          .eq("case_id", caseId)
+          .order("created_at"),
+      ),
+      rows(
+        db
+          .from("case_hospital_id_proposals")
+          .select("id, hospital_id, uhid, ip_number, hospitals ( name )")
+          .eq("case_id", caseId)
+          .eq("status", "waiting"),
+      ),
+      rows(
+        db
+          .from("patient_quotations")
+          .select("id, quotation_number, document, updated_at")
+          .eq("case_id", caseId)
+          .order("updated_at", { ascending: false }),
+      ),
+      rows(
+        db
+          .from("patient_quotation_sends")
+          .select("quotation_id, method, sent_at")
+          .eq("case_id", caseId)
+          .order("sent_at", { ascending: false }),
+      ),
+      rows(
+        db
+          .from("patient_quotation_views")
+          .select("quotation_id, first_opened_at, patient_quotations!inner ( case_id )")
+          .eq("patient_quotations.case_id", caseId),
+      ),
+      rows(
+        db.from("communications").select("id").eq("case_id", caseId).is("is_confirmation", true),
+      ),
+      rows(db.from("lead_messages").select("id").eq("lead_id", caseId).is("is_confirmation", true)),
+    ]);
+  if (journey.error && !isMissingSchemaError(journey.error)) throw journey.error;
+
+  const hospitalId = (row: Row): HospitalPatientId => ({
+    id: row.id as string,
+    hospitalId: row.hospital_id as string,
+    hospitalName: text(one(row.hospitals)?.name) ?? "Hospital",
+    uhid: row.uhid as string,
+    ipNumber: text(row.ip_number),
+  });
+  return {
+    journey: journey.error ? null : (journey.data as Journey | null),
+    travel: travel.map((row): TravelTick => ({
+      item: row.item as string,
+      done: row.done === true,
+      byId: text(row.done_by),
+      at: text(row.done_at),
+    })),
+    confirmations: new Set([...yes, ...otherYes].map((row) => row.id as string)),
+    hospitalIds: ids.map(hospitalId),
+    proposedIds: proposals.map(hospitalId),
+    quotations: quotations.map((row): CaseQuotation => {
+      const document = row.document as {
+        hospitals?: Array<{ name?: { en?: string } }>;
+        review?: { needed?: boolean };
+      };
+      const sent = sends.find((s) => s.quotation_id === row.id);
+      return {
+        id: row.id as string,
+        number: row.quotation_number as string,
+        hospitals: (document.hospitals ?? []).map((h) => h.name?.en ?? "").filter(Boolean),
+        isUnchecked: document.review?.needed === true,
+        updatedAt: row.updated_at as string,
+        sentAt: text(sent?.sent_at),
+        sentAs: (text(sent?.method) as CaseQuotation["sentAs"]) ?? null,
+        openedAt: text(views.find((v) => v.quotation_id === row.id)?.first_opened_at),
+      };
+    }),
+  };
+}
+
+/** Keeps a hospital's patient number that the AI read, for staff to confirm. */
+export async function proposeHospitalId(
+  admin: SupabaseClient,
+  params: { caseId: string; hospitalId: string; reading: HospitalReading },
+): Promise<void> {
+  const { reply, source, hasFiles } = params.reading;
+  // A number that is in no file must be in the email itself.
+  const read = (value: string | null) => {
+    const id = readPatientId(value);
+    return id && (hasFiles || source.includes(id)) ? id : null;
+  };
+  const uhid = read(reply.patient_uhid);
+  if (!uhid) return;
+  try {
+    const { data: known, error } = await admin
+      .from("case_hospital_ids")
+      .select("uhid")
+      .eq("case_id", params.caseId)
+      .eq("hospital_id", params.hospitalId)
+      .maybeSingle();
+    if (error) throw error;
+    if ((known as { uhid: string } | null)?.uhid === uhid) return;
+    // A number that staff dismissed stays dismissed.
+    const { error: failed } = await admin.from("case_hospital_id_proposals").upsert(
+      {
+        case_id: params.caseId,
+        hospital_id: params.hospitalId,
+        uhid,
+        ip_number: read(reply.ip_number),
+      },
+      { onConflict: "case_id,hospital_id,uhid", ignoreDuplicates: true },
+    );
+    if (failed) throw failed;
+  } catch (e) {
+    // The reply itself matters more than this number.
+    if (!isMissingSchemaError(e)) console.error("[journey] a UHID could not be proposed.");
+  }
+}
+
+/** The hospital's quotation that staff uploaded is proof of its plan. Kept once. */
+export async function keepEstimate(
+  admin: SupabaseClient,
+  params: {
+    caseId: string;
+    personId: string;
+    staffId: string;
+    hospitalName: string;
+    bytes: Uint8Array;
+    mimeType: string;
+  },
+): Promise<void> {
+  const title = `Estimate from ${params.hospitalName}`;
+  const { data, error } = await admin
+    .from("documents")
+    .select("id")
+    .eq("case_id", params.caseId)
+    .eq("title", title)
+    .eq("file_size_bytes", params.bytes.byteLength)
+    .is("deleted_at", null)
+    .limit(1);
+  if (error) throw error;
+  if (!data?.length) {
+    await storeCaseDocument(admin, { ...params, type: "hospital_opinion", title });
+  }
+}
+
+/** Stores a file in the private bucket and adds it to the lead's documents. Returns its path. */
+export async function storeCaseDocument(
+  admin: SupabaseClient,
+  params: {
+    caseId: string;
+    personId: string;
+    staffId: string | null;
+    type: string;
+    title: string;
+    bytes: Uint8Array;
+    mimeType: string;
+    documentDate?: string | null;
+  },
+): Promise<string> {
+  const extension = params.mimeType.split("/")[1].replace("jpeg", "jpg");
+  const path = `cases/${params.caseId}/${params.type}/${crypto.randomUUID()}.${extension}`;
+  const storage = admin.storage.from("patient-intake");
+  const { error: uploadError } = await storage.upload(path, params.bytes, {
+    contentType: params.mimeType,
+  });
+  if (uploadError) throw new Error("The file could not be stored. Try again.");
+  const { error } = await admin.from("documents").insert({
+    case_id: params.caseId,
+    person_id: params.personId,
+    document_type: params.type,
+    title: params.title,
+    storage_path: path,
+    file_size_bytes: params.bytes.byteLength,
+    mime_type: params.mimeType,
+    uploaded_by: params.staffId,
+    document_date: params.documentDate ?? null,
+  });
+  if (error) {
+    await storage.remove([path]);
+    throw error;
+  }
+  return path;
+}

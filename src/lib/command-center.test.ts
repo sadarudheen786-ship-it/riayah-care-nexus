@@ -339,15 +339,12 @@ describe("quick actions", () => {
       reports: [{ caseId: "r", createdAt: "2026-03-08T00:00:00Z" }],
     });
     const byKey = Object.fromEntries(
-      items.map((i) => [
-        `${i.caseId}:${i.reason}`,
-        quickActionsFor(i).map((a) => (a.kind === "move" ? `move:${a.stage}` : a.kind)),
-      ]),
+      items.map((i) => [`${i.caseId}:${i.reason}`, quickActionsFor(i).map((a) => a.kind)]),
     );
     assert.deepEqual(byKey, {
-      "w:patient_waiting": ["open_whatsapp"],
-      "h:hospital_replied": ["hospitals", "move:hospital_opinion_received"],
-      "n:new_lead_uncontacted": ["open_whatsapp", "move:reports_requested"],
+      "w:patient_waiting": ["reply"],
+      "h:hospital_replied": ["hospitals"],
+      "n:new_lead_uncontacted": ["reply"],
       "r:reports_not_sent": ["hospitals"],
       "n:no_coordinator": ["assign"],
     });

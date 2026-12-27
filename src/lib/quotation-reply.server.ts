@@ -38,6 +38,9 @@ Rules:
 - The JSON Schema lists the only fields to give now.
 - Write in normal sentence case, never in capitals.
 - "patient_name" is the patient's name as the hospital wrote it, for staff to compare.
+- "patient_uhid" is the hospital's own number for this patient, written as UHID, MRN, MR No or Hospital No.
+  "ip_number" is the admission number, written as IP No or Admission No. Copy them exactly. Never use a
+  number starting with "RC-", a phone, bill, estimate or passport number.
 - "treatment_plan" is the treatment in one short line, without prices. "doctor_name" is only "Dr." and
   the name; the position, e.g. "Senior Consultant Orthopaedics", goes in "doctor_specialty".
 - "doctor_bio" is about the doctor's training and main fields of work, in at most 45 words.

@@ -4,6 +4,7 @@
  * rows read on the timeline. Client-safe: the page and the server share them.
  */
 
+import { documentLabel, travelItemLabel } from "./case-journey";
 import { stripQuotedReply } from "./email/inbound";
 import {
   STAGE_CHOICES,
@@ -30,46 +31,18 @@ export function lifecycleIndex(stage: string | null | undefined): number {
   return index;
 }
 
-export type NextActionSignals = {
-  workflowStage: string;
-  status: string;
-  hasReports: boolean;
-  hasCoordinator: boolean;
-  /** At least one hospital request is still waiting for a reply. */
-  hospitalWaiting: boolean;
-  /** At least one hospital has replied. */
-  hospitalReplied: boolean;
-  /** Hours since the patient's first unanswered WhatsApp message; null when nobody is waiting. */
-  patientWaitingHours?: number | null;
-};
-
-/**
- * Something staff can do in place from a suggestion. Every one runs an existing
- * Leads server function (or opens a link), so permissions and the audit trail
- * are the same as on the Leads page.
- */
+/** Something staff can do about a lead from a list, e.g. in the Command Center. */
 export type CaseAction =
   | { kind: "assign"; label: string }
-  | { kind: "move"; label: string; stage: WorkflowStage }
   | { kind: "hospitals"; label: string }
-  | { kind: "read_reply"; label: string }
-  | { kind: "open_whatsapp"; label: string }
-  | { kind: "reopen"; label: string };
+  | { kind: "reply"; label: string };
 
 export const assignAction = (): CaseAction => ({ kind: "assign", label: "Assign a coordinator" });
-export const moveAction = (stage: WorkflowStage): CaseAction => ({
-  kind: "move",
-  stage,
-  label: `Move to ${stageLabel(stage)}`,
-});
 export const hospitalsAction = (label = "Send to hospital"): CaseAction => ({
   kind: "hospitals",
   label,
 });
-export const whatsappAction = (): CaseAction => ({
-  kind: "open_whatsapp",
-  label: "Open WhatsApp chat",
-});
+export const replyAction = (): CaseAction => ({ kind: "reply", label: "Reply" });
 
 /** The next stage staff can pick after `stage` (null at the end of the journey). */
 export function nextStageChoice(stage: string | null | undefined): WorkflowStage | null {
@@ -77,168 +50,10 @@ export function nextStageChoice(stage: string | null | undefined): WorkflowStage
   return STAGE_CHOICES.find((c) => stageIndex(c.value) > position)?.value ?? null;
 }
 
-export type NextActionHint = { text: string; actions: CaseAction[] };
-export type NextAction = {
-  title: string;
-  detail: string;
-  actions: CaseAction[];
-  also: NextActionHint[];
-};
-
-const WITH_HOSPITAL = new Set([
-  "medical_review",
-  "hospital_shortlist",
-  "hospital_opinion_requested",
-]);
-const IN_TREATMENT = new Set([
-  "arrival",
-  "op_consultation",
-  "admission",
-  "surgery",
-  "icu",
-  "recovery",
-]);
-
-const waitedFor = (hours: number) =>
-  hours < 1 ? "under 1h" : hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
-
-/** The one thing staff should do next on this lead, from its stage and what has happened. */
-export function nextBestAction(s: NextActionSignals): NextAction {
-  const lost = s.status === "lost" || s.status === "cancelled";
-  const open = !lost && s.workflowStage !== "closed";
-  const also: NextActionHint[] = [];
-  if (open && s.patientWaitingHours != null) {
-    also.push({
-      text: `Patient waiting for a reply (${waitedFor(s.patientWaitingHours)}).`,
-      actions: [whatsappAction()],
-    });
-  }
-  if (open && !s.hasCoordinator) {
-    also.push({
-      text: "Assign a coordinator so someone owns this lead.",
-      actions: [assignAction()],
-    });
-  }
-  const action = (title: string, detail: string, actions: CaseAction[] = []): NextAction => ({
-    title,
-    detail,
-    actions,
-    also,
-  });
-  const moveOn = (stage: string) => {
-    const next = nextStageChoice(stage);
-    return next ? [moveAction(next)] : [];
-  };
-
-  if (lost) {
-    return {
-      title: "Lead closed as lost",
-      detail: "Reopen it if the patient comes back.",
-      actions: [{ kind: "reopen", label: "Reopen lead" }],
-      also: [],
-    };
-  }
-  const stage = s.workflowStage;
-  if (stage === "lead_captured" || stage === "reports_requested") {
-    return s.hasReports
-      ? action(
-          "Review the reports and send the case to a hospital",
-          "Check the AI brief and the reports, then use Send to hospital.",
-          [hospitalsAction()],
-        )
-      : action(
-          stage === "lead_captured"
-            ? "Contact the patient and ask for medical reports"
-            : "Follow up with the patient for the medical reports",
-          "Reports let a hospital give an opinion and a cost estimate.",
-          [
-            whatsappAction(),
-            moveAction(stage === "lead_captured" ? "reports_requested" : "reports_received"),
-          ],
-        );
-  }
-  if (stage === "reports_received") {
-    // Sending to a hospital moves the lead to Medical review by itself.
-    return action(
-      "Send the case to a hospital for an opinion",
-      "Check the AI brief first, then use Send to hospital.",
-      [hospitalsAction()],
-    );
-  }
-  if (WITH_HOSPITAL.has(stage)) {
-    if (s.hospitalReplied) {
-      return action(
-        "A hospital has replied: read the plan",
-        'Then move the lead to "Hospital plan received".',
-        [{ kind: "read_reply", label: "Read the reply" }, moveAction("hospital_opinion_received")],
-      );
-    }
-    if (s.hospitalWaiting) {
-      return action(
-        "Waiting for the hospital's plan",
-        "Remind the hospital if there is no reply within 24 hours.",
-        [hospitalsAction("Open hospital requests")],
-      );
-    }
-    return action("Send the case to a hospital", "No hospital request has been sent yet.", [
-      hospitalsAction(),
-    ]);
-  }
-  if (stage === "hospital_opinion_received" || stage === "quotation_prepared") {
-    return action(
-      "Prepare and send the quotation to the patient",
-      "Use the hospital's plan and cost.",
-      [whatsappAction(), moveAction("quotation_sent")],
-    );
-  }
-  if (stage === "quotation_sent" || stage === "patient_decision") {
-    return action(
-      "Follow up with the patient on their decision",
-      "Answer questions about the plan, cost and travel.",
-      [whatsappAction(), moveAction("confirmed")],
-    );
-  }
-  if (stage === "confirmed") {
-    return action(
-      "Start visa and travel arrangements",
-      "Collect passport copies and dates.",
-      moveOn(stage),
-    );
-  }
-  if (stage === "visa_processing" || stage === "travel_booking") {
-    return action(
-      "Confirm travel and arrival with the hospital",
-      "Share flight details and arrange airport pickup.",
-      moveOn(stage),
-    );
-  }
-  if (IN_TREATMENT.has(stage)) {
-    return action(
-      "Support the patient during treatment",
-      "Keep the family updated.",
-      moveOn(stage),
-    );
-  }
-  if (stage === "discharge" || stage === "follow_up") {
-    return action(
-      "Arrange aftercare follow-up",
-      "Check recovery and next appointments.",
-      moveOn(stage),
-    );
-  }
-  if (stage === "closed") {
-    return {
-      title: "Journey completed",
-      detail: "Nothing more to do on this lead.",
-      actions: [],
-      also: [],
-    };
-  }
-  return action(
-    `Continue from "${stageLabel(stage)}"`,
-    "Move the lead on when the step is done.",
-    moveOn(stage),
-  );
+/** "Patient waiting for a reply (3h)." */
+export function waitingHint(hours: number): string {
+  const waited = hours < 1 ? "under 1h" : hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+  return `Patient waiting for a reply (${waited}).`;
 }
 
 /** Hours since the first incoming WhatsApp message after our last outgoing one; null if none. */
@@ -465,8 +280,18 @@ const AI_SOURCE_LABEL: Record<string, string> = {
   existing_record: "an earlier report",
 };
 
-/** How an ai_intake_audit row reads on the timeline. */
-export function auditEventText(row: AuditRowLike): {
+const PROOF_LABEL: Record<string, string> = {
+  communications: "a message",
+  document_extractions: "an AI reading of a report",
+  case_hospital_ids: "a hospital UHID",
+  case_feedback: "the patient's feedback",
+};
+
+/** How an ai_intake_audit row reads on the timeline. "by" is the staff member's name. */
+export function auditEventText(
+  row: AuditRowLike,
+  by: string | null = null,
+): {
   title: string;
   detail: string | null;
   byAi: boolean;
@@ -474,13 +299,92 @@ export function auditEventText(row: AuditRowLike): {
   const change = (row.human_change ?? {}) as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
   switch (row.action) {
-    case "stage_change":
+    case "stage_change": {
+      const from = change.from ? `From ${stageLabel(str(change.from))}` : null;
+      const moved = `Moved to ${stageLabel(str(change.to))}`;
+      if (change.without_proof === true) {
+        const missing = Array.isArray(change.missing) ? change.missing.join("; ") : null;
+        return {
+          title: `Moved without proof by ${by ?? "an admin"}: ${str(change.reason) ?? ""}`,
+          detail: [moved, from, missing ? `Missing: ${missing}` : null].filter(Boolean).join(" · "),
+          byAi: false,
+        };
+      }
       return {
-        title: `Moved to ${stageLabel(str(change.to))}`,
+        title: `Moved ${change.moved_back === true ? "back " : ""}to ${stageLabel(str(change.to))}`,
         detail:
-          [change.from ? `From ${stageLabel(str(change.from))}` : null, str(change.note)]
+          [
+            from,
+            change.automatic === true ? "Automatic: the proof is there" : null,
+            str(change.reason) ?? str(change.note),
+          ]
             .filter(Boolean)
             .join(" · ") || null,
+        byAi: false,
+      };
+    }
+    case "document_uploaded":
+    case "document_deleted": {
+      const label = documentLabel(str(change.document_type));
+      const date = str(change.document_date);
+      return {
+        title: `${label} ${row.action === "document_deleted" ? "deleted" : "uploaded"}`,
+        detail:
+          [str(change.title), date ? `Date ${date}` : null].filter(Boolean).join(" · ") || null,
+        byAi: false,
+      };
+    }
+    case "proof_deleted":
+      return {
+        title: `Proof deleted: ${PROOF_LABEL[str(change.kind) ?? ""] ?? "a record"}`,
+        detail: str(change.uhid),
+        byAi: false,
+      };
+    case "travel_item":
+      return {
+        title: `${travelItemLabel(str(change.item))}: ${change.done === true ? "done" : "not done"}`,
+        detail: null,
+        byAi: false,
+      };
+    case "confirmation_marked":
+      return {
+        title:
+          change.confirmed === false
+            ? "Confirmation mark removed from a patient message"
+            : "Patient message marked as confirmation",
+        detail: null,
+        byAi: false,
+      };
+    case "hospital_id_saved":
+      return {
+        title: `${str(change.hospital) ?? "Hospital"} UHID: ${str(change.uhid) ?? "—"}`,
+        detail:
+          [
+            str(change.ip_number) ? `IP: ${str(change.ip_number)}` : null,
+            str(change.previous_uhid) && change.previous_uhid !== change.uhid
+              ? `Before: ${str(change.previous_uhid)}`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") || null,
+        byAi: false,
+      };
+    case "quotation_shared":
+      return {
+        title: `Quotation ${str(change.number) ?? ""} sent to the patient`,
+        detail: change.method === "link" ? "As a link" : "As a PDF",
+        byAi: false,
+      };
+    case "quotation_opened":
+      return {
+        title: `The patient opened quotation ${str(change.number) ?? ""}`,
+        detail: null,
+        byAi: false,
+      };
+    case "feedback_recorded":
+      return {
+        title: "Patient feedback written down",
+        detail: typeof change.rating === "number" ? `${change.rating} of 5` : null,
         byAi: false,
       };
     case "coordinator_assigned":
@@ -604,13 +508,14 @@ export function buildTimelineEvents(params: {
   const events: TimelineEvent[] = [];
   for (const row of params.audit) {
     if (row.action === "lead_created" && firstCreated.get(row.case_id ?? "") !== row) continue;
-    const text = auditEventText(row);
+    const staff = params.staffNames?.get(row.changed_by ?? "") ?? null;
+    const text = auditEventText(row, staff);
     events.push({
       id: `a:${row.id}`,
       at: row.created_at,
       title: text.title,
       detail: text.detail,
-      by: text.byAi ? "AI" : (params.staffNames?.get(row.changed_by ?? "") ?? null),
+      by: text.byAi ? "AI" : staff,
       byAi: text.byAi,
       caseId: row.case_id ?? null,
     });

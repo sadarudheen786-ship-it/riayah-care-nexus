@@ -23,7 +23,7 @@ export function HospitalFileForm({
   return (
     <FormSection
       title="Upload the hospital's quotation"
-      hint="A PDF, or a clear photo of it. It fills only empty boxes. The file itself is not kept."
+      hint="A PDF, or a clear photo of it. It fills only empty boxes. The file is kept in the lead's documents."
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">

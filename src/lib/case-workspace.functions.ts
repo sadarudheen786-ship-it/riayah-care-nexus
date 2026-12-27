@@ -13,11 +13,14 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { LeadAiBrief, LeadIntakeAttachment } from "./leads.functions";
+import { documentLabel, replyWindowEnd, type Journey } from "./case-journey";
+import type { CaseQuotation, HospitalPatientId } from "./case-journey.server";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
 import { stageLabel } from "./lead-stages";
 import { tidyPatientName } from "./email/hospital-email";
 import {
   attachmentBadges,
+  canRetryAttachment,
   isAttachmentStored,
   type AttachmentBadge,
 } from "./whatsapp/attachment-status";
@@ -27,12 +30,10 @@ import {
   replyRequestId,
   conversationKind,
   matchHospitalReplies,
-  nextBestAction,
   patientWaitingHours,
   parseVoiceNote,
   type ConversationKind,
   type MatchedReply,
-  type NextAction,
   type TimelineEvent,
   type VoiceNoteText,
 } from "./case-workspace";
@@ -60,6 +61,9 @@ export type WorkspaceMessage = {
   text: string | null;
   voice: VoiceNoteText | null;
   counterpart: string | null;
+  /** The patient's "yes", marked by staff. */
+  isConfirmation: boolean;
+  links: Array<{ url: string; type: string }>;
 };
 
 export type WorkspaceHospitalRequest = {
@@ -81,6 +85,10 @@ export type WorkspaceDocument = {
   createdAt: string;
   stored: boolean;
   badges: AttachmentBadge[];
+  note: string | null;
+  /** An admin can download or read it again. */
+  canRetry: boolean;
+  uploadedBy: string | null;
 };
 
 export type WorkspaceEvent = TimelineEvent;
@@ -112,8 +120,16 @@ export type CaseWorkspace = {
   };
   coordinator: { id: string; name: string } | null;
   brief: LeadAiBrief | null;
-  earlierBriefs: number;
-  nextAction: NextAction;
+  /** Hours since the patient's first unanswered WhatsApp message; null when nobody waits. */
+  waitingHours: number | null;
+  /** Until when WhatsApp allows a reply from here; null when it does not. */
+  replyUntil: string | null;
+  /** Null until migration 0019 is applied. */
+  journey: Journey | null;
+  travel: Array<{ item: string; done: boolean; by: string | null; at: string | null }>;
+  hospitalIds: HospitalPatientId[];
+  proposedIds: HospitalPatientId[];
+  quotations: CaseQuotation[];
   reports: WorkspaceReport[];
   conversation: WorkspaceMessage[];
   hospitalRequests: WorkspaceHospitalRequest[];
@@ -123,6 +139,15 @@ export type CaseWorkspace = {
 };
 
 type Row = Record<string, unknown>;
+
+/** Files that came as links with a Messenger, Instagram or form message. */
+function messageLinks(value: unknown): Array<{ url: string; type: string }> {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: Row | null) => {
+    if (typeof item?.url !== "string" || typeof item.type !== "string") return [];
+    return /^https?:\/\//i.test(item.url) ? [{ url: item.url, type: item.type }] : [];
+  });
+}
 const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 const strList = (v: unknown) =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && !!x.trim()) : [];
@@ -195,61 +220,72 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
     const caseId = caseRow.id as string;
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [briefs, extractions, attachments, documents, comms, leadMessages, audit, requests] =
-      await Promise.all([
-        db
-          .from("lead_ai_briefs")
-          .select("*")
-          .eq("lead_id", caseId)
-          .order("generated_at", { ascending: false })
-          .limit(20),
-        db
-          .from("document_extractions")
-          .select(
-            "id, processor_key, status, detected_document_type, extraction, document_id, created_at",
-          )
-          .eq("case_id", caseId)
-          .order("created_at", { ascending: false })
-          .limit(100),
-        db
-          .from("lead_intake_attachments")
-          .select("*")
-          .eq("lead_id", caseId)
-          .order("created_at", { ascending: false }),
-        db
-          .from("documents")
-          .select("id, title, document_type, mime_type, file_size_bytes, created_at")
-          .eq("case_id", caseId)
-          .is("deleted_at", null)
-          .order("created_at", { ascending: false }),
-        db
-          .from("communications")
-          .select(
-            "id, channel, direction, subject, body, occurred_at, from_identifier, to_identifier, provider, provider_payload",
-          )
-          .eq("case_id", caseId)
-          .is("deleted_at", null)
-          .order("occurred_at", { ascending: false })
-          .limit(300),
-        db
-          .from("lead_messages")
-          .select("id, source, direction, text, received_at")
-          .eq("lead_id", caseId)
-          .order("received_at", { ascending: false })
-          .limit(200),
-        db
-          .from("ai_intake_audit")
-          .select("id, action, human_change, output, input_source, changed_by, created_at")
-          .eq("case_id", caseId)
-          .order("created_at", { ascending: false })
-          .limit(300),
-        // The case is visible to this user (found above), so the service role may read its requests.
-        (supabaseAdmin as unknown as SupabaseClient)
-          .from("hospital_case_emails")
-          .select("id, hospital_name, to_email, status, sent_at, replied_at")
-          .eq("case_id", caseId)
-          .order("sent_at", { ascending: false }),
-      ]);
+    const { loadCaseJourney } = await import("./case-journey.server");
+    const [
+      extra,
+      briefs,
+      extractions,
+      attachments,
+      documents,
+      comms,
+      leadMessages,
+      audit,
+      requests,
+    ] = await Promise.all([
+      loadCaseJourney(db, caseId),
+      db
+        .from("lead_ai_briefs")
+        .select("*")
+        .eq("lead_id", caseId)
+        .order("generated_at", { ascending: false })
+        .limit(1),
+      db
+        .from("document_extractions")
+        .select(
+          "id, processor_key, status, detected_document_type, extraction, document_id, created_at",
+        )
+        .eq("case_id", caseId)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      db
+        .from("lead_intake_attachments")
+        .select("*")
+        .eq("lead_id", caseId)
+        .order("created_at", { ascending: false }),
+      db
+        .from("documents")
+        .select("id, title, document_type, mime_type, file_size_bytes, created_at, uploaded_by")
+        .eq("case_id", caseId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false }),
+      db
+        .from("communications")
+        .select(
+          "id, channel, direction, subject, body, occurred_at, from_identifier, to_identifier, provider, provider_payload",
+        )
+        .eq("case_id", caseId)
+        .is("deleted_at", null)
+        .order("occurred_at", { ascending: false })
+        .limit(300),
+      db
+        .from("lead_messages")
+        .select("id, source, direction, text, attachments, received_at")
+        .eq("lead_id", caseId)
+        .order("received_at", { ascending: false })
+        .limit(200),
+      db
+        .from("ai_intake_audit")
+        .select("id, action, human_change, output, input_source, changed_by, created_at")
+        .eq("case_id", caseId)
+        .order("created_at", { ascending: false })
+        .limit(300),
+      // The case is visible to this user (found above), so the service role may read its requests.
+      (supabaseAdmin as unknown as SupabaseClient)
+        .from("hospital_case_emails")
+        .select("id, hospital_name, to_email, status, sent_at, replied_at")
+        .eq("case_id", caseId)
+        .order("sent_at", { ascending: false }),
+    ]);
     for (const result of [
       briefs,
       extractions,
@@ -264,7 +300,13 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
 
     // Who did what on the timeline.
     const staffIds = [
-      ...new Set(((audit.data ?? []) as Row[]).map((r) => str(r.changed_by)).filter(Boolean)),
+      ...new Set(
+        [
+          ...((audit.data ?? []) as Row[]).map((r) => str(r.changed_by)),
+          ...((documents.data ?? []) as Row[]).map((r) => str(r.uploaded_by)),
+          ...extra.travel.map((t) => t.byId),
+        ].filter(Boolean),
+      ),
     ] as string[];
     const staffNames = new Map<string, string>();
     if (staffIds.length) {
@@ -348,6 +390,8 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
           voice: kind === "voice" && body ? parseVoiceNote(body) : null,
           counterpart:
             kind === "email" ? str(incoming ? m.from_identifier : m.to_identifier) : null,
+          isConfirmation: extra.confirmations.has(m.id as string),
+          links: [],
         };
       }),
       ...((leadMessages.data ?? []) as Row[]).map((m) => ({
@@ -359,6 +403,8 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
         text: str(m.text),
         voice: null,
         counterpart: null,
+        isConfirmation: extra.confirmations.has(m.id as string),
+        links: messageLinks(m.attachments),
       })),
     ].sort(newestFirst);
 
@@ -392,23 +438,29 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
         kind: "attachment" as const,
         id: a.id,
         name: a.file_name,
-        type: a.attachment_type,
+        type: documentLabel(a.attachment_type),
         mimeType: a.mime_type,
         sizeBytes: isAttachmentStored(a) ? a.size_bytes : null,
         createdAt: a.created_at,
         stored: isAttachmentStored(a),
         badges: attachmentBadges(a),
+        note: str(a.status_note),
+        canRetry: canRetryAttachment(a),
+        uploadedBy: null,
       })),
       ...documentRows.map((d) => ({
         kind: "document" as const,
         id: d.id as string,
         name: (d.title as string) ?? "Document",
-        type: String(d.document_type ?? "document"),
+        type: documentLabel(str(d.document_type)),
         mimeType: str(d.mime_type),
         sizeBytes: (d.file_size_bytes as number | null) ?? null,
         createdAt: d.created_at as string,
         stored: true,
         badges: [],
+        note: null,
+        canRetry: false,
+        uploadedBy: staffNames.get(str(d.uploaded_by) ?? "") ?? null,
       })),
     ].sort(newestFirst);
 
@@ -476,19 +528,16 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
         ? { id: coordinator.id as string, name: (coordinator.full_name as string) ?? "Coordinator" }
         : null,
       brief: briefRows[0] ?? null,
-      earlierBriefs: Math.max(0, briefRows.length - 1),
-      nextAction: nextBestAction({
-        workflowStage,
-        status,
-        hasReports:
-          reports.length > 0 || attachmentRows.some((a) => a.attachment_type !== "voice_note"),
-        hasCoordinator: Boolean(coordinator?.id),
-        hospitalWaiting: hospitalRequests.some((r) => r.status === "sent"),
-        hospitalReplied:
-          hospitalRequests.some((r) => r.status === "replied") ||
-          Object.keys(repliesByRequest).length > 0,
-        patientWaitingHours: patientWaitingHours(conversation),
-      }),
+      waitingHours: patientWaitingHours(conversation),
+      replyUntil: replyWindowEnd(conversation),
+      journey: extra.journey,
+      travel: extra.travel.map(({ byId, ...tick }) => ({
+        ...tick,
+        by: staffNames.get(byId ?? "") ?? null,
+      })),
+      hospitalIds: extra.hospitalIds,
+      proposedIds: extra.proposedIds,
+      quotations: extra.quotations,
       reports,
       conversation,
       hospitalRequests,

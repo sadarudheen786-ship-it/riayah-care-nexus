@@ -58,8 +58,9 @@ function QuotationsPage() {
           {items.map((item) => (
             <li key={item.id}>
               <Link
-                to="/quotations/$quotationId"
-                params={{ quotationId: item.id }}
+                to="/case-workspace/$caseNumber"
+                params={{ caseNumber: item.leadId }}
+                search={{ tab: "quotation", quotation: item.id }}
                 className="grid gap-1 px-4 py-3 text-sm hover:bg-muted/50 sm:grid-cols-[10rem_1fr_1fr_auto] sm:items-baseline sm:gap-4"
               >
                 <span className="font-medium text-primary">{item.number}</span>

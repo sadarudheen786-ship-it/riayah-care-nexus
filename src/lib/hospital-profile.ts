@@ -88,8 +88,8 @@ export function isMissingSchemaError(error: unknown): boolean {
   const code = typeof e?.code === "string" ? e.code : "";
   const message = typeof e?.message === "string" ? e.message : "";
   return (
-    ["42P01", "42703", "PGRST204", "PGRST205"].includes(code) ||
-    /does not exist|could not find the .* (table|column)/i.test(message)
+    ["42P01", "42703", "PGRST202", "PGRST204", "PGRST205"].includes(code) ||
+    /does not exist|could not find the .* (table|column|function)/i.test(message)
   );
 }
 
