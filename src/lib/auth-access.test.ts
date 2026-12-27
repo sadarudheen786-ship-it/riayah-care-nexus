@@ -20,7 +20,15 @@ describe("application authentication access rules", () => {
   it("opens a patient's private quotation link without a session, and nothing near it", () => {
     assert.equal(isPatientPage("/q/abc123"), true);
     assert.equal(requiresPageAuthentication("/q/abc123"), false);
-    for (const path of ["/q", "/q/", "/q/abc/edit", "/quotations", "/quotations/abc123"]) {
+    assert.equal(requiresPageAuthentication("/quotation-print"), false);
+    for (const path of [
+      "/quotation-print/x",
+      "/q",
+      "/q/",
+      "/q/abc/edit",
+      "/quotations",
+      "/quotations/abc123",
+    ]) {
       assert.equal(requiresPageAuthentication(path), true, path);
     }
   });

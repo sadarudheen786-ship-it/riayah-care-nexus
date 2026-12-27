@@ -1,5 +1,6 @@
 {
   "name": "riayahos",
   "ai": { "binding": "AI" },
+  "browser": { "binding": "BROWSER" },
   "triggers": { "crons": ["*/15 * * * *"] }
 }

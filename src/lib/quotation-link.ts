@@ -43,6 +43,16 @@ export function linkMessage(
   return `${messages[primaryLanguage]}\n${url}`;
 }
 
+/** The message that goes with the PDF. */
+export function pdfMessage({
+  patient,
+  primaryLanguage,
+}: Pick<QuotationDraft, "patient" | "primaryLanguage">): string {
+  return primaryLanguage === "ar"
+    ? `مرحبًا ${patient.name.ar}، مرفق عرض السعر الخاص بك من «رعاية».`
+    : `Hello ${patient.name.en}, here is your quotation from RiayahCare.`;
+}
+
 /** Opens the patient's chat; without a full number WhatsApp asks whom to send it to. */
 export function sendLink(phone: string | null, message: string): string {
   return whatsappLink(phone ?? "", message);

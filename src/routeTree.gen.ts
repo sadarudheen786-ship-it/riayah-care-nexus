@@ -28,6 +28,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MedicalIntelligenceRouteImport } from './routes/medical-intelligence'
 import { Route as PatientsRouteImport } from './routes/patients'
 import { Route as ProposalsRouteImport } from './routes/proposals'
+import { Route as QuotationPrintRouteImport } from './routes/quotation-print'
 import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -141,6 +142,11 @@ const ProposalsRoute = ProposalsRouteImport.update({
   path: '/proposals',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuotationPrintRoute = QuotationPrintRouteImport.update({
+  id: '/quotation-print',
+  path: '/quotation-print',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/medical-intelligence': typeof MedicalIntelligenceRoute
   '/patients': typeof PatientsRoute
   '/proposals': typeof ProposalsRoute
+  '/quotation-print': typeof QuotationPrintRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/medical-intelligence': typeof MedicalIntelligenceRoute
   '/patients': typeof PatientsRoute
   '/proposals': typeof ProposalsRoute
+  '/quotation-print': typeof QuotationPrintRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
@@ -326,6 +334,7 @@ export interface FileRoutesById {
   '/medical-intelligence': typeof MedicalIntelligenceRoute
   '/patients': typeof PatientsRoute
   '/proposals': typeof ProposalsRoute
+  '/quotation-print': typeof QuotationPrintRoute
   '/reports': typeof ReportsRoute
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
@@ -366,6 +375,7 @@ export interface FileRouteTypes {
     | '/medical-intelligence'
     | '/patients'
     | '/proposals'
+    | '/quotation-print'
     | '/reports'
     | '/reset-password'
     | '/settings'
@@ -404,6 +414,7 @@ export interface FileRouteTypes {
     | '/medical-intelligence'
     | '/patients'
     | '/proposals'
+    | '/quotation-print'
     | '/reports'
     | '/reset-password'
     | '/settings'
@@ -442,6 +453,7 @@ export interface FileRouteTypes {
     | '/medical-intelligence'
     | '/patients'
     | '/proposals'
+    | '/quotation-print'
     | '/reports'
     | '/reset-password'
     | '/settings'
@@ -481,6 +493,7 @@ export interface RootRouteChildren {
   MedicalIntelligenceRoute: typeof MedicalIntelligenceRoute
   PatientsRoute: typeof PatientsRoute
   ProposalsRoute: typeof ProposalsRoute
+  QuotationPrintRoute: typeof QuotationPrintRoute
   ReportsRoute: typeof ReportsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
@@ -635,6 +648,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProposalsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quotation-print': {
+      id: '/quotation-print'
+      path: '/quotation-print'
+      fullPath: '/quotation-print'
+      preLoaderRoute: typeof QuotationPrintRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reports': {
       id: '/reports'
       path: '/reports'
@@ -777,6 +797,7 @@ const rootRouteChildren: RootRouteChildren = {
   MedicalIntelligenceRoute: MedicalIntelligenceRoute,
   PatientsRoute: PatientsRoute,
   ProposalsRoute: ProposalsRoute,
+  QuotationPrintRoute: QuotationPrintRoute,
   ReportsRoute: ReportsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,

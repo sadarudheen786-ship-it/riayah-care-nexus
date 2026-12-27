@@ -1,4 +1,10 @@
-const PUBLIC_AUTH_PATHS = new Set(["/login", "/reset-password"]);
+/**
+ * The page the PDF maker opens (quotation-print.tsx). Public, but empty without
+ * a signed key that the server makes for one quotation and two minutes.
+ */
+export const PRINT_PATH = "/quotation-print";
+
+const PUBLIC_AUTH_PATHS = new Set(["/login", "/reset-password", PRINT_PATH]);
 
 export function requiresPageAuthentication(pathname: string): boolean {
   if (pathname.startsWith("/api/")) return false;

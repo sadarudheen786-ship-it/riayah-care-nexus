@@ -7,11 +7,16 @@ export const QUOTATION_FONTS = {
 const FAMILIES = ["Lora", "Noto Naskh Arabic"];
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
+/** The PDF's name and title. Patients see it, so it never names RiayahOS. */
+export function pdfTitle(number: string): string {
+  return `RiayahCare-Quotation-${number}`;
+}
+
 /**
- * Prints once the document's fonts have arrived, because a slow connection would
- * otherwise print it in a fallback font. After 8 seconds it prints anyway.
+ * Waits for the document's fonts, because a slow connection would otherwise
+ * print it in a fallback font. After 8 seconds it goes on anyway.
  */
-export async function printQuotation(): Promise<void> {
+export async function quotationFontsReady(): Promise<void> {
   const deadline = Date.now() + 8000;
   const isLoaded = (family: string) =>
     [...document.fonts].some(
@@ -26,5 +31,13 @@ export async function printQuotation(): Promise<void> {
   // The pages are laid out again with the new fonts before they are printed.
   await nextFrame();
   await nextFrame();
+}
+
+/** The browser takes the file name and the PDF's title from the page title. */
+export async function printQuotation(number: string): Promise<void> {
+  await quotationFontsReady();
+  const title = document.title;
+  document.title = pdfTitle(number);
+  window.addEventListener("afterprint", () => (document.title = title), { once: true });
   window.print();
 }

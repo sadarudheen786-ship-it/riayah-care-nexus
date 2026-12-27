@@ -6,10 +6,10 @@ import { Eye, Pencil, Printer, Save } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
-import { PatientLink } from "@/components/quotation/PatientLink";
 import { QuotationForm } from "@/components/quotation/QuotationForm";
 import { printQuotation, QUOTATION_FONTS } from "@/components/quotation/quotation-fonts";
 import { QuotationFrame } from "@/components/quotation/QuotationFrame";
+import { SendPdf } from "@/components/quotation/SendPdf";
 import { missingItems, toQuotation } from "@/lib/quotation-draft";
 import { getQuotation, saveQuotation, type StoredQuotation } from "@/lib/quotations.functions";
 import { requireLeadManager } from "@/lib/require-lead-manager";
@@ -17,7 +17,7 @@ import { requireLeadManager } from "@/lib/require-lead-manager";
 export const Route = createFileRoute("/quotations/$quotationId")({
   beforeLoad: requireLeadManager,
   head: () => ({
-    meta: [{ title: "Quotation — RiayahOS" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "RiayahCare quotation" }, { name: "robots", content: "noindex" }],
     links: [QUOTATION_FONTS],
   }),
   component: QuotationPage,
@@ -119,7 +119,11 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
             </Button>
             {saveButton}
             {isPreview ? (
-              <Button size="sm" disabled={!canPrint} onClick={() => void printQuotation()}>
+              <Button
+                size="sm"
+                disabled={!canPrint}
+                onClick={() => void printQuotation(stored.number)}
+              >
                 <Printer className="mr-1 h-4 w-4" /> Print or save PDF
               </Button>
             ) : null}
@@ -140,8 +144,10 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
         </details>
       ) : null}
       <div className="print:hidden">
-        <PatientLink
+        <SendPdf
           quotationId={stored.id}
+          number={stored.number}
+          version={saved.updatedAt}
           saved={saved.draft}
           isComplete={isSavedComplete}
           isChanged={isChanged}

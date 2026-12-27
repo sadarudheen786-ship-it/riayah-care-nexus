@@ -41,7 +41,7 @@ function QuotationPreviewPage() {
         title="Patient quotation"
         subtitle="Made-up patient, hospitals and prices. Nothing here is saved or sent."
         actions={
-          <Button size="sm" onClick={() => void printQuotation()}>
+          <Button size="sm" onClick={() => void printQuotation(quotation.number)}>
             <Printer className="mr-1 h-4 w-4" /> Print or save PDF
           </Button>
         }
