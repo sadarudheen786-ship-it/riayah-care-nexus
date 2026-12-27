@@ -49,6 +49,9 @@ export type QuotationHospital = {
   accreditations: string[];
   about: Bilingual;
   centresOfExcellence: Bilingual[];
+  /** Shown only when true. */
+  halalFood?: boolean;
+  prayerRoom?: boolean;
   doctor: QuotationDoctor;
   treatmentPlan: Bilingual;
   stayInHospital: DayRange;

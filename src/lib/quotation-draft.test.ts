@@ -149,3 +149,26 @@ describe("toQuotation", () => {
     assert.equal(quotation.number, "Q-RC-2026-0002");
   });
 });
+
+describe("halal food and prayer room", () => {
+  const profile = {
+    id: "00000000-0000-4000-8000-000000000001",
+    name: "Sample Hospital",
+    city: "Kochi",
+    country: "India",
+    accreditations: [],
+  };
+  it("are not marked unless the hospital's page says so", () => {
+    const hospital = newDraftHospital({
+      ...profile,
+      wording: parseHospitalWording({ nameAr: "" }),
+    });
+    assert.equal(hospital.halalFood, undefined);
+    assert.equal(hospital.prayerRoom, undefined);
+  });
+  it("go from the hospital's page to its quotation", () => {
+    const wording = parseHospitalWording({ halal_food: true, prayer_room: true });
+    const hospital = newDraftHospital({ ...profile, wording });
+    assert.deepEqual([hospital.halalFood, hospital.prayerRoom], [true, true]);
+  });
+});

@@ -9,9 +9,11 @@ import {
   CoverageList,
   Doctor,
   Heading,
+  HospitalAmenities,
   HospitalPhoto,
   Lines,
   NextSteps,
+  OnRequest,
   PlanAndCost,
   Row,
   Services,
@@ -49,7 +51,7 @@ export function hospitalIntro(hospital: QuotationHospital): Block {
 
 /** Everything about one hospital after its name and photo. */
 export function hospitalDetails(hospital: QuotationHospital, quotation: Quotation): Block[] {
-  const blocks: (Block | false)[] = [
+  const blocks: (Block | false | undefined)[] = [
     { key: "plan", content: <PlanAndCost hospital={hospital} quotation={quotation} /> },
     { key: "doctor", content: <Doctor hospital={hospital} /> },
     {
@@ -83,6 +85,10 @@ export function hospitalDetails(hospital: QuotationHospital, quotation: Quotatio
         </>
       ),
     },
+    (hospital.halalFood || hospital.prayerRoom) && {
+      key: "amenities",
+      content: <HospitalAmenities hospital={hospital} />,
+    },
     hospital.notes.length > 0 && {
       key: "notes",
       content: (
@@ -93,13 +99,14 @@ export function hospitalDetails(hospital: QuotationHospital, quotation: Quotatio
       ),
     },
   ];
-  return blocks.filter((block) => block !== false);
+  return blocks.filter((block) => !!block);
 }
 
 /** What RiayahCare does, the next steps and how to reach us. */
 export function serviceBlocks(quotation: Quotation): Block[] {
   return [
     { key: "services", content: <Services /> },
+    { key: "onRequest", content: <OnRequest /> },
     { key: "steps", content: <NextSteps /> },
     {
       key: "documents",

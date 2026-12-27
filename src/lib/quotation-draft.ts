@@ -44,6 +44,9 @@ export const hospitalWordingSchema = z.object({
   cityAr: line.default(""),
   about: bilingualLong.default({ en: "", ar: "" }),
   centres: z.array(bilingual).max(12).default([]),
+  /** Said to patients only when somebody marked it on the hospital's page. */
+  halal_food: z.boolean().default(false),
+  prayer_room: z.boolean().default(false),
   pageUrl: z
     .string()
     .trim()
@@ -69,6 +72,8 @@ const draftHospital = z.object({
   accreditations: z.array(z.string().max(80)).max(20),
   about: bilingualLong,
   centresOfExcellence: z.array(bilingual).max(12),
+  halalFood: z.boolean().optional(),
+  prayerRoom: z.boolean().optional(),
   pageUrl: z.string().max(500).optional(),
   doctor: z.object({
     /** In the private hospital-photos bucket. Only a doctor's photo can be named here. */
@@ -214,6 +219,8 @@ export function newDraftHospital(
     accreditations: profile.accreditations.map((a) => a.slice(0, 80)).slice(0, 20),
     about: wording.about,
     centresOfExcellence: wording.centres,
+    ...(wording.halal_food ? { halalFood: true } : {}),
+    ...(wording.prayer_room ? { prayerRoom: true } : {}),
     ...(wording.pageUrl ? { pageUrl: wording.pageUrl } : {}),
     doctor: earlier?.doctor ?? {
       name: blank(),

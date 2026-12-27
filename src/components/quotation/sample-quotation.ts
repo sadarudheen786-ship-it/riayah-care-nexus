@@ -35,6 +35,8 @@ const HOSPITALS: QuotationHospital[] = [
       { en: "Cardiac sciences", ar: "علوم القلب" },
       { en: "Rehabilitation", ar: "التأهيل الطبي" },
     ],
+    halalFood: true,
+    prayerRoom: true,
     doctor: {
       name: { en: "Dr. Arun Palmweaver", ar: "د. أرون بالمويفر" },
       specialty: { en: "Orthopaedic surgeon, knee and hip", ar: "جراح عظام، الركبة والورك" },
@@ -95,6 +97,7 @@ const HOSPITALS: QuotationHospital[] = [
       { en: "Spine care", ar: "علاج العمود الفقري" },
       { en: "Pain management", ar: "علاج الألم" },
     ],
+    halalFood: true,
     doctor: {
       name: { en: "Dr. Leena Rivermoor", ar: "د. لينا ريفرمور" },
       specialty: { en: "Orthopaedic and robotic surgeon", ar: "جراحة العظام والجراحة الروبوتية" },

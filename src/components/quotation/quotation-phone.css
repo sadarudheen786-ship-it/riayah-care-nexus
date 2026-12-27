@@ -331,6 +331,20 @@
   padding: 0.9rem 0;
 }
 
+.qd-phone .qd-services li:last-child {
+  flex-flow: row wrap;
+}
+
+.qd-phone .qd-services li:last-child .qd-stacked {
+  flex-basis: 100%;
+}
+
+.qd-phone .qd-on-request ul,
+.qd-phone .qd-amenities {
+  grid-template-columns: 1fr;
+  gap: 0.4rem;
+}
+
 .qd-phone .qd-contact {
   display: block;
 }

@@ -1,16 +1,27 @@
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode, SVGProps } from "react";
 import {
   BedDouble,
   CalendarCheck,
+  Car,
+  Check,
+  FileSearch,
   FileText,
+  FileType,
+  HandHeart,
   Headset,
   HeartHandshake,
-  Hotel,
   Languages,
   MapPinned,
   MessageCircle,
+  Plane,
   PlaneLanding,
+  Smartphone,
+  Stamp,
+  Stethoscope,
+  TreePalm,
   UserRound,
+  Users,
+  UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -26,6 +37,7 @@ import {
   type QuotationLanguage,
   type QuotationPrice,
 } from "@/lib/quotation";
+import { MosqueIcon } from "@/components/icons/MosqueIcon";
 import { COMPANY_LINKS, shortLink } from "@/lib/company-links";
 import { useLanguageOrder } from "./quotation-language";
 import {
@@ -34,6 +46,8 @@ import {
   greeting,
   LABELS,
   NEXT_STEPS,
+  ON_REQUEST,
+  ON_REQUEST_NOTE,
   OPTIONS,
   SERVICES,
   type ServiceIcon,
@@ -512,14 +526,28 @@ export function HospitalPhoto({ hospital }: { hospital: QuotationHospital }) {
 
 /* ---------- RiayahCare services ---------- */
 
-const SERVICE_ICONS: Record<ServiceIcon, LucideIcon> = {
-  coordinator: Headset,
+type Icon = ComponentType<SVGProps<SVGSVGElement>>;
+
+const SERVICE_ICONS: Record<ServiceIcon, Icon> = {
+  translator: Languages,
+  support: Headset,
+  opinion: Stethoscope,
   appointments: CalendarCheck,
+  visa: Stamp,
+  documents: FileText,
   airport: PlaneLanding,
-  visa: FileText,
-  accommodation: Hotel,
-  interpreter: Languages,
+  accommodation: BedDouble,
+  family: Users,
   followUp: HeartHandshake,
+  halalFood: UtensilsCrossed,
+  mosque: MosqueIcon,
+  secondOpinion: FileSearch,
+  flights: Plane,
+  transport: Car,
+  translation: FileType,
+  simCard: Smartphone,
+  nurse: HandHeart,
+  recovery: TreePalm,
 };
 
 export function Services() {
@@ -527,19 +555,60 @@ export function Services() {
     <>
       <Title text={LABELS.services} />
       <ul className="qd-services">
-        {SERVICES.map(({ icon, text }) => {
-          const Icon = SERVICE_ICONS[icon];
+        {SERVICES.map(({ icons, text }) => (
+          <li key={icons[0]}>
+            {icons.map((name) => {
+              const ServiceIcon = SERVICE_ICONS[name];
+              return (
+                <span key={name} className="qd-service-icon">
+                  <ServiceIcon aria-hidden />
+                </span>
+              );
+            })}
+            <Both text={text} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function OnRequest() {
+  return (
+    <div className="qd-on-request">
+      <Heading text={LABELS.onRequest} />
+      <Both text={ON_REQUEST_NOTE} layout="sides" className="qd-muted" />
+      <ul>
+        {ON_REQUEST.map(({ icon, text }) => {
+          const RequestIcon = SERVICE_ICONS[icon];
           return (
             <li key={icon}>
-              <span className="qd-service-icon">
-                <Icon aria-hidden />
-              </span>
+              <RequestIcon aria-hidden />
               <Both text={text} />
             </li>
           );
         })}
       </ul>
-    </>
+    </div>
+  );
+}
+
+/** Halal food and a prayer room, only when the hospital's profile says yes. */
+export function HospitalAmenities({ hospital }: { hospital: QuotationHospital }) {
+  const amenities = [
+    hospital.halalFood && { text: LABELS.halalFood, AmenityIcon: UtensilsCrossed },
+    hospital.prayerRoom && { text: LABELS.prayerRoom, AmenityIcon: MosqueIcon },
+  ].filter((amenity) => !!amenity);
+  return (
+    <ul className="qd-amenities">
+      {amenities.map(({ text, AmenityIcon }) => (
+        <li key={text.en}>
+          <AmenityIcon aria-hidden />
+          <Both text={text} />
+          <Check aria-hidden className="qd-amenity-check" />
+        </li>
+      ))}
+    </ul>
   );
 }
 

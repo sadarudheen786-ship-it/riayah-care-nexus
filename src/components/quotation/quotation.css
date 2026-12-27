@@ -881,6 +881,56 @@
   font-weight: 500;
 }
 
+/* Halal food and the mosque: two icons in a row of their own. */
+.qd-services li:last-child {
+  grid-column: 1 / -1;
+}
+
+.qd-on-request {
+  font-size: 0.88em;
+}
+
+.qd-on-request ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 9mm;
+  margin-top: 0.3em;
+}
+
+.qd-on-request li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7em;
+  padding: 0.3em 0;
+  line-height: 1.3;
+}
+
+.qd-on-request li svg,
+.qd-amenities svg {
+  width: 1.35em;
+  height: 1.35em;
+  margin-top: 0.1em;
+  color: var(--qd-gold-text);
+  stroke-width: 1.5;
+}
+
+.qd-amenities {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 9mm;
+}
+
+.qd-amenities li {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+
+.qd-amenities .qd-amenity-check {
+  color: var(--qd-deep);
+  stroke-width: 2.5;
+}
+
 .qd-step {
   display: grid;
   grid-template-columns: 1.8em 1fr;

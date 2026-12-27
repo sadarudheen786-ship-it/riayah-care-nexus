@@ -37,6 +37,9 @@ export const LABELS = {
   hospitalNotes: { en: "Notes from the hospital", ar: "ملاحظات المستشفى" },
   photoPlaceholder: { en: "Hospital photo", ar: "صورة المستشفى" },
   services: { en: "How RiayahCare helps you", ar: "كيف تساعدك «رعاية»" },
+  onRequest: { en: "On request", ar: "عند الطلب" },
+  halalFood: { en: "Halal food in the hospital", ar: "طعام حلال في المستشفى" },
+  prayerRoom: { en: "Prayer room in the hospital", ar: "مصلى في المستشفى" },
   nextSteps: { en: "Next steps", ar: "الخطوات التالية" },
   documentsToBring: { en: "Documents to bring", ar: "المستندات المطلوبة" },
   payment: { en: "Payment", ar: "الدفع" },
@@ -79,22 +82,121 @@ export function confirmMessage({ number, hospitals, primaryLanguage }: Quotation
 }
 
 export type ServiceIcon =
-  | "coordinator"
+  | "translator"
+  | "support"
+  | "opinion"
   | "appointments"
-  | "airport"
   | "visa"
+  | "documents"
+  | "airport"
   | "accommodation"
-  | "interpreter"
-  | "followUp";
+  | "family"
+  | "followUp"
+  | "halalFood"
+  | "mosque"
+  | "secondOpinion"
+  | "flights"
+  | "transport"
+  | "translation"
+  | "simCard"
+  | "nurse"
+  | "recovery";
 
-export const SERVICES: { icon: ServiceIcon; text: Bilingual }[] = [
-  { icon: "coordinator", text: { en: "Arabic-speaking coordinator", ar: "منسق يتحدث العربية" } },
-  { icon: "appointments", text: { en: "Hospital appointments", ar: "حجز مواعيد المستشفى" } },
-  { icon: "airport", text: { en: "Airport pickup", ar: "الاستقبال من المطار" } },
-  { icon: "visa", text: { en: "Visa invitation letter", ar: "خطاب دعوة للتأشيرة" } },
-  { icon: "accommodation", text: { en: "Accommodation help", ar: "المساعدة في ترتيب السكن" } },
-  { icon: "interpreter", text: { en: "Interpreter", ar: "مترجم" } },
-  { icon: "followUp", text: { en: "Follow-up after return", ar: "المتابعة بعد العودة" } },
+/** Each with its icon; the last one has two and takes the full width. */
+export const SERVICES: { icons: ServiceIcon[]; text: Bilingual }[] = [
+  { icons: ["translator"], text: { en: "Arabic translator", ar: "مترجم عربي" } },
+  {
+    icons: ["support"],
+    text: {
+      en: "Arabic support 24/7 by phone and WhatsApp, including emergencies",
+      ar: "دعم باللغة العربية على مدار الساعة عبر الهاتف وواتساب، بما في ذلك حالات الطوارئ",
+    },
+  },
+  {
+    icons: ["opinion"],
+    text: {
+      en: "Free medical opinion and cost estimate from the hospital",
+      ar: "رأي طبي وتقدير للتكاليف من المستشفى مجانًا",
+    },
+  },
+  {
+    icons: ["appointments"],
+    text: { en: "Hospital and doctor appointments", ar: "حجز مواعيد المستشفى والطبيب" },
+  },
+  {
+    icons: ["visa"],
+    text: {
+      en: "Visa invitation letters for the patient and up to 3 companions",
+      ar: "خطابات دعوة التأشيرة للمريض وحتى 3 مرافقين",
+    },
+  },
+  {
+    icons: ["documents"],
+    text: {
+      en: "Documentation support: medical leave certificate, companion leave letter, medical reports, fit-to-fly certificate (issued by the hospital, arranged by us)",
+      ar: "المساعدة في المستندات: شهادة الإجازة المرضية، خطاب إجازة المرافق، التقارير الطبية، شهادة اللياقة للسفر (تصدر من المستشفى ونتولى ترتيبها)",
+    },
+  },
+  {
+    icons: ["airport"],
+    text: { en: "Airport pickup and drop", ar: "الاستقبال والتوصيل من وإلى المطار" },
+  },
+  {
+    icons: ["accommodation"],
+    text: {
+      en: "Help with accommodation before and after the hospital stay",
+      ar: "المساعدة في السكن قبل الإقامة في المستشفى وبعدها",
+    },
+  },
+  {
+    icons: ["family"],
+    text: {
+      en: "Updates to your family in Arabic during your stay",
+      ar: "إطلاع عائلتك على حالتك باللغة العربية أثناء إقامتك",
+    },
+  },
+  {
+    icons: ["followUp"],
+    text: { en: "Follow-up after you return home", ar: "المتابعة بعد عودتك إلى بلدك" },
+  },
+  {
+    icons: ["halalFood", "mosque"],
+    text: {
+      en: "Halal food and a nearby masjid: we make sure you have halal meals and guide you to a mosque close to the hospital",
+      ar: "طعام حلال ومسجد قريب: نحرص على توفير وجبات حلال ونرشدك إلى مسجد قريب من المستشفى",
+    },
+  },
+];
+
+/** Under the services: arranged by RiayahCare, but not paid through it. */
+export const ON_REQUEST_NOTE: Bilingual = {
+  en: "Arranged by us, paid directly to the provider",
+  ar: "نتولى الترتيب، والدفع مباشرة لمقدّم الخدمة",
+};
+
+export const ON_REQUEST: { icon: ServiceIcon; text: Bilingual }[] = [
+  {
+    icon: "secondOpinion",
+    text: {
+      en: "Detailed written second opinion from a Kerala specialist, without travelling",
+      ar: "رأي طبي ثانٍ مكتوب ومفصّل من أخصائي في كيرالا دون الحاجة للسفر",
+    },
+  },
+  { icon: "flights", text: { en: "Flight booking", ar: "حجز الطيران" } },
+  {
+    icon: "transport",
+    text: {
+      en: "Local transport between hotel and hospital",
+      ar: "التنقل المحلي بين الفندق والمستشفى",
+    },
+  },
+  { icon: "translation", text: { en: "Report translation", ar: "ترجمة التقارير" } },
+  {
+    icon: "simCard",
+    text: { en: "SIM card and a licensed currency exchange", ar: "شريحة اتصال ومكتب صرافة مرخّص" },
+  },
+  { icon: "nurse", text: { en: "Private nurse", ar: "ممرض خاص" } },
+  { icon: "recovery", text: { en: "Kerala recovery stay", ar: "إقامة للنقاهة في كيرالا" } },
 ];
 
 /** Titles of the hospitals on the cover, in order. */
