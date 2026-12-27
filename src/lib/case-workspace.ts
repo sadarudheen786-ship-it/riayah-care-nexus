@@ -31,6 +31,25 @@ export function lifecycleIndex(stage: string | null | undefined): number {
   return index;
 }
 
+/** How much of the journey is behind the patient: 0 for a new lead, 100 once it is completed. */
+export function journeyPercent(stage: string | null | undefined): number {
+  return Math.round((lifecycleIndex(stage) / (LIFECYCLE_STEPS.length - 1)) * 100);
+}
+
+/** The journey in six parts; `first` and `last` are positions in LIFECYCLE_STEPS. */
+export const JOURNEY_CHAPTERS = [
+  { label: "Enquiry", from: "lead_captured" },
+  { label: "Medical plan", from: "medical_review" },
+  { label: "Quotation", from: "quotation_sent" },
+  { label: "Travel", from: "visa_processing" },
+  { label: "Treatment", from: "op_consultation" },
+  { label: "Aftercare", from: "follow_up" },
+].map((chapter, i, all) => ({
+  label: chapter.label,
+  first: lifecycleIndex(chapter.from),
+  last: i + 1 < all.length ? lifecycleIndex(all[i + 1].from) - 1 : LIFECYCLE_STEPS.length - 1,
+}));
+
 /**
  * What a list or the daily brief can ask staff to do about a lead. The workspace
  * shows the same action ready with ?action=…; it never does it by itself.

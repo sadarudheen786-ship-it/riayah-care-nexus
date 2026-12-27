@@ -2,17 +2,18 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQueries } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Building2, ChevronRight, Hourglass, MessageSquareReply } from "lucide-react";
+import { Building2, ChevronRight, Hourglass, Lock, MessageSquareReply } from "lucide-react";
 import { CoordinatorPicker, MoveStageButton, ReopenLeadButton } from "./LeadActions";
 import { LeadActionSheet, type SheetAction } from "./LeadActionSheet";
 import { useCanManageLeads } from "./lead-action-hooks";
+import { JourneyProgress } from "@/components/common/JourneyProgress";
+import { PatientAvatar } from "@/components/common/PatientAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { JOURNEYS_PER_CALL, listedStage, type Journey } from "@/lib/case-journey";
 import { getLeadJourneys } from "@/lib/case-journey.functions";
 import { leadAction } from "@/lib/case-workspace";
 import { WITH_HOSPITAL } from "@/lib/command-center";
-import { countryFlag } from "@/lib/flags";
 import { isLostStatus, leadsFor, waitingText, type LeadFilter } from "@/lib/lead-filters";
 import { stageLabel } from "@/lib/lead-stages";
 import type { LeadRow } from "@/lib/leads.functions";
@@ -33,7 +34,7 @@ export function LeadWorkList({ leads, filter }: { leads: LeadRow[]; filter: Lead
   return (
     <>
       {rows.length ? (
-        <ul className="space-y-3">
+        <ul className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           {shown.map((lead) => (
             <LeadItem
               key={lead.caseId}
@@ -92,46 +93,46 @@ function LeadItem({
 }) {
   const isLost = isLostStatus(lead.status);
   const waiting = waitingText(lead);
+  // The filled button is the next step: moving on once the proof is there.
+  const canMove = Boolean(journey?.next && !journey.missing.length);
   const hospital = WITH_HOSPITAL.has(lead.workflowStage)
     ? "remind"
     : listedStage(lead.workflowStage) === "reports_received"
       ? "hospital"
       : null;
   return (
-    <li className="surface-card space-y-3 p-4" data-lead={lead.leadId}>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 flex-1 basis-60">
-          <p className="flex items-center gap-2 font-medium text-foreground">
-            <span role="img" aria-label={lead.country ?? "Country not known"}>
-              {countryFlag(lead.country ?? "")}
-            </span>
-            <span className="min-w-0 break-words" dir="auto">
-              {lead.name}
-            </span>
-            <span className="font-mono text-xs font-normal text-muted-foreground">
-              {lead.leadId}
-            </span>
+    <li className="surface-card space-y-3 p-4 sm:p-5" data-lead={lead.leadId}>
+      <div className="flex items-center gap-3">
+        <PatientAvatar name={lead.name} country={lead.country} />
+        <div className="min-w-0 flex-1">
+          <p className="w-fit max-w-full break-words font-medium" dir="auto">
+            {lead.name}
           </p>
-          <p className="mt-0.5 text-sm text-muted-foreground" dir="auto">
-            {lead.condition ?? "Condition not stated yet"}
+          <p className="break-words text-[13px] text-muted-foreground">
+            {lead.leadId}, <bdi>{lead.condition ?? "condition not stated yet"}</bdi>
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{isLost ? "Lost" : stageLabel(lead.workflowStage)}</Badge>
-          <span
-            className={cn(
-              "text-sm",
-              waiting.isLate && !isLost ? "font-medium text-warning" : "text-muted-foreground",
-            )}
-          >
-            {waiting.text}
-          </span>
         </div>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium">
+          {isLost ? "Lost" : stageLabel(lead.workflowStage)}
+        </span>
+        <Badge
+          variant="outline"
+          className={cn(
+            "gap-1.5 border-transparent bg-muted text-[13px] font-normal text-muted-foreground",
+            waiting.isLate && !isLost && "bg-warning-soft font-medium text-warning",
+          )}
+        >
+          {waiting.isLate && !isLost ? <Hourglass className="h-3.5 w-3.5" aria-hidden /> : null}
+          {waiting.text}
+        </Badge>
+      </div>
+      {isLost ? null : <JourneyProgress stage={lead.workflowStage} />}
 
       {!isLost && journey?.next && journey.missing.length ? (
-        <p className="flex items-start gap-2 text-xs text-muted-foreground">
-          <Hourglass className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+        <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
+          <Lock className="mt-1 h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>
             {stageLabel(journey.next)} is waiting for: {journey.missing.join("; ")}
           </span>
@@ -144,7 +145,12 @@ function LeadItem({
             <ReopenLeadButton caseId={lead.caseId} className={TAP} />
           ) : (
             <>
-              <Button size="sm" variant="outline" className={TAP} onClick={() => onAction("reply")}>
+              <Button
+                size="sm"
+                variant={canMove ? "outline" : "default"}
+                className={TAP}
+                onClick={() => onAction("reply")}
+              >
                 <MessageSquareReply className="mr-1.5 h-4 w-4" /> Reply on WhatsApp
               </Button>
               {hospital ? (

@@ -174,7 +174,7 @@ export function SendToHospitalCard({
         <ul className="divide-y divide-border">
           {(emails.data ?? []).map((e) => (
             <li key={e.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 basis-52">
                 <div className="flex flex-wrap items-center gap-2 font-medium">
                   {e.hospitalName}
                   {e.status === "replied" && <Badge variant="secondary">Replied</Badge>}

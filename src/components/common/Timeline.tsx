@@ -13,7 +13,7 @@ const toneClasses: Record<NonNullable<TimelineItem["tone"]>, string> = {
   primary: "bg-primary/10 text-primary ring-primary/20",
   info: "bg-info/10 text-info ring-info/20",
   success: "bg-success/10 text-success ring-success/20",
-  warning: "bg-warning/10 text-warning ring-warning/20",
+  warning: "bg-warning-soft text-warning ring-warning/20",
   danger: "bg-destructive/10 text-destructive ring-destructive/20",
 };
 

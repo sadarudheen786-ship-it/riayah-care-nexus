@@ -969,7 +969,7 @@ function RuleFlow({ rule, expanded = false }: { rule: AutomationRule; expanded?:
             const toneMap = {
               primary: "border-primary/30 bg-primary/10 text-primary",
               info: "border-info/30 bg-info/10 text-info",
-              warning: "border-warning/30 bg-warning/10 text-warning",
+              warning: "border-warning/30 bg-warning-soft text-warning",
               success: "border-success/30 bg-success/10 text-success",
             } as const;
             return (

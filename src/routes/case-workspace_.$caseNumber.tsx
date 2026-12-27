@@ -20,13 +20,15 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { CountryFlag } from "@/components/common/CountryFlag";
+import { ON_HERO } from "@/components/common/on-hero";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ActionTarget, AskedActionProvider } from "@/components/case-workspace/ActionTarget";
 import { Conversation } from "@/components/case-workspace/Conversation";
 import { CurrentStepCard } from "@/components/case-workspace/CurrentStepCard";
 import { HospitalIds } from "@/components/case-workspace/HospitalIds";
 import { CapturedFacts, LeadAssessment } from "@/components/case-workspace/LeadAssessment";
-import { LifecycleTracker } from "@/components/case-workspace/LifecycleTracker";
+import { JourneyHero } from "@/components/case-workspace/JourneyHero";
 import { QuotationTab } from "@/components/case-workspace/QuotationTab";
 import { REPLY_BOX_ID, ReplyBox } from "@/components/case-workspace/ReplyBox";
 import { SaveAs, UploadAny } from "@/components/case-workspace/UploadProof";
@@ -46,18 +48,12 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { deleteCaseDocument } from "@/lib/case-journey.functions";
-import {
-  LEAD_ACTIONS,
-  LIFECYCLE_STEPS,
-  lifecycleIndex,
-  type LeadActionKind,
-} from "@/lib/case-workspace";
+import { LEAD_ACTIONS, type LeadActionKind } from "@/lib/case-workspace";
 import {
   getCaseDocumentSignedUrl,
   getCaseWorkspace,
   type CaseWorkspace,
 } from "@/lib/case-workspace.functions";
-import { countryFlag } from "@/lib/flags";
 import { getLeadReportSignedUrl, retryLeadAttachment } from "@/lib/leads.functions";
 import { formatPhoneInternational } from "@/lib/phone-country";
 import { cn } from "@/lib/utils";
@@ -82,7 +78,6 @@ type WorkspaceSearch = {
 
 /** The tab where an action is done; the others are above the tabs. */
 const ACTION_TAB: Partial<Record<LeadActionKind, WorkspaceTabValue>> = {
-  reply: "conversation",
   hospital: "hospitals",
   remind: "hospitals",
 };
@@ -112,7 +107,7 @@ export const Route = createFileRoute("/case-workspace_/$caseNumber")({
 
 const badgeTone: Record<string, string> = {
   neutral: "border-border bg-muted text-muted-foreground",
-  warning: "border-warning/30 bg-warning/10 text-warning",
+  warning: "border-warning/30 bg-warning-soft text-warning",
   danger: "border-destructive/30 bg-destructive/10 text-destructive",
   success: "border-success/30 bg-success/10 text-success",
 };
@@ -140,10 +135,14 @@ function CaseWorkspacePage() {
     refetchInterval: 60_000,
   });
   const { action = null, quotation = null, fill = false, ...search } = Route.useSearch();
-  const tab = search.tab ?? (action && ACTION_TAB[action]) ?? "overview";
+  // The conversation is always on the page; older links still ask for it as a tab.
+  const isConversationAsked = search.tab === "conversation";
+  const tab =
+    (isConversationAsked ? null : search.tab) ?? (action && ACTION_TAB[action]) ?? "overview";
   // Kept here, so that a half-written reply survives a look at another tab.
   const [replyText, setReplyText] = useState("");
   const tabsRef = useRef<HTMLDivElement>(null);
+  const conversationRef = useRef<HTMLElement>(null);
   const canManage = useCanManageLeads();
   const navigate = useNavigate({ from: Route.fullPath });
   const setTab = (next: string) =>
@@ -151,7 +150,10 @@ function CaseWorkspacePage() {
       search: next === "overview" ? {} : { tab: next as WorkspaceTabValue },
       replace: true,
     });
+  const showConversation = () =>
+    conversationRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   const showTab = (next: WorkspaceTabValue) => {
+    if (next === "conversation") return showConversation();
     setTab(next);
     requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth" }));
   };
@@ -162,8 +164,11 @@ function CaseWorkspacePage() {
     requestAnimationFrame(() => tabsRef.current?.scrollIntoView({ behavior: "smooth" }));
   };
   const reply = () => {
-    showTab("conversation");
-    setTimeout(() => document.getElementById(REPLY_BOX_ID)?.focus({ preventScroll: true }), 300);
+    const box = document.getElementById(REPLY_BOX_ID);
+    // Without a reply box (after 24 hours) the conversation says what to do instead.
+    if (!box) return showConversation();
+    box.scrollIntoView({ behavior: "smooth", block: "center" });
+    box.focus({ preventScroll: true });
   };
 
   // Once the action is done (the lead changed), it is no longer the thing to press.
@@ -183,6 +188,13 @@ function CaseWorkspacePage() {
       });
     }
   }, [action, state, tab, navigate]);
+
+  const isLoaded = loaded !== undefined;
+  useEffect(() => {
+    if (isLoaded && isConversationAsked) {
+      conversationRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [isLoaded, isConversationAsked]);
 
   if (workspace.isLoading) {
     return (
@@ -220,72 +232,75 @@ function CaseWorkspacePage() {
   return (
     <AskedActionProvider value={action}>
       <div className="space-y-6">
-        <PageHeader
-          eyebrow="Case Workspace"
-          className="grid-cols-1 print:hidden"
-          title={ws.patient.name}
-          subtitle={[
-            ws.leadId,
-            place || "Country not stated",
-            ws.isLost ? "Lost" : ws.stageLabel,
-          ].join(" · ")}
+        <JourneyHero
+          ws={ws}
+          place={place}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="outline"
-                className="border-primary/30 bg-primary/5 font-mono text-primary"
-              >
-                {ws.leadId}
-              </Badge>
-              <WhatsAppButton number={ws.patient.whatsapp ?? ws.patient.phone} />
+            <>
+              <Button asChild variant="outline" size="sm" className={ON_HERO}>
+                <Link to="/leads">
+                  <ArrowLeft /> Leads
+                </Link>
+              </Button>
+              <WhatsAppButton
+                number={ws.patient.whatsapp ?? ws.patient.phone}
+                className={ON_HERO}
+              />
               {!canManage ? null : ws.quotations.length ? (
-                <Button size="sm" onClick={() => showTab("quotation")}>
-                  <FileText className="mr-1.5 h-4 w-4" /> Quotations
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={ON_HERO}
+                  onClick={() => showTab("quotation")}
+                >
+                  <FileText /> Quotations
                 </Button>
               ) : (
                 <CreateQuotationButton caseId={ws.caseId} onOpen={openQuotation} />
               )}
-              <Button asChild variant="outline" size="sm">
-                <Link to="/leads">
-                  <ArrowLeft className="mr-1.5 h-4 w-4" /> Leads
-                </Link>
-              </Button>
-            </div>
+            </>
           }
         />
 
-        <HospitalIds ws={ws} />
-
-        <CurrentStepCard
-          ws={ws}
-          actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}
-        />
-
-        <div className="print:hidden">
-          <LifecycleTracker
-            steps={LIFECYCLE_STEPS}
-            currentIndex={lifecycleIndex(ws.workflowStage)}
-            lost={ws.isLost}
-          />
-        </div>
-
         <div
-          ref={tabsRef}
           className={cn(
-            "grid scroll-mt-20 grid-cols-1 gap-6 print:block",
+            "grid grid-cols-1 gap-6 print:block",
             // An open quotation needs the whole width.
-            !isEditing && "xl:grid-cols-[300px_minmax(0,1fr)]",
+            !isEditing &&
+              "xl:grid-cols-[minmax(0,1fr)_minmax(340px,400px)] xl:grid-rows-[auto_auto_1fr]",
           )}
         >
-          <div
+          <div className="min-w-0 space-y-4 print:hidden">
+            <CurrentStepCard
+              ws={ws}
+              actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}
+            />
+            <HospitalIds ws={ws} />
+          </div>
+          <section
+            ref={conversationRef}
+            aria-label="Conversation"
             className={cn(
-              "min-w-0",
-              isEditing ? "order-last print:hidden" : "order-last xl:order-first",
+              "surface-card flex min-w-0 scroll-mb-28 scroll-mt-20 flex-col gap-3 p-4 print:hidden",
+              isEditing
+                ? "order-last"
+                : "xl:sticky xl:top-20 xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:max-h-[calc(100vh-6rem)] xl:self-start",
             )}
           >
-            <PatientPanel ws={ws} />
-          </div>
-          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 px-1 font-medium">
+              <MessagesSquare className="h-4 w-4 text-primary" aria-hidden /> Conversation
+              {ws.conversation.length ? (
+                <span className="text-[13px] font-normal text-muted-foreground">
+                  {ws.conversation.length}
+                </span>
+              ) : null}
+            </h2>
+            <Conversation ws={ws} asChat />
+            <ActionTarget actions={["reply"]}>
+              <ReplyBox ws={ws} text={replyText} onText={setReplyText} />
+            </ActionTarget>
+          </section>
+          <div ref={tabsRef} className="min-w-0 scroll-mt-20">
             <Tabs value={tab} onValueChange={setTab} className="space-y-4">
               <div className="surface-card p-1.5 print:hidden">
                 <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-transparent p-0">
@@ -295,12 +310,6 @@ function CaseWorkspacePage() {
                     icon={Activity}
                     label="Medical"
                     count={ws.reports.length}
-                  />
-                  <WorkspaceTab
-                    value="conversation"
-                    icon={MessagesSquare}
-                    label="Conversation"
-                    count={ws.conversation.length}
                   />
                   <WorkspaceTab
                     value="hospitals"
@@ -330,12 +339,6 @@ function CaseWorkspacePage() {
                 <MedicalTab ws={ws} />
                 <CapturedFacts caseId={ws.caseId} />
               </TabsContent>
-              <TabsContent value="conversation" className="m-0 space-y-4">
-                <ActionTarget actions={["reply"]}>
-                  <ReplyBox ws={ws} text={replyText} onText={setReplyText} />
-                </ActionTarget>
-                <Conversation ws={ws} />
-              </TabsContent>
               <TabsContent value="hospitals" className="m-0 space-y-4">
                 <ActionTarget actions={["hospital", "remind"]}>
                   <SendToHospitalCard
@@ -363,6 +366,9 @@ function CaseWorkspacePage() {
               </TabsContent>
             </Tabs>
           </div>
+          <div className={cn("min-w-0", isEditing && "print:hidden")}>
+            <PatientPanel ws={ws} />
+          </div>
         </div>
       </div>
     </AskedActionProvider>
@@ -383,11 +389,11 @@ function WorkspaceTab({
   return (
     <TabsTrigger
       value={value}
-      className="gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium data-[state=active]:bg-primary/10 data-[state=active]:text-primary data-[state=active]:shadow-none"
+      className="min-h-11 gap-1.5 rounded-full px-3.5 text-[13px] font-medium data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none sm:min-h-9"
     >
       <Icon className="h-3.5 w-3.5" />
       <span>{label}</span>
-      {count ? <span className="text-[10px] text-muted-foreground">{count}</span> : null}
+      {count ? <span className="text-xs opacity-80">{count}</span> : null}
     </TabsTrigger>
   );
 }
@@ -403,13 +409,11 @@ function EmptyState({ text }: { text: string }) {
 function Field({ label, value, mono }: { label: string; value: ReactNode; mono?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-3">
-      <dt className="shrink-0 text-[11px] uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
+      <dt className="shrink-0 text-muted-foreground">{label}</dt>
       <dd
         className={cn(
           "min-w-0 flex-1 break-words text-right text-foreground",
-          mono && "font-numeric text-[11px]",
+          mono && "font-numeric",
         )}
       >
         {value ?? "—"}
@@ -422,70 +426,62 @@ function PatientPanel({ ws }: { ws: CaseWorkspace }) {
   const p = ws.patient;
   const canManage = useCanManageLeads();
   return (
-    <aside className="space-y-4">
-      <section className="surface-card p-5">
-        <div className="flex items-center gap-3">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-border bg-primary/10 text-primary">
-            <User className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <div className="font-display text-base font-semibold leading-tight text-foreground">
-              {p.name}
-            </div>
-            <div className="mt-0.5 text-xs text-muted-foreground">
-              {[p.gender ? titleCase(p.gender) : null, p.age !== null ? `${p.age} yrs` : null]
-                .filter(Boolean)
-                .join(" · ") || "Age and gender not stated"}
-            </div>
-            {p.country && (
-              <div className="mt-0.5 text-xs text-muted-foreground">
-                {countryFlag(p.country)} {p.country}
-                {p.countryFromPhone ? " (from phone)" : ""}
-              </div>
-            )}
-          </div>
-        </div>
-        <Separator className="my-4" />
-        <dl className="space-y-2.5 text-xs">
+    <section className="surface-card p-5">
+      <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+        <span className="flex items-center gap-2">
+          <User className="h-4 w-4 text-primary" aria-hidden /> About the patient
+        </span>
+        <span className="text-[13px] font-normal text-muted-foreground">
+          {[p.gender ? titleCase(p.gender) : null, p.age !== null ? `${p.age} yrs` : null]
+            .filter(Boolean)
+            .join(", ") || "Age and gender not stated"}
+        </span>
+      </h2>
+      <div className="mt-4 grid gap-x-10 gap-y-3 text-sm md:grid-cols-2">
+        <dl className="space-y-3">
           <Field label="Lead ID" value={ws.leadId} mono />
-          <Field label="Phone" value={formatPhoneInternational(p.phone)} />
-          <Field label="WhatsApp" value={formatPhoneInternational(p.whatsapp)} />
+          <Field label="Phone" value={formatPhoneInternational(p.phone)} mono />
+          <Field label="WhatsApp" value={formatPhoneInternational(p.whatsapp)} mono />
           <Field label="Email" value={p.email} />
+          <Field
+            label="Country"
+            value={
+              p.country ? (
+                <span className="inline-flex items-center gap-2">
+                  <CountryFlag country={p.country} /> {p.country}
+                  {p.countryFromPhone ? " (from phone)" : ""}
+                </span>
+              ) : null
+            }
+          />
           <Field label="Nationality" value={p.nationality} />
           <Field label="Language" value={p.language} />
         </dl>
-        <Separator className="my-4" />
-        {canManage ? (
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                Coordinator
-              </div>
-              <ActionTarget actions={ws.coordinator || ws.isLost ? ["assign"] : []}>
-                <CoordinatorPicker caseId={ws.caseId} coordinatorId={ws.coordinator?.id ?? null} />
-              </ActionTarget>
-            </div>
-            <dl className="text-xs">
-              <Field label="Stage" value={ws.isLost ? "Lost" : ws.stageLabel} />
-            </dl>
-          </div>
-        ) : (
-          <dl className="space-y-2.5 text-xs">
-            <Field label="Coordinator" value={ws.coordinator?.name ?? "Unassigned"} />
-            <Field label="Stage" value={ws.isLost ? "Lost" : ws.stageLabel} />
-          </dl>
-        )}
-        <Separator className="my-4" />
-        <dl className="space-y-2.5 text-xs">
-          <Field label="Condition" value={ws.condition} />
+        <dl className="space-y-3">
+          <Field label="Stage" value={ws.isLost ? "Lost" : ws.stageLabel} />
+          <Field label="Condition" value={ws.condition ? <bdi>{ws.condition}</bdi> : null} />
           <Field label="Specialty" value={ws.specialty} />
           <Field label="Urgency" value={titleCase(ws.urgency)} />
           <Field label="Source" value={titleCase(ws.source)} />
           <Field label="Created" value={when(ws.createdAt)} />
           <Field label="Updated" value={when(ws.updatedAt)} />
         </dl>
-      </section>
-    </aside>
+      </div>
+      <div className="mt-4 border-t border-border pt-4 text-sm">
+        {canManage ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-muted-foreground">Coordinator</span>
+            <ActionTarget actions={ws.coordinator || ws.isLost ? ["assign"] : []}>
+              <CoordinatorPicker caseId={ws.caseId} coordinatorId={ws.coordinator?.id ?? null} />
+            </ActionTarget>
+          </div>
+        ) : (
+          <dl>
+            <Field label="Coordinator" value={ws.coordinator?.name ?? "Unassigned"} />
+          </dl>
+        )}
+      </div>
+    </section>
   );
 }
 

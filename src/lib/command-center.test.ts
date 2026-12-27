@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  ACTION_LANES,
+  ACTION_SEVERITY,
+  todayProgress,
   BRIEF_MAX_ENTRIES,
   actionForItem,
   briefActionLines,
@@ -431,5 +434,29 @@ describe("quick actions", () => {
     });
     assert.equal(items.find((i) => i.caseId === "w")?.whatsapp, "+971500000000");
     assert.equal(items.find((i) => i.caseId === "h")?.workflowStage, "medical_review");
+  });
+});
+
+describe("today's progress", () => {
+  const waiting = (...ids: string[]) => ids.map((caseId) => ({ caseId }));
+
+  it("counts patients, and one with anything still waiting is not done", () => {
+    // "a" has two jobs; "b" was answered today but still needs something.
+    assert.deepEqual(todayProgress(waiting("a", "a", "b"), ["b", "c", "c", "d"]), {
+      done: 2,
+      waiting: 2,
+      percent: 50,
+    });
+  });
+
+  it("says 100 only when nothing is waiting", () => {
+    assert.equal(todayProgress([], []).percent, 100);
+    const handled = Array.from({ length: 999 }, (_, i) => `done-${i}`);
+    assert.equal(todayProgress(waiting("a"), handled).percent, 99);
+  });
+
+  it("shows every kind of job in exactly one group", () => {
+    const shown = ACTION_LANES.flatMap((lane) => lane.reasons);
+    assert.deepEqual([...shown].sort(), Object.keys(ACTION_SEVERITY).sort());
   });
 });

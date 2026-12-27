@@ -16,25 +16,23 @@ const toneClasses: Record<NonNullable<Props["tone"]>, string> = {
   accent: "bg-accent/15 text-accent-foreground",
   info: "bg-info/10 text-info",
   success: "bg-success/10 text-success",
-  warning: "bg-warning/10 text-warning",
+  warning: "bg-warning-soft text-warning",
 };
 
 export function StatCard({ label, value, delta, icon: Icon, hint, tone = "primary" }: Props) {
   return (
-    <div className="surface-card group relative overflow-hidden p-5 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[var(--shadow-elegant)]">
+    <div className="surface-card group relative overflow-hidden p-5 transition-colors hover:border-primary/50">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            {label}
-          </div>
-          <div className="mt-2 font-numeric text-3xl font-semibold tracking-tight text-foreground">
+          <div className="text-[13px] text-muted-foreground">{label}</div>
+          <div className="mt-2 font-numeric text-3xl font-medium tracking-tight text-foreground">
             {value}
           </div>
         </div>
         {Icon && (
           <div
             className={cn(
-              "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
+              "grid h-10 w-10 shrink-0 place-items-center rounded-full",
               toneClasses[tone],
             )}
           >
@@ -62,9 +60,7 @@ export function StatCard({ label, value, delta, icon: Icon, hint, tone = "primar
               ) : null}
               {delta.value}
             </span>
-          ) : (
-            <span />
-          )}
+          ) : null}
           {hint && <span className="text-muted-foreground">{hint}</span>}
         </div>
       )}

@@ -39,7 +39,7 @@ const TYPE_META: Record<
 const FALLBACK_META = TYPE_META.system;
 
 const TONE: Record<"warning" | "info" | "success" | "danger", string> = {
-  warning: "bg-warning/10 text-warning",
+  warning: "bg-warning-soft text-warning",
   info: "bg-info/10 text-info",
   success: "bg-success/10 text-success",
   danger: "bg-destructive/10 text-destructive",

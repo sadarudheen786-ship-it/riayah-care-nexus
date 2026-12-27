@@ -2,7 +2,8 @@ import {
   BadgeCheck,
   Building2,
   FileText,
-  Hourglass,
+  Lock,
+  MapPin,
   MessageSquareReply,
   Stethoscope,
 } from "lucide-react";
@@ -45,7 +46,7 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
         className="surface-card flex flex-wrap items-center gap-3 p-5"
       >
         <div className="min-w-0 flex-1 basis-60">
-          <h2 className="font-display text-lg font-semibold">This lead is lost</h2>
+          <h2 className="text-lg font-medium">This lead is lost</h2>
           <p className="text-sm text-muted-foreground">
             Reopen it if the patient comes back. It was at: {ws.stageLabel}.
           </p>
@@ -69,45 +70,80 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
   );
   const answer = fromPatient.find((m) => m.isConfirmation) ?? fromPatient[0];
 
+  // With the proof there, moving on is the thing to do; otherwise it says what is missing.
+  const isReady = ws.journey !== null && next !== null && missing.length === 0;
+  const moveBox = next ? (
+    <ActionTarget actions={["move"]}>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted px-4 py-3">
+        <div className="min-w-0 flex-1 basis-60 text-sm" role="status">
+          {missing.length ? (
+            <p className="flex items-start gap-2">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span>
+                <strong className="font-medium">Still missing:</strong> {missing.join("; ")}
+              </span>
+            </p>
+          ) : ws.journey ? (
+            <p className="flex items-start gap-2">
+              <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden />
+              <span>The proof is there. You can move to the next step.</span>
+            </p>
+          ) : (
+            <p className="text-muted-foreground">{NEEDS_JOURNEY_MIGRATION}</p>
+          )}
+        </div>
+        {canManage ? (
+          <MoveStageButton caseId={ws.caseId} stage={next} disabled={missing.length > 0} />
+        ) : null}
+      </div>
+    </ActionTarget>
+  ) : null;
+
   return (
-    <section
-      aria-label="Current step"
-      className="surface-card space-y-4 border-primary/30 p-5 print:hidden"
-    >
+    <section aria-label="Current step" className="surface-card space-y-4 p-5 sm:p-6 print:hidden">
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary">
-          Current step
+        <p className="inline-flex items-center gap-1.5 rounded-full bg-warning-soft px-3 py-1 text-[13px] font-medium text-warning">
+          <MapPin className="h-3.5 w-3.5" aria-hidden /> What to do now
         </p>
-        <h2 className="font-display text-lg font-semibold text-foreground">{ws.stageLabel}</h2>
-        <p className="mt-1 text-sm text-foreground">{step.todo}</p>
+        <h2 className="mt-3 text-xl font-medium leading-snug text-foreground">{step.todo}</h2>
       </div>
 
-      {next ? (
-        <ActionTarget actions={["move"]}>
-          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 px-3 py-2.5">
-            <div className="min-w-0 flex-1 basis-60 text-sm" role="status">
-              {missing.length ? (
-                <p className="flex items-start gap-2">
-                  <Hourglass className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
-                  <span>
-                    <strong>Waiting for:</strong> {missing.join("; ")}
-                  </span>
-                </p>
-              ) : ws.journey ? (
-                <p className="flex items-start gap-2">
-                  <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden />
-                  <span>The proof is there. You can move to the next step.</span>
-                </p>
-              ) : (
-                <p className="text-muted-foreground">{NEEDS_JOURNEY_MIGRATION}</p>
-              )}
-            </div>
-            {canManage ? (
-              <MoveStageButton caseId={ws.caseId} stage={next} disabled={missing.length > 0} />
-            ) : null}
-          </div>
-        </ActionTarget>
+      {isReady ? moveBox : null}
+
+      {canManage ? (
+        <div className="flex flex-wrap items-end gap-2">
+          {has("reply") ? (
+            <Button size="sm" variant={isReady ? "outline" : "default"} onClick={actions.onReply}>
+              <MessageSquareReply className="mr-1.5 h-3.5 w-3.5" /> Reply on WhatsApp
+            </Button>
+          ) : null}
+          {has("reports") ? (
+            <Button size="sm" variant="outline" onClick={() => actions.onTab("medical")}>
+              <Stethoscope className="mr-1.5 h-3.5 w-3.5" /> See reports ({ws.reports.length})
+            </Button>
+          ) : null}
+          {has("hospital_reply") ? (
+            <Button size="sm" variant="outline" onClick={() => actions.onTab("hospitals")}>
+              <Building2 className="mr-1.5 h-3.5 w-3.5" /> Hospital requests
+            </Button>
+          ) : null}
+          {has("quotation") ? (
+            latestQuotation ? (
+              <Button size="sm" onClick={() => actions.onQuotation(latestQuotation.id, false)}>
+                <FileText className="mr-1.5 h-3.5 w-3.5" />{" "}
+                {latestQuotation.isUnchecked ? "Check the ready quotation" : "Open quotation"}
+              </Button>
+            ) : (
+              <CreateQuotationButton caseId={ws.caseId} onOpen={actions.onQuotation} />
+            )
+          ) : null}
+          {ws.journey
+            ? step.uploads.map((type) => <UploadButton key={type} caseId={ws.caseId} type={type} />)
+            : null}
+        </div>
       ) : null}
+
+      {isReady ? null : moveBox}
 
       {ws.waitingHours !== null && !has("reply") ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -119,7 +155,7 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
       ) : null}
 
       {reply ? (
-        <div className="rounded-lg border border-border bg-muted/30 p-3">
+        <div className="rounded-2xl bg-muted p-4">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
               Latest reply from{" "}
@@ -147,7 +183,7 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
       ) : null}
 
       {has("confirmation") && answer && ws.journey ? (
-        <div className="rounded-lg border border-border bg-muted/30 p-3">
+        <div className="rounded-2xl bg-muted p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>
               {answer.isConfirmation ? "The patient said yes" : "The patient's last message"}
@@ -169,38 +205,6 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
 
       {canManage ? (
         <>
-          <div className="flex flex-wrap items-end gap-2">
-            {has("reply") ? (
-              <Button size="sm" variant="outline" onClick={actions.onReply}>
-                <MessageSquareReply className="mr-1.5 h-3.5 w-3.5" /> Reply on WhatsApp
-              </Button>
-            ) : null}
-            {has("reports") ? (
-              <Button size="sm" variant="outline" onClick={() => actions.onTab("medical")}>
-                <Stethoscope className="mr-1.5 h-3.5 w-3.5" /> See reports ({ws.reports.length})
-              </Button>
-            ) : null}
-            {has("hospital_reply") ? (
-              <Button size="sm" variant="outline" onClick={() => actions.onTab("hospitals")}>
-                <Building2 className="mr-1.5 h-3.5 w-3.5" /> Hospital requests
-              </Button>
-            ) : null}
-            {has("quotation") ? (
-              latestQuotation ? (
-                <Button size="sm" onClick={() => actions.onQuotation(latestQuotation.id, false)}>
-                  <FileText className="mr-1.5 h-3.5 w-3.5" />{" "}
-                  {latestQuotation.isUnchecked ? "Check the ready quotation" : "Open quotation"}
-                </Button>
-              ) : (
-                <CreateQuotationButton caseId={ws.caseId} onOpen={actions.onQuotation} />
-              )
-            ) : null}
-            {ws.journey
-              ? step.uploads.map((type) => (
-                  <UploadButton key={type} caseId={ws.caseId} type={type} />
-                ))
-              : null}
-          </div>
           {has("hospitals") ? <SendToHospitalCard caseId={ws.caseId} leadId={ws.leadId} /> : null}
           {has("travel") && ws.journey ? <TravelChecklist ws={ws} /> : null}
           {has("hospital_ids") && ws.journey ? (
@@ -227,7 +231,7 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
             className="border-t border-border pt-3"
             open={ws.workflowStage === "patient_decision"}
           >
-            <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+            <summary className="cursor-pointer py-1 text-[13px] max-sm:py-3 font-medium text-muted-foreground">
               Mark lost{isAdmin ? ", or move the stage as admin" : ""}
             </summary>
             <div className="mt-3 space-y-3">

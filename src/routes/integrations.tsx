@@ -76,7 +76,7 @@ const STATUS: Record<Status, { label: string; dot: string; chip: string }> = {
   pending: {
     label: "Pending",
     dot: "bg-warning",
-    chip: "bg-warning/10 text-warning border-warning/20",
+    chip: "bg-warning-soft text-warning border-warning/20",
   },
   degraded: {
     label: "Degraded",

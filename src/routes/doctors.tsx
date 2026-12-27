@@ -46,7 +46,7 @@ function DoctorsPage() {
       ) : query.error ? (
         <p className="text-sm text-destructive">Could not load the doctors. Reload the page.</p>
       ) : !query.data?.ready ? (
-        <p className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm">
+        <p className="rounded-lg border border-warning/30 bg-warning-soft p-4 text-sm">
           This page works once migration 0018 (doctor opinions) is applied in Supabase.
         </p>
       ) : !doctors.length ? (

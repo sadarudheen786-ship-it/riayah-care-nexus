@@ -44,57 +44,57 @@ interface NavItem {
   label: string;
   to: string;
   icon: LucideIcon;
-  group: "Workspace" | "Intelligence" | "Operations" | "System";
+  group: "Patients" | "Partners" | "Office" | "System";
   /** Parked modules are hidden unless SHOW_PARKED_MODULES is true. */
   parked?: boolean;
 }
 
 const ALL_NAV: NavItem[] = [
-  { label: "Command Center", to: "/command-center", icon: Radar, group: "Workspace" },
-  { label: "Dashboard", to: "/", icon: LayoutDashboard, group: "Workspace" },
-  { label: "Lead Management", to: "/leads", icon: UserPlus, group: "Workspace" },
-  { label: "Patients", to: "/patients", icon: Users, group: "Workspace" },
+  { label: "Command Center", to: "/command-center", icon: Radar, group: "Patients" },
+  { label: "Dashboard", to: "/", icon: LayoutDashboard, group: "Patients" },
+  { label: "Lead Management", to: "/leads", icon: UserPlus, group: "Patients" },
+  { label: "Patients", to: "/patients", icon: Users, group: "Patients" },
   {
     label: "Case Workspace",
     to: "/case-workspace",
     icon: FolderKanban,
-    group: "Workspace",
+    group: "Patients",
     parked: true,
   },
   {
     label: "Hospital Opinions",
     to: "/hospital-opinions",
     icon: MessageSquareQuote,
-    group: "Workspace",
+    group: "Patients",
   },
 
   {
     label: "Medical Intelligence",
     to: "/medical-intelligence",
     icon: Brain,
-    group: "Intelligence",
+    group: "Partners",
     parked: true,
   },
   {
     label: "Disease Engine",
     to: "/disease-engine",
     icon: Activity,
-    group: "Intelligence",
+    group: "Partners",
     parked: true,
   },
-  { label: "Hospitals", to: "/hospitals", icon: Building2, group: "Intelligence" },
-  { label: "Doctors", to: "/doctors", icon: Stethoscope, group: "Intelligence" },
+  { label: "Hospitals", to: "/hospitals", icon: Building2, group: "Partners" },
+  { label: "Doctors", to: "/doctors", icon: Stethoscope, group: "Partners" },
 
-  { label: "Quotations", to: "/quotations", icon: FileText, group: "Operations" },
-  { label: "Follow-ups", to: "/follow-ups", icon: CalendarClock, group: "Operations" },
-  { label: "Finance", to: "/finance", icon: Wallet, group: "Operations" },
-  { label: "Reports", to: "/reports", icon: BarChart3, group: "Operations", parked: true },
-  { label: "Documents", to: "/documents", icon: Files, group: "Operations", parked: true },
+  { label: "Quotations", to: "/quotations", icon: FileText, group: "Office" },
+  { label: "Follow-ups", to: "/follow-ups", icon: CalendarClock, group: "Office" },
+  { label: "Finance", to: "/finance", icon: Wallet, group: "Office" },
+  { label: "Reports", to: "/reports", icon: BarChart3, group: "Office", parked: true },
+  { label: "Documents", to: "/documents", icon: Files, group: "Office", parked: true },
   {
     label: "Communication",
     to: "/communication",
     icon: MessagesSquare,
-    group: "Operations",
+    group: "Office",
     parked: true,
   },
 
@@ -112,7 +112,7 @@ const ALL_NAV: NavItem[] = [
 
 const NAV = ALL_NAV.filter((item) => SHOW_PARKED_MODULES || !item.parked);
 
-const GROUPS: NavItem["group"][] = ["Workspace", "Intelligence", "Operations", "System"];
+const GROUPS: NavItem["group"][] = ["Patients", "Partners", "Office", "System"];
 
 interface Props {
   collapsed: boolean;
@@ -139,7 +139,7 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
       <div
         onClick={onMobileClose}
         className={cn(
-          "fixed inset-0 z-40 bg-foreground/30 backdrop-blur-sm transition-opacity lg:hidden",
+          "fixed inset-0 z-40 bg-black/40 transition-opacity lg:hidden",
           mobileOpen ? "opacity-100" : "pointer-events-none opacity-0",
         )}
         aria-hidden
@@ -148,7 +148,7 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-50 flex flex-col print:hidden border-r border-sidebar-border bg-sidebar transition-[width,transform] duration-300 ease-out",
-          "w-[264px]",
+          "w-[264px] lg:w-[248px]",
           collapsed && "lg:w-[76px]",
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
         )}
@@ -156,26 +156,33 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
         {/* Brand */}
         <div
           className={cn(
-            "flex h-16 items-center gap-3 border-b border-sidebar-border px-4",
+            "flex items-center gap-2 px-3 pb-1 pt-4",
             collapsed && "lg:justify-center lg:px-2",
           )}
         >
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-[var(--shadow-glow)]">
-            <span className="font-display text-base font-bold">R</span>
-          </div>
-          {!collapsed && (
-            <div className="min-w-0">
-              <div className="font-display text-[15px] font-semibold leading-tight text-sidebar-foreground">
-                RiayahOS
-              </div>
-              <div className="truncate text-[11px] text-muted-foreground">
-                Healthcare Intelligence Platform
-              </div>
-            </div>
-          )}
+          <Link
+            to="/command-center"
+            onClick={onMobileClose}
+            aria-label="RiayahOS, Command Center"
+            className={cn(
+              "block overflow-hidden rounded-2xl bg-white",
+              collapsed
+                ? "min-w-0 flex-1 px-3 py-2 lg:h-12 lg:w-12 lg:flex-none lg:p-1"
+                : "min-w-0 flex-1 px-3 py-2",
+            )}
+          >
+            <img
+              src="/brand/riayahcare-logo-horizontal.svg"
+              alt=""
+              className={cn(
+                "w-full",
+                collapsed && "lg:h-10 lg:w-10 lg:object-cover lg:object-left",
+              )}
+            />
+          </Link>
           <button
             onClick={onMobileClose}
-            className="ml-auto rounded-md p-1.5 text-muted-foreground hover:bg-sidebar-accent lg:hidden"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-sidebar-foreground hover:bg-sidebar-accent lg:hidden"
             aria-label="Close sidebar"
           >
             <X className="h-4 w-4" />
@@ -191,9 +198,7 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
               return (
                 <div key={group} className="mb-4">
                   {!collapsed && (
-                    <div className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                      {group}
-                    </div>
+                    <div className="px-3 pb-1.5 text-xs text-sidebar-foreground/80">{group}</div>
                   )}
                   <ul className="space-y-0.5">
                     {items.map((item) => {
@@ -206,22 +211,16 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
                             to={item.to}
                             onClick={onMobileClose}
                             className={cn(
-                              "group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200",
-                              "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                              active && "bg-sidebar-accent text-sidebar-primary shadow-sm",
+                              "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors max-lg:min-h-11",
+                              active
+                                ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground"
+                                : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                               collapsed && "lg:justify-center lg:px-2",
                             )}
+                            aria-current={active ? "page" : undefined}
                             title={collapsed ? item.label : undefined}
                           >
-                            {active && (
-                              <span className="absolute left-0 top-1/2 h-6 w-[3px] -translate-y-1/2 rounded-r-full bg-sidebar-primary" />
-                            )}
-                            <Icon
-                              className={cn(
-                                "h-[18px] w-[18px] shrink-0 transition-transform group-hover:scale-110",
-                                active ? "text-sidebar-primary" : "text-muted-foreground",
-                              )}
-                            />
+                            <Icon className="h-[18px] w-[18px] shrink-0" />
                             {!collapsed && <span className="truncate">{item.label}</span>}
                           </Link>
                         </li>
@@ -239,11 +238,9 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
           <div className="flex items-center gap-2">
             {!collapsed && (
               <div className="min-w-0 flex-1">
-                <div className="text-[10px] font-semibold uppercase text-muted-foreground">
-                  Signed in as
-                </div>
+                <div className="text-xs text-sidebar-foreground/80">Signed in as</div>
                 <div
-                  className="break-all text-xs font-medium leading-4 text-sidebar-foreground"
+                  className="truncate text-xs font-medium leading-4 text-sidebar-foreground"
                   title={userEmail ?? undefined}
                 >
                   {userEmail ?? "Verifying session…"}
@@ -253,7 +250,10 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
             <Button
               variant="ghost"
               size={collapsed ? "icon" : "sm"}
-              className={cn("shrink-0 text-muted-foreground", !collapsed && "ml-auto")}
+              className={cn(
+                "shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                !collapsed && "ml-auto",
+              )}
               onClick={() => void signOut()}
               disabled={signingOut}
               aria-label={userEmail ? `Sign out ${userEmail}` : "Sign out"}

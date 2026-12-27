@@ -34,7 +34,7 @@ export function ReplyBox({
   if (!canManage) return null;
   if (!ws.replyUntil) {
     return (
-      <section className="surface-card flex flex-wrap items-center gap-3 p-4">
+      <section className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted p-4">
         <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground">
           WhatsApp allows a reply from here only within 24 hours of the patient&apos;s last message.
           Write from your phone or WhatsApp instead.
@@ -51,7 +51,7 @@ export function ReplyBox({
   });
   return (
     <form
-      className="surface-card space-y-2 p-4"
+      className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
         mutation.mutate(undefined);

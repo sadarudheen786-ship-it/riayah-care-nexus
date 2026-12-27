@@ -13,12 +13,12 @@ import {
   Users,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { CountryFlag } from "@/components/common/CountryFlag";
 import { StatCard } from "@/components/common/StatCard";
 import { Widget } from "@/components/common/Widget";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { countryFlag } from "@/lib/flags";
 import { cn } from "@/lib/utils";
 import { getDashboardOverview } from "@/lib/dashboard.functions";
 
@@ -231,9 +231,7 @@ function Dashboard() {
             <ul className="divide-y divide-border">
               {(data?.followUps ?? []).map((f) => (
                 <li key={f.id} className="flex items-start gap-3 px-5 py-3">
-                  <span aria-hidden className="mt-0.5 text-base leading-none">
-                    {f.country ? countryFlag(f.country) : "🏳️"}
-                  </span>
+                  <CountryFlag country={f.country} className="mt-1" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium text-foreground">
                       {f.patientName}
@@ -248,7 +246,7 @@ function Dashboard() {
                       "h-5 shrink-0 px-2 text-[11px] font-semibold",
                       f.bucket === "overdue"
                         ? "border-destructive/20 bg-destructive/10 text-destructive"
-                        : "border-warning/30 bg-warning/10 text-warning",
+                        : "border-warning/30 bg-warning-soft text-warning",
                     )}
                   >
                     {f.bucket === "overdue"
@@ -292,9 +290,7 @@ function Dashboard() {
             <ul className="divide-y divide-border">
               {(data?.recentLeads ?? []).map((lead) => (
                 <li key={lead.caseId} className="flex items-center gap-3 px-5 py-3">
-                  <span aria-hidden className="text-base leading-none">
-                    {lead.country ? countryFlag(lead.country) : "🏳️"}
-                  </span>
+                  <CountryFlag country={lead.country} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium text-foreground">
                       {lead.patientName}

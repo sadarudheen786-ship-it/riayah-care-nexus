@@ -31,19 +31,19 @@ import { cn } from "@/lib/utils";
 
 const priorityTone: Record<string, string> = {
   critical: "bg-destructive/10 text-destructive border-destructive/20",
-  high: "bg-warning/10 text-warning border-warning/20",
+  high: "bg-warning-soft text-warning border-warning/20",
   medium: "bg-info/10 text-info border-info/20",
   low: "bg-muted text-muted-foreground border-border",
 };
 const seriousnessTone: Record<string, string> = {
   critical: "bg-destructive/10 text-destructive border-destructive/20",
-  high: "bg-warning/10 text-warning border-warning/20",
+  high: "bg-warning-soft text-warning border-warning/20",
   moderate: "bg-info/10 text-info border-info/20",
   low: "bg-success/10 text-success border-success/20",
 };
 const temperatureTone: Record<string, string> = {
   hot: "bg-destructive/10 text-destructive border-destructive/20",
-  warm: "bg-warning/10 text-warning border-warning/20",
+  warm: "bg-warning-soft text-warning border-warning/20",
   cold: "bg-info/10 text-info border-info/20",
 };
 
@@ -309,7 +309,7 @@ function AiCaseBriefPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-foreground">AI Case Brief — internal only</h3>
-          <Badge className="mt-2 border border-warning/30 bg-warning/10 text-warning">
+          <Badge className="mt-2 border border-warning/30 bg-warning-soft text-warning">
             Not for patient. Decision support only
           </Badge>
           {isAdmin && (

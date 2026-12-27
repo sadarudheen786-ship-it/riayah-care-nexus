@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  JOURNEY_CHAPTERS,
   LIFECYCLE_STEPS,
   auditEventText,
   cleanStoredReply,
   conversationKind,
   fieldsUpdatedTitle,
   latestHospitalReply,
+  journeyPercent,
   lifecycleIndex,
   matchHospitalReplies,
   nextStageChoice,
@@ -301,5 +303,28 @@ describe("proof on the timeline", () => {
     });
     assert.equal(id.title, "Example Hospital UHID: 300123");
     assert.equal(id.detail, "IP: IP-7");
+  });
+});
+
+describe("journey progress", () => {
+  it("goes from 0 for a new lead to 100 when the journey is completed", () => {
+    assert.equal(journeyPercent("lead_captured"), 0);
+    assert.equal(journeyPercent("hospital_opinion_received"), 25);
+    assert.equal(journeyPercent("closed"), 100);
+    const all = LIFECYCLE_STEPS.map((s) => journeyPercent(s.value));
+    assert.deepEqual(
+      all,
+      [...all].sort((a, b) => a - b),
+    );
+  });
+
+  it("puts every step in exactly one chapter", () => {
+    const steps = JOURNEY_CHAPTERS.flatMap((c) =>
+      Array.from({ length: c.last - c.first + 1 }, (_, i) => c.first + i),
+    );
+    assert.deepEqual(
+      steps,
+      LIFECYCLE_STEPS.map((_, i) => i),
+    );
   });
 });

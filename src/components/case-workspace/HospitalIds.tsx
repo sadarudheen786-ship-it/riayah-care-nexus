@@ -181,7 +181,7 @@ export function HospitalIds({ ws }: { ws: CaseWorkspace }) {
         ? ws.proposedIds.map((found) => (
             <div
               key={found.id}
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2"
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2"
             >
               <p className="min-w-0 flex-1 basis-60">
                 The AI found a number in the hospital&apos;s papers:{" "}

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -21,6 +21,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
+import { JourneyProgress } from "@/components/common/JourneyProgress";
 import { PageHeader } from "@/components/common/PageHeader";
 import { LeadWorkList } from "@/components/leads/LeadWorkList";
 import { StatCard } from "@/components/common/StatCard";
@@ -62,26 +63,26 @@ import {
   generateTreatmentOptions,
   type LeadRow,
 } from "@/lib/leads.functions";
-import { LEAD_FILTERS, readLeadFilter, type LeadFilter } from "@/lib/lead-filters";
+import { LEAD_FILTERS, isLostStatus, readLeadFilter, type LeadFilter } from "@/lib/lead-filters";
 import { formatPhoneInternational } from "@/lib/phone-country";
 
 const priorityTone: Record<string, string> = {
   critical: "bg-destructive/10 text-destructive border-destructive/20",
-  high: "bg-warning/10 text-warning border-warning/20",
+  high: "bg-warning-soft text-warning border-warning/20",
   medium: "bg-info/10 text-info border-info/20",
   low: "bg-muted text-muted-foreground border-border",
 };
 
 const seriousnessTone: Record<string, string> = {
   critical: "bg-destructive/10 text-destructive border-destructive/20",
-  high: "bg-warning/10 text-warning border-warning/20",
+  high: "bg-warning-soft text-warning border-warning/20",
   moderate: "bg-info/10 text-info border-info/20",
   low: "bg-success/10 text-success border-success/20",
 };
 
 const temperatureTone: Record<string, string> = {
   hot: "bg-destructive/10 text-destructive border-destructive/20",
-  warm: "bg-warning/10 text-warning border-warning/20",
+  warm: "bg-warning-soft text-warning border-warning/20",
   cold: "bg-info/10 text-info border-info/20",
 };
 
@@ -225,6 +226,7 @@ function LeadManagement() {
             </Button>
           }
         />
+        {counts ? <FilterBar current={filter} counts={counts} /> : null}
         {data ? (
           // Starts again at the top of the list for another card.
           <LeadWorkList key={filter} leads={leads} filter={filter} />
@@ -244,7 +246,7 @@ function LeadManagement() {
   return (
     <div>
       <PageHeader
-        eyebrow="Module 2.1"
+        eyebrow="Leads"
         title="Lead Management"
         subtitle="Every genuine enquiry received across WhatsApp, website, Messenger, Instagram, ads, email and referrals — structured and prioritised by AI, decided by your team."
         actions={
@@ -375,8 +377,8 @@ function LeadManagement() {
         />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-6">
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-6">
           {/* Conversion funnel */}
           <Widget
             title="Lead Conversion Funnel"
@@ -529,7 +531,7 @@ function LeadManagement() {
                       <TableHead>Country</TableHead>
                       <TableHead>Condition</TableHead>
                       <TableHead>Source</TableHead>
-                      <TableHead>Stage</TableHead>
+                      <TableHead>Stage and journey</TableHead>
                       <TableHead>Priority</TableHead>
                       <TableHead>Seriousness</TableHead>
                       <TableHead>Temperature</TableHead>
@@ -544,7 +546,7 @@ function LeadManagement() {
                         className="cursor-pointer"
                         onClick={() => openLead(lead)}
                       >
-                        <TableCell>
+                        <TableCell className="min-w-44">
                           <Link
                             to="/case-workspace/$caseNumber"
                             params={{ caseNumber: lead.leadId }}
@@ -573,6 +575,9 @@ function LeadManagement() {
                         <TableCell className="text-sm">{titleCase(lead.source)}</TableCell>
                         <TableCell>
                           <Badge variant="outline">{lead.stage}</Badge>
+                          {isLostStatus(lead.status) ? null : (
+                            <JourneyProgress stage={lead.workflowStage} className="mt-1.5" />
+                          )}
                           {lead.opinionOverdue && (
                             <div className="mt-1 text-xs text-warning">
                               Hospital waiting over 24h
@@ -705,6 +710,44 @@ function LeadManagement() {
 
       <NewLeadDialog open={newLeadOpen} onOpenChange={setNewLeadOpen} onCreated={refresh} />
     </div>
+  );
+}
+
+/** Every list with its number, to go from one to the next. */
+function FilterBar({
+  current,
+  counts,
+}: {
+  current: LeadFilter;
+  counts: Record<LeadFilter, number>;
+}) {
+  const here = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    here.current?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [current]);
+  return (
+    <nav
+      aria-label="Lead lists"
+      className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:px-0"
+    >
+      {(Object.keys(LEAD_FILTERS) as LeadFilter[]).map((filter) => (
+        <Link
+          key={filter}
+          ref={filter === current ? here : undefined}
+          to="/leads"
+          search={{ filter }}
+          aria-current={filter === current ? "page" : undefined}
+          className={cn(
+            "inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm sm:min-h-9",
+            filter === current
+              ? "border-primary bg-primary font-medium text-primary-foreground"
+              : "border-transparent bg-surface text-foreground hover:border-primary",
+          )}
+        >
+          {LEAD_FILTERS[filter]} <span className="tabular font-medium">{counts[filter]}</span>
+        </Link>
+      ))}
+    </nav>
   );
 }
 

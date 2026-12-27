@@ -3,22 +3,27 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  AlertTriangle,
   ArrowRight,
+  BadgeCheck,
   Bot,
-  ChevronDown,
-  ChevronRight,
   Building2,
+  ChevronRight,
+  Clock,
+  Flame,
+  Hourglass,
   Loader2,
   Mail,
   MessageCircle,
   Newspaper,
   RefreshCw,
+  UserPlus,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/common/PageHeader";
+import { ON_HERO } from "@/components/common/on-hero";
+import { JourneyProgress } from "@/components/common/JourneyProgress";
+import { PatientAvatar } from "@/components/common/PatientAvatar";
 import { Widget } from "@/components/common/Widget";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CoordinatorPicker } from "@/components/leads/LeadActions";
 import { LeadActionSheet, type SheetAction } from "@/components/leads/LeadActionSheet";
@@ -27,13 +32,13 @@ import { cn } from "@/lib/utils";
 import { getMyProfile } from "@/lib/me.functions";
 import { getCommandCenter, sendDailyBriefNow } from "@/lib/command-center.functions";
 import {
+  ACTION_LANES,
   DAY_COUNT_LABELS,
   actionForItem,
   formatAge,
-  groupActionItems,
   readBriefText,
-  type ActionEntry,
   type ActionItem,
+  type TodayProgress,
 } from "@/lib/command-center";
 
 export const Route = createFileRoute("/command-center")({
@@ -56,13 +61,23 @@ const when = (iso: string | null | undefined) =>
       })
     : "—";
 
-const SEVERITY_TONE: Record<number, string> = {
-  1: "border-destructive/30 bg-destructive/5 text-destructive",
-  2: "border-warning/30 bg-warning/10 text-warning",
-  3: "border-info/30 bg-info/10 text-info",
-  4: "border-border bg-muted text-muted-foreground",
+/** Every colour comes with a word and an icon. */
+const SEVERITY: Record<number, { label: string; icon: LucideIcon; tone: string }> = {
+  1: { label: "Now", icon: Flame, tone: "bg-destructive/10 text-destructive" },
+  2: { label: "Today", icon: Clock, tone: "bg-warning-soft text-warning" },
+  3: { label: "Chase", icon: Hourglass, tone: "bg-info/10 text-info" },
+  4: { label: "Assign", icon: UserPlus, tone: "bg-muted text-muted-foreground" },
 };
-const SEVERITY_LABEL: Record<number, string> = { 1: "Now", 2: "Today", 3: "Chase", 4: "Assign" };
+
+/** In the order of ACTION_LANES. */
+const LANE_ICONS: LucideIcon[] = [MessageCircle, Building2, BadgeCheck, UserPlus];
+const LANE_PAGE = 5;
+
+function greetingFor(hour: number) {
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
 
 function EmptyState({ text }: { text: string }) {
   return (
@@ -105,42 +120,70 @@ function CommandCenterPage() {
 
   const [action, setAction] = useState<SheetAction | null>(null);
   const d = data.data;
+  const name = profile.data?.fullName || profile.data?.email?.split("@")[0];
+  const firstName = name?.split(/\s+/)[0];
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow="Workspace"
-        title="Command Center"
-        subtitle="What needs action now, today's numbers and live activity, from real leads."
-        actions={
+      <section className="rounded-[1.75rem] bg-hero p-5 text-hero-foreground sm:px-8 sm:py-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-medium leading-snug sm:text-[28px]">
+              {/* The time of day is the reader's, so only once the browser has the page. */}
+              {profile.data ? greetingFor(new Date().getHours()) : "Welcome"}
+              {firstName ? <bdi>, {firstName}</bdi> : null}
+            </h1>
+            <p className="mt-1 text-hero-muted">{d ? workLeft(d.progress) : "Command Center"}</p>
+          </div>
           <div className="flex items-center gap-2">
             {profile.data?.isAdmin && (
               <Button
                 size="sm"
                 variant="outline"
+                className={ON_HERO}
                 disabled={sendMutation.isPending}
                 onClick={() => sendMutation.mutate()}
                 title="Build today's brief now and email it (for testing)"
               >
-                {sendMutation.isPending ? (
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                ) : (
-                  <Mail className="mr-1.5 h-4 w-4" />
-                )}
+                {sendMutation.isPending ? <Loader2 className="animate-spin" /> : <Mail />}
                 Send brief now
               </Button>
             )}
             <Button
-              size="sm"
-              variant="ghost"
+              size="icon"
+              variant="outline"
+              className={ON_HERO}
               disabled={data.isFetching}
               onClick={() => void data.refetch()}
               aria-label="Refresh"
             >
-              <RefreshCw className={cn("h-4 w-4", data.isFetching && "animate-spin")} />
+              <RefreshCw className={cn(data.isFetching && "animate-spin")} />
             </Button>
           </div>
-        }
-      />
+        </div>
+        {d ? (
+          <>
+            <DoneToday progress={d.progress} />
+            <dl
+              className="mt-6 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-hero-line pt-5 sm:grid-cols-3 xl:grid-cols-6"
+              aria-label={`Today in numbers, India day ${d.today.date}`}
+            >
+              {DAY_COUNT_LABELS.map(([key, label]) => (
+                <div key={key}>
+                  <dt className="text-[13px] text-hero-muted">{label}</dt>
+                  <dd className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                    <span className="tabular text-2xl font-medium text-gold">
+                      {d.today.counts[key]}
+                    </span>
+                    <span className="text-[13px] text-hero-muted">
+                      Yesterday {d.yesterday.counts[key]}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        ) : null}
+      </section>
 
       {data.isLoading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -152,144 +195,124 @@ function CommandCenterPage() {
         </p>
       ) : (
         <>
-          <Widget
-            title="Daily brief"
-            description={
-              d.latestBrief
-                ? `For ${d.latestBrief.briefDate} · Generated at ${when(d.latestBrief.createdAt)}${
-                    d.latestBrief.emailedAt
-                      ? " · emailed"
-                      : d.latestBrief.emailError
-                        ? " · email not sent"
-                        : ""
-                  }`
-                : "Sent every morning after 08:00 India time"
-            }
-            actions={<Newspaper className="h-4 w-4 text-primary" />}
-          >
-            {!d.briefsReady ? (
-              <EmptyState text="Daily briefs are saved once migration 0015 (daily_briefs) is applied." />
-            ) : d.latestBrief ? (
-              <BriefText body={d.latestBrief.bodyText} />
-            ) : (
-              <EmptyState text="No brief yet. The first one is written after 08:00 India time." />
-            )}
-          </Widget>
+          <div className="grid items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-4">
+            {ACTION_LANES.map((lane, i) => (
+              <Lane
+                key={lane.title}
+                title={lane.title}
+                icon={LANE_ICONS[i]}
+                items={d.actions.filter((a) => lane.reasons.includes(a.reason))}
+                onAction={setAction}
+              />
+            ))}
+          </div>
 
-          <Widget
-            title="Needs action now"
-            description={`${d.actions.length} item${d.actions.length === 1 ? "" : "s"} · most urgent first, then oldest`}
-            actions={<AlertTriangle className="h-4 w-4 text-warning" />}
-            contentClassName="p-0"
-          >
-            {d.actions.length ? (
-              <ul className="divide-y divide-border">
-                {groupActionItems(d.actions).map((entry) =>
-                  entry.kind === "item" ? (
-                    <ActionRow key={entry.key} item={entry.item} onAction={setAction} />
+          <div className="grid items-start gap-6 xl:grid-cols-2">
+            <div className="space-y-6">
+              <details className="surface-card group">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-[inherit] px-5 py-4 [&::-webkit-details-marker]:hidden">
+                  <Newspaper className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">Daily brief</span>
+                    <span className="block text-[13px] text-muted-foreground">
+                      {d.latestBrief
+                        ? `For ${d.latestBrief.briefDate}, written ${when(d.latestBrief.createdAt)}${
+                            d.latestBrief.emailedAt
+                              ? ", emailed"
+                              : d.latestBrief.emailError
+                                ? ", email not sent"
+                                : ""
+                          }`
+                        : "Sent every morning after 08:00 India time"}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
+                    aria-hidden
+                  />
+                </summary>
+                <div className="px-5 pb-5">
+                  {!d.briefsReady ? (
+                    <EmptyState text="Daily briefs are saved once migration 0015 (daily_briefs) is applied." />
+                  ) : d.latestBrief ? (
+                    <BriefText body={d.latestBrief.bodyText} />
                   ) : (
-                    <ActionGroupRow key={entry.key} entry={entry} onAction={setAction} />
-                  ),
+                    <EmptyState text="No brief yet. The first one is written after 08:00 India time." />
+                  )}
+                </div>
+              </details>
+              <Widget title="Pipeline" description="Leads per stage">
+                {d.pipeline.some((p) => p.count > 0) ? (
+                  <ul className="space-y-1.5">
+                    {d.pipeline.map((p) => {
+                      const max = Math.max(...d.pipeline.map((x) => x.count), 1);
+                      return (
+                        <li
+                          key={p.stage}
+                          className="grid grid-cols-[minmax(0,11rem)_1fr_2.5rem] items-center gap-2 text-xs"
+                        >
+                          <span className="truncate text-muted-foreground">{p.label}</span>
+                          <span className="h-2 rounded-full bg-muted">
+                            <span
+                              className={cn(
+                                "block h-2 rounded-full",
+                                p.stage === "lost" ? "bg-muted-foreground/40" : "bg-primary",
+                              )}
+                              style={{ width: `${(p.count / max) * 100}%` }}
+                            />
+                          </span>
+                          <span className="text-right font-medium text-foreground">{p.count}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <EmptyState text="No leads yet." />
                 )}
-              </ul>
-            ) : (
-              <div className="p-5">
-                <EmptyState text="Nothing needs action right now." />
-              </div>
-            )}
-          </Widget>
-
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-            <Widget title="Today in numbers" description={`India day ${d.today.date}`}>
-              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {DAY_COUNT_LABELS.map(([key, label]) => (
-                  <div key={key} className="rounded-lg border border-border p-3">
-                    <dt className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                      {label}
-                    </dt>
-                    <dd className="mt-1 font-display text-2xl font-semibold text-foreground">
-                      {d.today.counts[key]}
-                    </dd>
-                    <dd className="text-[11px] text-muted-foreground">
-                      Yesterday {d.yesterday.counts[key]}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </Widget>
-
-            <Widget title="Pipeline" description="Leads per stage">
-              {d.pipeline.some((p) => p.count > 0) ? (
-                <ul className="space-y-1.5">
-                  {d.pipeline.map((p) => {
-                    const max = Math.max(...d.pipeline.map((x) => x.count), 1);
-                    return (
-                      <li
-                        key={p.stage}
-                        className="grid grid-cols-[minmax(0,11rem)_1fr_2.5rem] items-center gap-2 text-xs"
-                      >
-                        <span className="truncate text-muted-foreground">{p.label}</span>
-                        <span className="h-2 rounded-full bg-muted">
-                          <span
-                            className={cn(
-                              "block h-2 rounded-full",
-                              p.stage === "lost" ? "bg-muted-foreground/40" : "bg-primary",
-                            )}
-                            style={{ width: `${(p.count / max) * 100}%` }}
-                          />
-                        </span>
-                        <span className="text-right font-medium text-foreground">{p.count}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
+              </Widget>
+            </div>
+            <Widget title="Live activity" description="The latest 20 events across all leads">
+              {d.activity.length ? (
+                <ol className="relative space-y-4 border-l border-border pl-5">
+                  {d.activity.map((e) => (
+                    <li key={e.id} className="relative">
+                      <span
+                        className={cn(
+                          "absolute -left-[26px] top-1 h-3 w-3 rounded-full border-2 border-background",
+                          e.byAi ? "bg-accent" : "bg-primary",
+                        )}
+                      />
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <p className="flex items-center gap-1.5 text-sm text-foreground">
+                          {e.byAi && <Bot className="h-3.5 w-3.5 text-muted-foreground" />}
+                          <span className="font-medium">{e.title}</span>
+                          {e.leadId && (
+                            <Link
+                              to="/case-workspace/$caseNumber"
+                              params={{ caseNumber: e.leadId }}
+                              className="text-xs text-primary underline-offset-2 hover:underline"
+                            >
+                              {e.leadId} {e.name}
+                            </Link>
+                          )}
+                        </p>
+                        <span className="text-[11px] text-muted-foreground">{when(e.at)}</span>
+                      </div>
+                      {(e.detail || (e.by && !e.byAi)) && (
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {[e.detail, e.by && !e.byAi ? `by ${e.by}` : null]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
               ) : (
-                <EmptyState text="No leads yet." />
+                <EmptyState text="No activity yet." />
               )}
             </Widget>
           </div>
-
-          <Widget title="Live activity" description="The latest 20 events across all leads">
-            {d.activity.length ? (
-              <ol className="relative space-y-4 border-l border-border pl-5">
-                {d.activity.map((e) => (
-                  <li key={e.id} className="relative">
-                    <span
-                      className={cn(
-                        "absolute -left-[26px] top-1 h-3 w-3 rounded-full border-2 border-background",
-                        e.byAi ? "bg-accent" : "bg-primary",
-                      )}
-                    />
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="flex items-center gap-1.5 text-sm text-foreground">
-                        {e.byAi && <Bot className="h-3.5 w-3.5 text-muted-foreground" />}
-                        <span className="font-medium">{e.title}</span>
-                        {e.leadId && (
-                          <Link
-                            to="/case-workspace/$caseNumber"
-                            params={{ caseNumber: e.leadId }}
-                            className="text-xs text-primary underline-offset-2 hover:underline"
-                          >
-                            {e.leadId} {e.name}
-                          </Link>
-                        )}
-                      </p>
-                      <span className="text-[11px] text-muted-foreground">{when(e.at)}</span>
-                    </div>
-                    {(e.detail || (e.by && !e.byAi)) && (
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {[e.detail, e.by && !e.byAi ? `by ${e.by}` : null]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <EmptyState text="No activity yet." />
-            )}
-          </Widget>
         </>
       )}
       <LeadActionSheet action={action} onClose={() => setAction(null)} />
@@ -297,67 +320,78 @@ function CommandCenterPage() {
   );
 }
 
-function SeverityBadge({ severity }: { severity: number }) {
+function workLeft({ waiting }: TodayProgress): string {
+  if (!waiting) return "Nobody is waiting. Everything is done for now.";
+  return waiting === 1
+    ? "1 patient needs something from you."
+    : `${waiting} patients need something from you.`;
+}
+
+/** How much of today's work is done, as a number and a bar. */
+function DoneToday({ progress }: { progress: TodayProgress }) {
+  const { done, waiting, percent } = progress;
   return (
-    <Badge
-      variant="outline"
-      className={cn("w-16 justify-center text-[11px]", SEVERITY_TONE[severity])}
-    >
-      {SEVERITY_LABEL[severity]}
-    </Badge>
+    <div className="mt-5 flex items-center gap-4">
+      <p className="tabular text-4xl font-medium leading-none text-gold">{percent}%</p>
+      <div className="min-w-0 max-w-xl flex-1">
+        <p className="mb-2 text-sm">
+          Done today: {done} of {done + waiting} {done + waiting === 1 ? "patient" : "patients"}
+        </p>
+        <div
+          role="progressbar"
+          aria-label="Done today"
+          aria-valuenow={percent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          className="h-2.5 overflow-hidden rounded-full bg-hero-line"
+        >
+          <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+        </div>
+      </div>
+    </div>
   );
 }
 
-/** Low-priority items of one kind on one line, e.g. "6 leads have no coordinator"; click to expand. */
-function ActionGroupRow({
-  entry,
+/** One kind of job: the most urgent first, and the rest behind "Show more". */
+function Lane({
+  title,
+  icon: Icon,
+  items,
   onAction,
 }: {
-  entry: Extract<ActionEntry, { kind: "group" }>;
+  title: string;
+  icon: LucideIcon;
+  items: ActionItem[];
   onAction: (action: SheetAction) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const preview = entry.items.slice(0, 6).map((i) => i.leadId);
-  const oldest = entry.items.reduce((max, i) => Math.max(max, i.ageHours), 0);
+  const [pages, setPages] = useState(1);
+  const shown = items.slice(0, pages * LANE_PAGE);
   return (
-    <li>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="flex w-full flex-wrap items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-muted/50"
-      >
-        <SeverityBadge severity={entry.severity} />
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-1 text-sm font-medium text-foreground">
-            {open ? (
-              <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-            ) : (
-              <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-            )}
-            {entry.text}
-          </p>
-          {!open && (
-            <p className="truncate font-mono text-xs text-muted-foreground">
-              {preview.join(", ")}
-              {entry.items.length > preview.length
-                ? ` and ${entry.items.length - preview.length} more`
-                : ""}
-            </p>
-          )}
-        </div>
-        <span className="text-xs text-muted-foreground" title="Oldest">
-          {formatAge(oldest)}
+    <section aria-label={title} className="min-w-0">
+      <h2 className="mb-3 flex items-center gap-2 px-1.5 font-medium">
+        <Icon className="h-[18px] w-[18px]" aria-hidden />
+        <span className="flex-1">{title}</span>
+        <span className="tabular min-w-7 rounded-full bg-surface px-2 py-0.5 text-center text-sm">
+          {items.length}
         </span>
-      </button>
-      {open && (
-        <ul className="divide-y divide-border border-t border-border bg-muted/20 pl-6">
-          {entry.items.map((item) => (
-            <ActionRow key={item.key} item={item} onAction={onAction} />
+      </h2>
+      {items.length ? (
+        <ul className="space-y-3">
+          {shown.map((item) => (
+            <JobCard key={item.key} item={item} onAction={onAction} />
           ))}
         </ul>
+      ) : (
+        <p className="flex items-center gap-2 rounded-[1.375rem] border border-dashed border-input px-4 py-5 text-sm text-muted-foreground">
+          <BadgeCheck className="h-4 w-4 text-success" aria-hidden /> All done here
+        </p>
       )}
-    </li>
+      {items.length > shown.length ? (
+        <Button variant="ghost" className="mt-2 w-full" onClick={() => setPages((n) => n + 1)}>
+          Show more ({items.length - shown.length} left)
+        </Button>
+      ) : null}
+    </section>
   );
 }
 
@@ -373,31 +407,33 @@ function QuickAction({
   const { kind, label } = actionForItem(item);
   if (!canManage) return null;
   if (kind === "assign") {
-    return <CoordinatorPicker caseId={item.caseId} coordinatorId={null} compact />;
+    return (
+      <CoordinatorPicker
+        caseId={item.caseId}
+        coordinatorId={null}
+        compact
+        className="[&>button]:w-full"
+      />
+    );
   }
   if (kind === "move") {
     // The workspace shows the proof next to the button.
     return (
-      <Button asChild size="sm" variant="outline" className="h-11 sm:h-9">
+      <Button asChild className="h-auto min-h-10 w-full whitespace-normal py-2">
         <Link
           to="/case-workspace/$caseNumber"
           params={{ caseNumber: item.leadId }}
           search={{ action: "move" }}
         >
-          <ArrowRight className="mr-1.5 h-4 w-4" /> {label}
+          <ArrowRight /> {label}
         </Link>
       </Button>
     );
   }
   const Icon = kind === "reply" ? MessageCircle : Building2;
   return (
-    <Button
-      size="sm"
-      variant="outline"
-      className="h-11 sm:h-9"
-      onClick={() => onAction({ lead: item, kind })}
-    >
-      <Icon className="mr-1.5 h-4 w-4" /> {label}
+    <Button className="min-h-10 w-full" onClick={() => onAction({ lead: item, kind })}>
+      <Icon /> {label}
     </Button>
   );
 }
@@ -423,35 +459,56 @@ function BriefText({ body }: { body: string }) {
   );
 }
 
-function ActionRow({
+function JobCard({
   item,
   onAction,
 }: {
   item: ActionItem;
   onAction: (action: SheetAction) => void;
 }) {
+  const { label, icon: Icon, tone } = SEVERITY[item.severity];
   return (
-    <li className="flex flex-wrap items-center gap-3 px-5 py-3">
-      <SeverityBadge severity={item.severity} />
+    <li className="surface-card p-4">
+      <div className="flex items-center justify-between gap-2 text-[13px]">
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-medium",
+            tone,
+          )}
+        >
+          <Icon className="h-3.5 w-3.5" aria-hidden /> {label}
+        </span>
+        <span className="text-muted-foreground" title={`Since ${when(item.sinceAt)}`}>
+          {formatAge(item.ageHours)}
+        </span>
+      </div>
       <Link
         to="/case-workspace/$caseNumber"
         params={{ caseNumber: item.leadId }}
-        className="group min-w-0 flex-1"
+        className="group mt-2.5 flex min-h-11 items-center gap-3 rounded-xl"
       >
-        <p className="text-sm font-medium text-foreground group-hover:text-primary">{item.text}</p>
-        <p className="text-xs text-muted-foreground">
-          <span className="font-mono">{item.leadId}</span> · {item.name}
-          {item.condition ? ` · ${item.condition}` : ""}
-        </p>
+        <PatientAvatar name={item.name} />
+        <span className="min-w-0">
+          <bdi className="block w-fit max-w-full break-words font-medium group-hover:text-primary">
+            {item.name}
+          </bdi>
+          <span className="block break-words text-[13px] text-muted-foreground">
+            {item.leadId}
+            {item.condition ? (
+              <>
+                , <bdi>{item.condition}</bdi>
+              </>
+            ) : null}
+          </span>
+        </span>
       </Link>
-      <span className="text-xs text-muted-foreground" title={`Since ${when(item.sinceAt)}`}>
-        {formatAge(item.ageHours)}
-      </span>
-      <div className="flex flex-wrap items-center gap-2">
+      {item.reason === "no_coordinator" ? null : <p className="mt-2.5 text-sm">{item.text}</p>}
+      <JourneyProgress stage={item.workflowStage} className="mt-2.5" />
+      <div className="mt-3 space-y-1">
         <QuickAction item={item} onAction={onAction} />
-        <Button asChild size="sm" variant="ghost" className="h-8 px-2.5 text-xs">
+        <Button asChild size="sm" variant="ghost" className="w-full">
           <Link to="/case-workspace/$caseNumber" params={{ caseNumber: item.leadId }}>
-            Open <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+            Open workspace <ChevronRight />
           </Link>
         </Button>
       </div>

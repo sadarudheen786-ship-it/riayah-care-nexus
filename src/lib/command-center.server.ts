@@ -16,11 +16,13 @@ import {
   isOpenLead,
   needsActionItems,
   pipelineCounts,
+  todayProgress,
   type ActionItem,
   type CcCase,
   type CcMessage,
   type DayCounts,
   type PipelineCount,
+  type TodayProgress,
 } from "@/lib/command-center";
 
 type Row = Record<string, unknown>;
@@ -41,6 +43,8 @@ export type CommandCenterData = {
   today: { date: string; counts: DayCounts };
   yesterday: { date: string; counts: DayCounts };
   actions: ActionItem[];
+  /** How much of today's work is done, counted in patients. */
+  progress: TodayProgress;
   pipeline: PipelineCount[];
   activity: ActivityEvent[];
   latestBrief: LatestDailyBrief | null;
@@ -100,59 +104,75 @@ export async function loadCommandCenter(
   const caseById = new Map(cases.map((c) => [c.caseId, c]));
   const openIds = cases.filter((c) => isOpenLead(c.status, c.workflowStage)).map((c) => c.caseId);
 
-  const [whatsapp, leadMessages, reportRows, requestRows, auditRows] = await Promise.all([
-    inChunks(openIds, async (ids) => {
-      const { data, error: e } = await db
-        .from("communications")
-        .select("case_id, direction, occurred_at")
-        .eq("channel", "whatsapp")
-        .in("case_id", ids)
-        .is("deleted_at", null)
-        .order("occurred_at", { ascending: false })
-        .limit(5000);
-      if (e) throw e;
-      return (data ?? []) as Row[];
-    }),
-    inChunks(openIds, async (ids) => {
-      const { data, error: e } = await db
-        .from("lead_messages")
-        .select("lead_id, direction, received_at")
-        .in("lead_id", ids)
-        .limit(5000);
-      if (e) throw e;
-      return (data ?? []) as Row[];
-    }),
-    inChunks(openIds, async (ids) => {
-      const { data, error: e } = await db
-        .from("document_extractions")
-        .select("case_id, created_at")
-        .eq("detected_document_type", "medical_report")
-        .eq("status", "completed")
-        .in("case_id", ids)
-        .limit(5000);
-      if (e) throw e;
-      return (data ?? []) as Row[];
-    }),
-    (async () => {
-      const { data, error: e } = await requestsDb
-        .from("hospital_case_emails")
-        .select("id, case_id, hospital_name, to_email, status, sent_at, replied_at")
-        .order("sent_at", { ascending: false })
-        .limit(2000);
-      if (e) throw e;
-      // Only requests for leads this reader can see.
-      return ((data ?? []) as Row[]).filter((r) => caseById.has(r.case_id as string));
-    })(),
-    (async () => {
-      const { data, error: e } = await db
-        .from("ai_intake_audit")
-        .select("id, case_id, action, human_change, output, input_source, changed_by, created_at")
-        .order("created_at", { ascending: false })
-        .limit(60);
-      if (e) throw e;
-      return ((data ?? []) as Row[]).filter((r) => !r.case_id || caseById.has(r.case_id as string));
-    })(),
-  ]);
+  const todayRange = indiaDayRange(now);
+  const [whatsapp, leadMessages, reportRows, requestRows, auditRows, staffRows] = await Promise.all(
+    [
+      inChunks(openIds, async (ids) => {
+        const { data, error: e } = await db
+          .from("communications")
+          .select("case_id, direction, occurred_at")
+          .eq("channel", "whatsapp")
+          .in("case_id", ids)
+          .is("deleted_at", null)
+          .order("occurred_at", { ascending: false })
+          .limit(5000);
+        if (e) throw e;
+        return (data ?? []) as Row[];
+      }),
+      inChunks(openIds, async (ids) => {
+        const { data, error: e } = await db
+          .from("lead_messages")
+          .select("lead_id, direction, received_at")
+          .in("lead_id", ids)
+          .limit(5000);
+        if (e) throw e;
+        return (data ?? []) as Row[];
+      }),
+      inChunks(openIds, async (ids) => {
+        const { data, error: e } = await db
+          .from("document_extractions")
+          .select("case_id, created_at")
+          .eq("detected_document_type", "medical_report")
+          .eq("status", "completed")
+          .in("case_id", ids)
+          .limit(5000);
+        if (e) throw e;
+        return (data ?? []) as Row[];
+      }),
+      (async () => {
+        const { data, error: e } = await requestsDb
+          .from("hospital_case_emails")
+          .select("id, case_id, hospital_name, to_email, status, sent_at, replied_at")
+          .order("sent_at", { ascending: false })
+          .limit(2000);
+        if (e) throw e;
+        // Only requests for leads this reader can see.
+        return ((data ?? []) as Row[]).filter((r) => caseById.has(r.case_id as string));
+      })(),
+      (async () => {
+        const { data, error: e } = await db
+          .from("ai_intake_audit")
+          .select("id, case_id, action, human_change, output, input_source, changed_by, created_at")
+          .order("created_at", { ascending: false })
+          .limit(60);
+        if (e) throw e;
+        return ((data ?? []) as Row[]).filter(
+          (r) => !r.case_id || caseById.has(r.case_id as string),
+        );
+      })(),
+      (async () => {
+        const { data, error: e } = await db
+          .from("ai_intake_audit")
+          .select("case_id")
+          .in("action", ["stage_change", "marked_lost", "reopened", "coordinator_assigned"])
+          .not("changed_by", "is", null)
+          .gte("created_at", todayRange.start)
+          .limit(1000);
+        if (e) throw e;
+        return ((data ?? []) as Row[]).filter((r) => caseById.has(r.case_id as string));
+      })(),
+    ],
+  );
 
   const messages: CcMessage[] = [
     ...whatsapp.map((m) => ({
@@ -185,6 +205,14 @@ export async function loadCommandCenter(
       createdAt: r.created_at as string,
     })),
   });
+
+  // What staff did today. Automatic replies are only in lead_messages, so they do not count.
+  const isToday = (iso: string) => new Date(iso).getTime() >= new Date(todayRange.start).getTime();
+  const handledToday = [
+    ...whatsapp.filter((m) => m.direction === "outgoing" && isToday(m.occurred_at as string)),
+    ...requestRows.filter((r) => r.status !== "failed" && isToday(r.sent_at as string)),
+    ...staffRows,
+  ].map((r) => r.case_id as string);
 
   // Day counts (India calendar days).
   const dayCounts = async (range: { start: string; end: string }): Promise<DayCounts> => {
@@ -236,7 +264,6 @@ export async function loadCommandCenter(
       hospitalReplies: replies,
     };
   };
-  const todayRange = indiaDayRange(now);
   const yesterdayRange = indiaDayRange(now, 1);
   const [todayCounts, yesterdayCounts] = await Promise.all([
     dayCounts(todayRange),
@@ -301,6 +328,7 @@ export async function loadCommandCenter(
     today: { date: todayRange.date, counts: todayCounts },
     yesterday: { date: yesterdayRange.date, counts: yesterdayCounts },
     actions,
+    progress: todayProgress(actions, handledToday),
     pipeline: pipelineCounts(cases),
     activity,
     latestBrief,

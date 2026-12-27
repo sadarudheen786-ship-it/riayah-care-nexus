@@ -225,7 +225,7 @@ const STATUS: Record<Status, { label: string; dot: string; chip: string }> = {
   pending: {
     label: "Pending",
     dot: "bg-warning",
-    chip: "bg-warning/10 text-warning border-warning/20",
+    chip: "bg-warning-soft text-warning border-warning/20",
   },
   degraded: {
     label: "Degraded",
@@ -609,7 +609,7 @@ function GeneralSection() {
 
       <Separator className="my-6" />
 
-      <div className="flex items-start justify-between gap-4 rounded-xl border border-warning/20 bg-warning/5 p-4">
+      <div className="flex items-start justify-between gap-4 rounded-xl border border-warning/20 bg-warning-soft p-4">
         <div className="flex items-start gap-3">
           <ShieldAlert className="mt-0.5 h-5 w-5 text-warning" />
           <div>

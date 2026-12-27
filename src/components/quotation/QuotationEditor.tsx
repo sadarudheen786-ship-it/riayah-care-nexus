@@ -162,7 +162,7 @@ function QuotationForms({
         }
       />
       {gaps.length ? (
-        <details className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm print:hidden">
+        <details className="rounded-lg border border-warning/30 bg-warning-soft p-4 text-sm print:hidden">
           <summary className="cursor-pointer font-medium">
             {gaps.length === 1 ? "1 thing" : `${gaps.length} things`} to fill in before you can
             print

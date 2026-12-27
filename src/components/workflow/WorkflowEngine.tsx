@@ -55,7 +55,7 @@ const SLA_TONE: Record<SlaStatus, { label: string; className: string; dot: strin
   },
   due_soon: {
     label: "Due soon",
-    className: "border-warning/30 bg-warning/10 text-warning",
+    className: "border-warning/30 bg-warning-soft text-warning",
     dot: "bg-warning",
   },
   overdue: {

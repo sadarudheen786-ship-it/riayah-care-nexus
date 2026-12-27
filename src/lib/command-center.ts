@@ -217,6 +217,36 @@ export function needsActionItems(input: {
   return items.sort((a, b) => a.severity - b.severity || time(a.sinceAt) - time(b.sinceAt));
 }
 
+/** The page's groups: the same items, sorted by what they need. */
+export const ACTION_LANES: ReadonlyArray<{ title: string; reasons: readonly ActionReason[] }> = [
+  { title: "Answer patients", reasons: ["patient_waiting", "new_lead_uncontacted"] },
+  { title: "Hospitals to contact", reasons: ["reports_not_sent", "hospital_overdue"] },
+  { title: "Ready to move on", reasons: ["hospital_replied"] },
+  { title: "Nobody owns yet", reasons: ["no_coordinator"] },
+];
+
+export type TodayProgress = { done: number; waiting: number; percent: number };
+
+/**
+ * How much of today's work is done, counted in patients. A patient is done when staff
+ * did something for them today and nothing is waiting any more. Someone with anything
+ * still waiting counts as waiting, also after some work today.
+ */
+export function todayProgress(
+  actions: ReadonlyArray<{ caseId: string }>,
+  handledToday: Iterable<string>,
+): TodayProgress {
+  const waiting = new Set(actions.map((a) => a.caseId));
+  const done = [...new Set(handledToday)].filter((id) => !waiting.has(id)).length;
+  const total = done + waiting.size;
+  // Rounded down, so that 100 always means that nothing is waiting.
+  return {
+    done,
+    waiting: waiting.size,
+    percent: total ? Math.floor((done / total) * 100) : 100,
+  };
+}
+
 const ACTION_FOR_REASON: Record<ActionReason, LeadActionKind> = {
   patient_waiting: "reply",
   new_lead_uncontacted: "reply",

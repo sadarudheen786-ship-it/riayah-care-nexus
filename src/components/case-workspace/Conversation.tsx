@@ -29,8 +29,19 @@ const when = (iso: string | null | undefined) =>
       })
     : "—";
 
-/** The messages with the patient, newest first; `latest` shows only that many. */
-export function Conversation({ ws, latest }: { ws: CaseWorkspace; latest?: number }) {
+/**
+ * The messages with the patient, newest first; `latest` shows only that many. `asChat`
+ * puts the newest at the bottom, above the reply box, in a part that scrolls by itself.
+ */
+export function Conversation({
+  ws,
+  latest,
+  asChat,
+}: {
+  ws: CaseWorkspace;
+  latest?: number;
+  asChat?: boolean;
+}) {
   const messages = latest ? ws.conversation.slice(0, latest) : ws.conversation;
   // There is something to say yes to once the quotation is out.
   const canMark =
@@ -45,16 +56,28 @@ export function Conversation({ ws, latest }: { ws: CaseWorkspace; latest?: numbe
     );
   }
   return (
-    <ol className="space-y-3">
+    <ol
+      // Newest first in the page, drawn from the bottom up: it opens at the newest message.
+      className={cn(
+        asChat
+          ? "flex max-h-[26rem] min-h-0 flex-col-reverse gap-3 overflow-y-auto overscroll-contain rounded-xl pr-1 xl:max-h-none xl:flex-1"
+          : "space-y-3",
+      )}
+      tabIndex={asChat ? 0 : undefined}
+      aria-label={asChat ? "Messages, newest first" : undefined}
+    >
       {messages.map((m) => {
         const Icon = KIND_ICON[m.kind];
         const outgoing = m.direction === "outgoing" || m.direction === "outbound";
         return (
           <li
             key={m.id}
-            className={cn("surface-card p-3", outgoing && "border-primary/20 bg-primary/5")}
+            className={cn(
+              "w-[88%] shrink-0 rounded-2xl p-3",
+              outgoing ? "ml-auto rounded-br-md bg-secondary" : "rounded-bl-md bg-muted",
+            )}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <Icon className="h-3.5 w-3.5" />
                 {KIND_LABEL[m.kind]} · {outgoing ? "Sent" : "Received"}

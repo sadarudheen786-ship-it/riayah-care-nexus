@@ -46,7 +46,7 @@ function QuotationsPage() {
       ) : quotations.error ? (
         <p className="text-sm text-destructive">Could not load the quotations. Reload the page.</p>
       ) : !quotations.data?.ready ? (
-        <p className="rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm">
+        <p className="rounded-lg border border-warning/30 bg-warning-soft p-4 text-sm">
           Quotations work once migration 0016 (patient quotations) is applied in Supabase.
         </p>
       ) : !items.length ? (

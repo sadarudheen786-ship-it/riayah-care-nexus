@@ -18,7 +18,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,12 +41,6 @@ interface Props {
   onOpenMobile: () => void;
 }
 
-function greetingFor(hour: number) {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
   const { theme, toggleTheme } = useTheme();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -60,7 +53,6 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
   });
   const profile = profileQuery.data;
   const displayName = profile?.fullName || profile?.email?.split("@")[0] || null;
-  const firstName = displayName?.split(/\s+/)[0] ?? null;
   const primaryRole = profile?.isAdmin ? "admin" : profile?.roles[0];
   // Avoid SSR/CSR mismatch: render time-derived strings only after mount.
   const [now, setNow] = useState<Date | null>(null);
@@ -82,7 +74,6 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const greet = now ? greetingFor(now.getHours()) : "Welcome";
   const dateStr = now
     ? now.toLocaleDateString("en-US", {
         weekday: "short",
@@ -93,8 +84,8 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
     : "";
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-surface/80 backdrop-blur-xl print:hidden">
-      <div className="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 bg-background print:hidden">
+      <div className="flex h-[4.5rem] items-center gap-1 px-3 sm:gap-2 sm:px-6 lg:px-8">
         <Button
           variant="ghost"
           size="icon"
@@ -118,19 +109,10 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
           )}
         </Button>
 
-        <div className="hidden min-w-0 shrink lg:block">
-          <div className="truncate font-display text-[15px] font-semibold leading-tight text-foreground">
-            {firstName ? `${greet}, ${firstName}` : greet}
-          </div>
-          <div className="truncate text-xs text-muted-foreground">RiayahCare operations</div>
-        </div>
-
-        <div className="flex-1" />
-
         <button
           onClick={() => setSearchOpen(true)}
           className={cn(
-            "group hidden h-10 items-center gap-2 rounded-xl border border-border bg-background/60 px-3 text-left text-sm text-muted-foreground transition-all hover:border-primary/30 hover:bg-background md:flex md:w-[300px] lg:w-[380px]",
+            "group hidden h-11 min-w-0 items-center gap-2.5 rounded-full border border-border bg-surface px-4 text-left text-sm text-muted-foreground transition-colors hover:border-primary md:flex md:w-[300px] lg:w-[420px]",
           )}
           aria-label="Open command search"
         >
@@ -142,6 +124,9 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
             <CommandIcon className="h-3 w-3" />K
           </kbd>
         </button>
+
+        <div className="flex-1" />
+
         <Button
           variant="ghost"
           size="icon"
@@ -153,7 +138,7 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
         </Button>
 
         {/* Today's date */}
-        <div className="hidden h-10 items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 text-xs font-medium text-muted-foreground xl:flex">
+        <div className="hidden h-10 items-center gap-1.5 px-2 text-[13px] text-muted-foreground xl:flex">
           <Calendar className="h-3.5 w-3.5 text-primary" />
           <span className="font-numeric" suppressHydrationWarning>
             {dateStr || "—"}
@@ -162,27 +147,31 @@ export function Header({ collapsed, onToggleSidebar, onOpenMobile }: Props) {
 
         <QuickActions />
 
-        <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="hidden sm:inline-flex"
+          onClick={toggleTheme}
+          aria-label="Toggle theme"
+        >
           {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
         </Button>
 
         <NotificationsMenu />
 
-        <Separator orientation="vertical" className="mx-1 h-8" />
-
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className="flex items-center gap-2 rounded-xl px-1.5 py-1 transition-colors hover:bg-muted focus-ring"
+              className="flex items-center gap-2 rounded-full p-0.5 lg:pr-2 transition-colors hover:bg-muted focus-ring"
               aria-label="Profile menu"
             >
-              <Avatar className="h-9 w-9 border border-border">
-                <AvatarFallback className="bg-primary text-primary-foreground font-display font-semibold text-sm">
+              <Avatar className="h-10 w-10">
+                <AvatarFallback className="bg-accent text-sm font-medium text-accent-foreground">
                   {initialsFor(displayName)}
                 </AvatarFallback>
               </Avatar>
               <div className="hidden text-left lg:block">
-                <div className="max-w-[160px] truncate text-[13px] font-semibold leading-tight text-foreground">
+                <div className="max-w-[160px] truncate text-[13px] font-medium leading-tight text-foreground">
                   {displayName ?? "…"}
                 </div>
                 {primaryRole && (
