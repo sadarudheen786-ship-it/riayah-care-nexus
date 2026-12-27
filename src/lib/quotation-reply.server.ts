@@ -37,6 +37,7 @@ Rules:
   Modern Standard Arabic). Write people's and hospitals' names in Arabic letters in "ar". Keep digits as 0-9.
 - The JSON Schema lists the only fields to give now.
 - Write in normal sentence case, never in capitals.
+- "patient_name" is the patient's name as the hospital wrote it, for staff to compare.
 - "treatment_plan" is the treatment in one short line, without prices. "doctor_name" is only "Dr." and
   the name; the position, e.g. "Senior Consultant Orthopaedics", goes in "doctor_specialty".
 - "doctor_bio" is about the doctor's training and main fields of work, in at most 45 words.
@@ -252,14 +253,18 @@ async function findDoctorPhoto(files: AiPart[]): Promise<string | null> {
   return portraits.length === 1 ? portraits[0].base64 : null;
 }
 
-/** Null when the AI gave no usable answer. */
-export async function readHospitalReply(source: HospitalReplySource): Promise<{
+export type HospitalReading = {
   reply: HospitalReply;
   source: string;
   hasFiles: boolean;
   notes: string[];
   foundPhoto: string | null;
-} | null> {
+};
+
+/** Reads a hospital's emails with their attached files. Null when the AI gave no usable answer. */
+export async function readHospitalReply(
+  source: HospitalReplySource,
+): Promise<HospitalReading | null> {
   const emails = source.emails.slice(0, 3);
   const { files, unread, failed } = await loadFiles(
     emails.flatMap((email) => (email.receivedId ? [email.receivedId] : [])),
@@ -267,13 +272,31 @@ export async function readHospitalReply(source: HospitalReplySource): Promise<{
   const text = emails
     .map((email, index) => `${index ? "Earlier reply" : "Newest reply"}:\n${email.text}`)
     .join("\n\n");
+  const reading = await readHospitalFiles(source.hospitalName, files, text);
+  if (!reading) return null;
+  return {
+    ...reading,
+    notes: [
+      ...reading.notes,
+      ...(unread.length ? [`Could not read ${unread.join(", ")}. Open it in your inbox.`] : []),
+      ...(failed ? ["Could not open the attached files. Look at them in your inbox."] : []),
+    ],
+  };
+}
+
+/** Reads a hospital's files, with the text that came with them. */
+export async function readHospitalFiles(
+  hospitalName: string,
+  files: AiPart[],
+  text: string,
+): Promise<HospitalReading | null> {
   // A missing photo must not lose the reply.
   const photo = findDoctorPhoto(files).catch(() => null);
   const content: AiPart[] = [
     ...files,
     {
       type: "text",
-      text: `Hospital: ${source.hospitalName}\nWhen replies differ, the newest counts.\n"""\n${text.slice(0, 16_000)}\n"""`,
+      text: `Hospital: ${hospitalName}\nWhen replies differ, the newest counts.\n"""\n${text.slice(0, 16_000)}\n"""`,
     },
   ];
   const ask = { system: REPLY_SYSTEM, content, maxTokens: 3000, schemaInPromptFirst: true };
@@ -297,8 +320,6 @@ export async function readHospitalReply(source: HospitalReplySource): Promise<{
     notes: [
       ...(doctor ? [] : ["The doctor's details could not be read. Fill them in yourself."]),
       ...(lists ? [] : ["What is included could not be read. Fill it in yourself."]),
-      ...(unread.length ? [`Could not read ${unread.join(", ")}. Open it in your inbox.`] : []),
-      ...(failed ? ["Could not open the attached files. Look at them in your inbox."] : []),
     ],
   };
 }

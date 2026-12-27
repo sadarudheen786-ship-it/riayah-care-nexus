@@ -167,6 +167,7 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
         <ReplyFill
           quotationId={stored.id}
           autoStart={fill === true && !stored.draft.hospitals.length}
+          hospitalIds={draft.hospitals.map((h) => h.id)}
           review={draft.review}
           openGaps={openGaps}
           isSaving={mutation.isPending}

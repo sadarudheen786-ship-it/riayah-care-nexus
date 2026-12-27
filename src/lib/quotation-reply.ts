@@ -18,6 +18,12 @@ import {
   type QuotationDraft,
 } from "./quotation-draft";
 
+/** Said until a hospital's quotation has been read another way. */
+export const NO_EMAIL_REPLY = "No hospital has replied to this lead by email yet.";
+
+/** The largest quotation file staff can upload. */
+export const MAX_HOSPITAL_FILE_BYTES = 6_000_000;
+
 /* ---------- what the AI returns ---------- */
 
 /** Never on a patient's document: how the hospital pays or reaches RiayahCare. */
@@ -72,6 +78,10 @@ const cost = z.object({ low: number, high: number, currency: z.string().nullable
 
 export const hospitalReplySchema = z.object({
   has_quotation: z.boolean(),
+  patient_name: z
+    .string()
+    .nullish()
+    .transform((name) => name?.trim().slice(0, 120) || null),
   treatment_plan: both(300),
   doctor_name: both(300),
   doctor_specialty: both(300),
@@ -120,6 +130,7 @@ const costJson = object({
 
 const replyJsonProperties: Record<keyof HospitalReply, unknown> = {
   has_quotation: { type: "boolean" },
+  patient_name: orNull({ type: "string" }),
   treatment_plan: pairOrNull,
   doctor_name: pairOrNull,
   doctor_specialty: pairOrNull,
@@ -146,6 +157,7 @@ const replyJsonProperties: Record<keyof HospitalReply, unknown> = {
 const REPLY_PARTS = {
   basics: {
     has_quotation: true,
+    patient_name: true,
     treatment_plan: true,
     hospital_stay_days: true,
     india_stay_days: true,
@@ -329,6 +341,26 @@ function readDays(
   return low === high ? { low } : { low: Math.min(low, high), high: Math.max(low, high) };
 }
 
+/** False when no part of the two names is alike: perhaps another patient's file. */
+function maySharePatient(written: string, patient: Bilingual): boolean {
+  const parts = (name: string) =>
+    name
+      .toLowerCase()
+      .split(/[^\p{L}]+/u)
+      .filter((part) => part.length > 2 && !/^(mrs|miss|bin|ibn|bint|test)$/.test(part));
+  // Without vowels, because "Hussien" and "Hussain" are the same name.
+  const bones = (part: string) =>
+    part[0] +
+    part
+      .slice(1)
+      .replace(/[aeiouy]/g, "")
+      .replace(/(.)\1/g, "$1");
+  const known = [...parts(patient.en), ...parts(patient.ar)].map(bones);
+  const given = parts(written).map(bones);
+  // Nothing to compare, e.g. the patient's name is not filled in yet.
+  return !known.length || !given.length || given.some((part) => known.includes(part));
+}
+
 /** True when the doctor's photo is not known yet, but the hospital sent one. */
 export function hasNewPhoto(read: ReadReply): boolean {
   const name = read.reply.doctor_name?.en ?? "";
@@ -358,6 +390,9 @@ function fillHospital(
 ): { hospital: DraftHospital; notes: string[] } {
   const { reply, earlier } = read;
   const notes = [...read.notes];
+  if (reply.patient_name && !maySharePatient(reply.patient_name, draft.patient.name)) {
+    notes.unshift(`The patient's name there is "${reply.patient_name}". Is it the same person?`);
+  }
   let hospital = current;
   if (!hospital) {
     hospital = newDraftHospital(read.profile, earlier);
@@ -467,7 +502,11 @@ export function applyReplies(current: QuotationDraft, read: ReadReplies): Quotat
     hospitals: hospitals.map((h) => ({ ...h, name: arabic(h.name), city: arabic(h.city) })),
     review: {
       needed: true,
-      notes: [...notes, ...read.problems].map((note) => note.slice(0, 500)).slice(0, 40),
+      // What is still unchecked from an earlier reading stays.
+      notes: [...new Set([...notes, ...read.problems, ...draft.review.notes])]
+        .filter((note) => note !== NO_EMAIL_REPLY || !read.replies.length)
+        .map((note) => note.slice(0, 500))
+        .slice(0, 40),
     },
   };
 }

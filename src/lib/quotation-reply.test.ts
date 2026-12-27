@@ -16,6 +16,7 @@ import {
   hasNewPhoto,
   hospitalReplySchema,
   mentionsNumber,
+  NO_EMAIL_REPLY,
   replyParts,
   textsNeedingArabic,
   type HospitalReply,
@@ -205,6 +206,31 @@ describe("filling a quotation from a hospital's reply", () => {
   it("reads the reply in parts that together have every field once", () => {
     const fields = Object.values(replyParts).flatMap((part) => part.jsonSchema.required);
     assert.deepEqual([...fields].sort(), Object.keys(hospitalReplySchema.shape).sort());
+  });
+
+  it("asks staff when the file seems to be another patient's", () => {
+    const asked = (patient_name: string | null, mine: string) => {
+      const draft = newDraft({ name: mine, country: "Oman", condition: "Knee" }, "2026-12-27");
+      const filled = applyReplies(draft, read({ reply: reply({ patient_name }) }));
+      return filled.review.notes.some((note) => note.includes("same person"));
+    };
+    assert.equal(asked("SALIM NASSER", "Ahmed Khalid"), true);
+    assert.equal(asked("MR. HUSSIEN NASSER", "Hussain Naser"), false);
+    assert.equal(asked(null, "Ahmed Khalid"), false);
+    assert.equal(asked("Salim Nasser", ""), false);
+  });
+
+  it("keeps unchecked notes when a second hospital's file is read", () => {
+    const first = applyReplies(start(), read({ notes: ["first note"] }));
+    const second = applyReplies(first, read({ notes: ["second note"] }));
+    const has = (text: string) => second.review.notes.filter((n) => n.includes(text)).length;
+    assert.deepEqual([has("first note"), has("second note")], [1, 1]);
+  });
+
+  it("no longer says that nobody replied once a file has been read", () => {
+    const none = applyReplies(start(), { ...read(), replies: [], problems: [NO_EMAIL_REPLY] });
+    assert.deepEqual(none.review.notes, [NO_EMAIL_REPLY]);
+    assert.ok(!applyReplies(none, read()).review.notes.includes(NO_EMAIL_REPLY));
   });
 
   it("splits items written on one line, when both languages have as many", () => {

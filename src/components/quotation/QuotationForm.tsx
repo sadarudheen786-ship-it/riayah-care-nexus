@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -13,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { listHospitalProfiles } from "@/lib/hospitals.functions";
 import type { QuotationCurrency, QuotationLanguage } from "@/lib/quotation";
 import {
   USD_PER_UNIT,
@@ -23,6 +22,7 @@ import {
 } from "@/lib/quotation-draft";
 import { getQuotationHospital } from "@/lib/quotations.functions";
 import { DoctorPhotoField } from "./DoctorPhotoField";
+import { HospitalSelect } from "./HospitalSelect";
 import {
   BilingualField,
   BilingualList,
@@ -239,14 +239,8 @@ function AddHospital({
 }: {
   onAdd: (hospital: DraftHospital, photos: HospitalPhotos) => void;
 }) {
-  const fetchHospitals = useServerFn(listHospitalProfiles);
   const fetchHospital = useServerFn(getQuotationHospital);
   const [hospitalId, setHospitalId] = useState("");
-  const hospitals = useQuery({
-    queryKey: ["hospital-profiles"],
-    queryFn: () => fetchHospitals(),
-    staleTime: 5 * 60_000,
-  });
   const add = useMutation({
     mutationFn: () => fetchHospital({ data: { hospitalId } }),
     onSuccess: ({ hospital, photos }) => {
@@ -263,26 +257,12 @@ function AddHospital({
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0 flex-1 basis-64">
-          <Select value={hospitalId} onValueChange={setHospitalId}>
-            <SelectTrigger aria-label="Hospital" disabled={!hospitals.data}>
-              <SelectValue placeholder={hospitals.isLoading ? "Loading…" : "Choose a hospital"} />
-            </SelectTrigger>
-            <SelectContent>
-              {(hospitals.data ?? []).map((hospital) => (
-                <SelectItem key={hospital.id} value={hospital.id}>
-                  {[hospital.name, hospital.city].filter(Boolean).join(", ")}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <HospitalSelect label="Hospital" value={hospitalId} onChange={setHospitalId} />
         </div>
         <Button type="button" disabled={!hospitalId || add.isPending} onClick={() => add.mutate()}>
           <Plus className="mr-1 h-4 w-4" /> {add.isPending ? "Adding…" : "Add hospital"}
         </Button>
       </div>
-      {hospitals.error ? (
-        <p className="text-sm text-destructive">Could not load the hospitals. Reload the page.</p>
-      ) : null}
     </FormSection>
   );
 }
