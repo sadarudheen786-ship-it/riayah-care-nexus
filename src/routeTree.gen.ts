@@ -33,6 +33,8 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as CaseWorkspaceCaseNumberRouteImport } from './routes/case-workspace_.$caseNumber'
 import { Route as HospitalsHospitalIdRouteImport } from './routes/hospitals_.$hospitalId'
+import { Route as QuotationsIndexRouteImport } from './routes/quotations.index'
+import { Route as QuotationsQuotationIdRouteImport } from './routes/quotations.$quotationId'
 import { Route as QuotationsPreviewRouteImport } from './routes/quotations.preview'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
 import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
@@ -162,6 +164,16 @@ const HospitalsHospitalIdRoute = HospitalsHospitalIdRouteImport.update({
   path: '/hospitals/$hospitalId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuotationsIndexRoute = QuotationsIndexRouteImport.update({
+  id: '/quotations/',
+  path: '/quotations/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuotationsQuotationIdRoute = QuotationsQuotationIdRouteImport.update({
+  id: '/quotations/$quotationId',
+  path: '/quotations/$quotationId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QuotationsPreviewRoute = QuotationsPreviewRouteImport.update({
   id: '/quotations/preview',
   path: '/quotations/preview',
@@ -230,7 +242,9 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
+  '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
+  '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
@@ -264,7 +278,9 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
+  '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
+  '/quotations': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
@@ -299,7 +315,9 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/case-workspace_/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/hospitals_/$hospitalId': typeof HospitalsHospitalIdRoute
+  '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
+  '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/settings_/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
@@ -335,7 +353,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/case-workspace/$caseNumber'
     | '/hospitals/$hospitalId'
+    | '/quotations/$quotationId'
     | '/quotations/preview'
+    | '/quotations/'
     | '/api/intake/lead'
     | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
@@ -369,7 +389,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/case-workspace/$caseNumber'
     | '/hospitals/$hospitalId'
+    | '/quotations/$quotationId'
     | '/quotations/preview'
+    | '/quotations'
     | '/api/intake/lead'
     | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
@@ -403,7 +425,9 @@ export interface FileRouteTypes {
     | '/settings'
     | '/case-workspace_/$caseNumber'
     | '/hospitals_/$hospitalId'
+    | '/quotations/$quotationId'
     | '/quotations/preview'
+    | '/quotations/'
     | '/api/intake/lead'
     | '/settings_/hospitals/$hospitalId'
     | '/api/public/intake/lead'
@@ -438,7 +462,9 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   CaseWorkspaceCaseNumberRoute: typeof CaseWorkspaceCaseNumberRoute
   HospitalsHospitalIdRoute: typeof HospitalsHospitalIdRoute
+  QuotationsQuotationIdRoute: typeof QuotationsQuotationIdRoute
   QuotationsPreviewRoute: typeof QuotationsPreviewRoute
+  QuotationsIndexRoute: typeof QuotationsIndexRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
   SettingsHospitalsHospitalIdRoute: typeof SettingsHospitalsHospitalIdRoute
   ApiPublicIntakeLeadRoute: typeof ApiPublicIntakeLeadRoute
@@ -618,6 +644,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HospitalsHospitalIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quotations/': {
+      id: '/quotations/'
+      path: '/quotations'
+      fullPath: '/quotations/'
+      preLoaderRoute: typeof QuotationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quotations/$quotationId': {
+      id: '/quotations/$quotationId'
+      path: '/quotations/$quotationId'
+      fullPath: '/quotations/$quotationId'
+      preLoaderRoute: typeof QuotationsQuotationIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/quotations/preview': {
       id: '/quotations/preview'
       path: '/quotations/preview'
@@ -702,7 +742,9 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   CaseWorkspaceCaseNumberRoute: CaseWorkspaceCaseNumberRoute,
   HospitalsHospitalIdRoute: HospitalsHospitalIdRoute,
+  QuotationsQuotationIdRoute: QuotationsQuotationIdRoute,
   QuotationsPreviewRoute: QuotationsPreviewRoute,
+  QuotationsIndexRoute: QuotationsIndexRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
   SettingsHospitalsHospitalIdRoute: SettingsHospitalsHospitalIdRoute,
   ApiPublicIntakeLeadRoute: ApiPublicIntakeLeadRoute,

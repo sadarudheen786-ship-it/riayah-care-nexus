@@ -13,6 +13,13 @@ export const COMPANY_LINKS: Record<
   googleBusiness: null,
 };
 
+/** How patients reach RiayahCare, on every quotation. */
+export const COMPANY_CONTACT = {
+  whatsapp: "+91 85898 68653",
+  email: "sadarudheen.anwar@riayahcare.com",
+  website: "www.riayahcare.com",
+};
+
 /** "https://www.instagram.com/name/?x=1" as "instagram.com/name", readable on paper. */
 export function shortLink(url: string): string {
   const { hostname, pathname } = new URL(url);

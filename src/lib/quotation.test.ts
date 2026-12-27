@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatDays, formatPrice, formatQuotationDate, packIntoPages } from "./quotation";
+import {
+  formatDays,
+  formatPrice,
+  formatQuotationDate,
+  formatRate,
+  packIntoPages,
+} from "./quotation";
 
 describe("quotation prices", () => {
   it("shows a range in the patient's currency with USD", () => {
@@ -19,6 +25,13 @@ describe("quotation prices", () => {
 
   it("has no amount when the cost comes after evaluation", () => {
     assert.equal(formatPrice({ kind: "after_evaluation" }, "SAR", 0.2667), null);
+  });
+});
+
+describe("formatRate", () => {
+  it("keeps the decimals the amounts were worked out with", () => {
+    assert.equal(formatRate(2.6), "2.60");
+    assert.equal(formatRate(0.2723), "0.2723");
   });
 });
 

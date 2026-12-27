@@ -524,6 +524,10 @@
 /* ---------- print ---------- */
 
 @media print {
+  /* Pop-up messages such as "Quotation saved." */
+  [data-sonner-toaster] {
+    display: none !important;
+  }
   .qd-measure {
     display: none;
   }

@@ -1,3 +1,4 @@
+import { COMPANY_CONTACT } from "@/lib/company-links";
 import type { Quotation, QuotationHospital } from "@/lib/quotation";
 
 /**
@@ -188,11 +189,7 @@ export function sampleQuotation(hospitalCount: number): Quotation {
     currency: "OMR",
     exchangeRate: { usdPerUnit: 2.6, asOf: "2026-12-24" },
     hospitals: HOSPITALS.slice(0, hospitalCount),
-    contact: {
-      whatsapp: "+91 85898 68653",
-      email: "sadarudheen.anwar@riayahcare.com",
-      website: "www.riayahcare.com",
-    },
+    contact: COMPANY_CONTACT,
     isSample: true,
   };
 }

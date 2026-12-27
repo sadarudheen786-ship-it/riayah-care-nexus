@@ -91,6 +91,14 @@ export function formatPrice(
   };
 }
 
+/** An exchange rate: 2.6 as "2.60" and 0.2723 in full. */
+export function formatRate(usdPerUnit: number): string {
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(usdPerUnit);
+}
+
 /** Arabic counts days differently for 1, 2, 3–10 and 11 or more. */
 function arabicDays(count: number): string {
   if (count === 1) return "يوم واحد";

@@ -23,6 +23,11 @@ import {
   pickOpinionEmail,
   safeHttpUrl,
 } from "./hospital-profile";
+import {
+  hospitalWordingSchema,
+  parseHospitalWording,
+  type HospitalWording,
+} from "./quotation-draft";
 
 export const HOSPITAL_PHOTO_BUCKET = "hospital-photos";
 const NEEDS_MIGRATION = "Apply migration 0014 (hospital profiles) in Supabase first.";
@@ -80,6 +85,10 @@ export type HospitalProfile = {
   opinionEmail: string | null;
   /** False until migration 0014 is applied. */
   profileReady: boolean;
+  /** Arabic name, "about" text and website page used in patient quotations. */
+  wording: HospitalWording;
+  /** False until migration 0016 is applied. */
+  wordingReady: boolean;
 };
 
 type Row = Record<string, unknown>;
@@ -119,6 +128,8 @@ function toProfile(
     contacts,
     opinionEmail: pickOpinionEmail(contacts, text(row.email)),
     profileReady: "photo_path" in row,
+    wording: parseHospitalWording(row.quotation_details),
+    wordingReady: "quotation_details" in row,
   };
 }
 
@@ -280,6 +291,28 @@ export const saveHospitalProfile = createServerFn({ method: "POST" })
         ? `${data.name} saved, except the photo credit, source and checked date. ${NEEDS_MIGRATION}`
         : `${data.name} saved.`,
     };
+  });
+
+export const saveHospitalWording = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ hospitalId: z.string().uuid(), wording: hospitalWordingSchema }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const db = await adminDb();
+    const { error } = await db
+      .from("hospitals")
+      .update({ quotation_details: data.wording })
+      .eq("id", data.hospitalId)
+      .is("deleted_at", null);
+    if (error) {
+      if (isMissingSchemaError(error)) {
+        throw new Error("Apply migration 0016 (patient quotations) in Supabase first.");
+      }
+      throw error;
+    }
+    return { message: "Quotation details saved." };
   });
 
 function sniffImageType(bytes: Uint8Array): string | null {

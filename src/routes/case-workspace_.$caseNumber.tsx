@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Widget } from "@/components/common/Widget";
 import { LifecycleTracker } from "@/components/case-workspace/LifecycleTracker";
+import { CreateQuotationButton } from "@/components/quotation/CreateQuotationButton";
 import { SendToHospitalCard } from "@/components/leads/SendToHospitalCard";
 import {
   CoordinatorPicker,
@@ -116,6 +117,7 @@ function CaseWorkspacePage() {
     queryFn: () => fetchWorkspace({ data: { caseNumber } }),
   });
   const { tab = "overview" } = Route.useSearch();
+  const canManage = useCanManageLeads();
   const navigate = useNavigate({ from: Route.fullPath });
   const setTab = (next: string) =>
     void navigate({
@@ -177,6 +179,7 @@ function CaseWorkspacePage() {
             >
               {ws.leadId}
             </Badge>
+            {canManage ? <CreateQuotationButton caseId={ws.caseId} /> : null}
             <Button asChild variant="outline" size="sm">
               <Link to="/leads">
                 <ArrowLeft className="mr-1.5 h-4 w-4" /> Leads

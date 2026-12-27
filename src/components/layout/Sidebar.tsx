@@ -85,7 +85,7 @@ const ALL_NAV: NavItem[] = [
   { label: "Hospitals", to: "/hospitals", icon: Building2, group: "Intelligence" },
   { label: "Doctors", to: "/doctors", icon: Stethoscope, group: "Intelligence", parked: true },
 
-  { label: "Proposal Center", to: "/proposals", icon: FileText, group: "Operations" },
+  { label: "Quotations", to: "/quotations", icon: FileText, group: "Operations" },
   { label: "Follow-ups", to: "/follow-ups", icon: CalendarClock, group: "Operations" },
   { label: "Finance", to: "/finance", icon: Wallet, group: "Operations" },
   { label: "Reports", to: "/reports", icon: BarChart3, group: "Operations", parked: true },

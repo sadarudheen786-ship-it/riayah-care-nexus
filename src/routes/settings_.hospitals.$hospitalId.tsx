@@ -11,6 +11,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Eye, ImagePlus, Star, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
+import { HospitalWordingForm } from "@/components/hospitals/HospitalWordingForm";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -112,6 +113,7 @@ function EditHospitalPage() {
           ) : null}
           <ProfileForm key={hospital.data.id} hospital={hospital.data} />
           <PhotoSection hospital={hospital.data} />
+          <HospitalWordingForm key={`wording-${hospital.data.id}`} hospital={hospital.data} />
           <ContactsSection hospital={hospital.data} />
         </>
       )}

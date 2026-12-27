@@ -3,6 +3,7 @@ import {
   formatDays,
   formatPrice,
   formatQuotationDate,
+  formatRate,
   packIntoPages,
   type Bilingual,
   type Quotation,
@@ -115,13 +116,14 @@ function buildSections(quotation: Quotation): Section[] {
       blocks: [
         { key: "details", content: <CoverDetails quotation={quotation} /> },
         ...quotation.hospitals.map((hospital, index) => ({
-          key: hospital.id,
+          key: `option-${index}`,
           content: <HospitalOption hospital={hospital} index={index} quotation={quotation} />,
         })),
       ],
     },
-    ...quotation.hospitals.map((hospital) => ({
-      key: hospital.id,
+    // By position: two options may come from the same hospital.
+    ...quotation.hospitals.map((hospital, index) => ({
+      key: `hospital-${index}`,
       blocks: hospitalBlocks(hospital),
     })),
     {
@@ -260,7 +262,7 @@ function FormTable({ children }: { children: ReactNode }) {
 
 function CoverDetails({ quotation }: { quotation: Quotation }) {
   const { patient, currency, exchangeRate } = quotation;
-  const rate = <bdi dir="ltr">{`1 ${currency} = ${exchangeRate.usdPerUnit.toFixed(2)} USD`}</bdi>;
+  const rate = <bdi dir="ltr">{`1 ${currency} = ${formatRate(exchangeRate.usdPerUnit)} USD`}</bdi>;
   const rateDate = formatQuotationDate(exchangeRate.asOf);
   return (
     <>
@@ -431,30 +433,38 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
         </div>
       ),
     },
-    {
-      key: "about",
-      content: (
-        <>
-          <Heading text={LABELS.about} />
-          <SideBySide text={hospital.about} className="qd-prose" />
-        </>
-      ),
-    },
-    {
-      key: "centres",
-      content: (
-        <>
-          <Heading text={LABELS.centresOfExcellence} />
-          <ul className="qd-centres">
-            {hospital.centresOfExcellence.map((centre) => (
-              <li key={centre.en}>
-                <SideBySide text={centre} />
-              </li>
-            ))}
-          </ul>
-        </>
-      ),
-    },
+    ...(hasText(hospital.about)
+      ? [
+          {
+            key: "about",
+            content: (
+              <>
+                <Heading text={LABELS.about} />
+                <SideBySide text={hospital.about} className="qd-prose" />
+              </>
+            ),
+          },
+        ]
+      : []),
+    ...(hospital.centresOfExcellence.length
+      ? [
+          {
+            key: "centres",
+            content: (
+              <>
+                <Heading text={LABELS.centresOfExcellence} />
+                <ul className="qd-centres">
+                  {hospital.centresOfExcellence.map((centre, index) => (
+                    <li key={index}>
+                      <SideBySide text={centre} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ),
+          },
+        ]
+      : []),
     {
       key: "doctor",
       content: (
@@ -471,13 +481,15 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
             <Row
               label={LABELS.experience}
               value={{
-                en: `${doctor.yearsOfExperience} years`,
+                en: `${doctor.yearsOfExperience} ${doctor.yearsOfExperience === 1 ? "year" : "years"}`,
                 ar: arabicYears(doctor.yearsOfExperience),
               }}
             />
             <Row label={LABELS.languages} value={doctor.languages} />
           </FormTable>
-          <SideBySide text={doctor.bio} className="qd-prose qd-bio" />
+          {hasText(doctor.bio) ? (
+            <SideBySide text={doctor.bio} className="qd-prose qd-bio" />
+          ) : null}
         </>
       ),
     },
@@ -498,8 +510,8 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
               <div className="qd-notes">
                 <Heading text={LABELS.hospitalNotes} />
                 <ul>
-                  {hospital.notes.map((note) => (
-                    <li key={note.en}>
+                  {hospital.notes.map((note, index) => (
+                    <li key={index}>
                       <SideBySide text={note} />
                     </li>
                   ))}
@@ -510,6 +522,10 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
         ]
       : []),
   ];
+}
+
+function hasText(text: Bilingual): boolean {
+  return Boolean(text.en.trim() || text.ar.trim());
 }
 
 function NameAndSpecialty({ name, specialty }: { name: string; specialty: string }) {
@@ -532,8 +548,8 @@ function CoverageList({ title, items }: { title: Bilingual; items: Bilingual[] }
     <div>
       <Heading text={title} />
       <ul className="qd-lines">
-        {items.map((item) => (
-          <li key={item.en}>
+        {items.map((item, index) => (
+          <li key={index}>
             <Stacked text={item} />
           </li>
         ))}
