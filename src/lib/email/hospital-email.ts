@@ -161,9 +161,11 @@ export function buildHospitalOpinionEmail(input: HospitalEmailInput): BuiltEmail
 
   const ask = [
     "Your medical opinion and the proposed treatment plan",
-    "Estimated cost (package, with what is included)",
-    "Expected hospital stay and total stay in India",
-    "The treating doctor's name",
+    "Estimated cost in US dollars, with what is included and not included",
+    "Cost of the first evaluation (consultation and tests), if separate",
+    "Expected hospital stay and total stay in India, in days, and the cost of extra days",
+    "Deposit and payment terms",
+    "The treating doctor's name, specialty, years of experience and languages",
     "Any further tests or reports you need",
   ];
 

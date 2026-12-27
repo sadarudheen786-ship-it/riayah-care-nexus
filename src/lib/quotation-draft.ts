@@ -95,6 +95,13 @@ export const quotationDraftSchema = z.object({
   currency: z.enum(["OMR", "AED", "SAR", "KWD"]),
   exchangeRate: z.object({ usdPerUnit: z.number().min(0).max(1000), asOf: isoDate }),
   hospitals: z.array(draftHospital).max(3),
+  /**
+   * For staff only, never part of the document (see toQuotation). "needed" stays
+   * true until somebody has checked what was read from a hospital's reply.
+   */
+  review: z
+    .object({ needed: z.boolean(), notes: z.array(z.string().max(500)).max(40) })
+    .default({ needed: false, notes: [] }),
 });
 export type QuotationDraft = z.infer<typeof quotationDraftSchema>;
 export type DraftHospital = QuotationDraft["hospitals"][number];
@@ -162,8 +169,18 @@ export function newDraft(
     currency,
     exchangeRate: { usdPerUnit: USD_PER_UNIT[currency], asOf: today },
     hospitals: [],
+    review: { needed: false, notes: [] },
   };
 }
+
+export type HospitalProfileForDraft = {
+  id: string;
+  name: string;
+  city: string | null;
+  country: string;
+  accreditations: string[];
+  wording: HospitalWording;
+};
 
 /**
  * A hospital as it is added to a quotation: its profile, plus the doctor, the
@@ -171,14 +188,7 @@ export function newDraft(
  * from that hospital. Prices (also of extra days), stays, the plan and notes belong to one patient and are never copied.
  */
 export function newDraftHospital(
-  profile: {
-    id: string;
-    name: string;
-    city: string | null;
-    country: string;
-    accreditations: string[];
-    wording: HospitalWording;
-  },
+  profile: HospitalProfileForDraft,
   earlier: DraftHospital | null = null,
 ): DraftHospital {
   const { wording } = profile;
@@ -230,6 +240,9 @@ function dayGaps(label: string, { low, high }: { low: number; high?: number }): 
   return high !== undefined && high < low ? [`${label}: "from" is higher than "to"`] : [];
 }
 
+/** In missingItems while the details read from a hospital's reply are unchecked. */
+export const REVIEW_GAP = "Check the details read from the hospital's reply";
+
 /** What still has to be filled in before the quotation may go to a patient. */
 export function missingItems(draft: QuotationDraft): string[] {
   const gaps = [
@@ -272,6 +285,7 @@ export function missingItems(draft: QuotationDraft): string[] {
     ];
     gaps.push(...own.map((gap) => `Hospital ${index + 1}: ${gap}`));
   });
+  if (draft.review.needed) gaps.push(REVIEW_GAP);
   return gaps;
 }
 
@@ -283,8 +297,9 @@ export function toQuotation(
   number: string,
   photos: HospitalPhotos,
 ): Quotation {
+  const { review: _staffOnly, ...document } = draft;
   return {
-    ...draft,
+    ...document,
     number,
     preparedBy: hasText(draft.preparedBy) ? { name: draft.preparedBy } : undefined,
     contact: COMPANY_CONTACT,

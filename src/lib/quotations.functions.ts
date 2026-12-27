@@ -11,11 +11,11 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { tidyPatientName } from "./email/hospital-email";
 import { isMissingSchemaError } from "./hospital-profile";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
+import { loadQuotationHospital } from "./quotation-hospital";
 import { loadPhotos } from "./quotation-photos";
 import {
   newDraft,
   newDraftHospital,
-  parseHospitalWording,
   quotationDraftSchema,
   type DraftHospital,
   type HospitalPhotos,
@@ -178,44 +178,10 @@ export const getQuotationHospital = createServerFn({ method: "GET" })
   .handler(
     async ({ data, context }): Promise<{ hospital: DraftHospital; photos: HospitalPhotos }> => {
       const db = context.supabase as unknown as SupabaseClient;
-      const [profile, last, photos] = await Promise.all([
-        db
-          .from("hospitals")
-          .select("*")
-          .eq("id", data.hospitalId)
-          .is("deleted_at", null)
-          .maybeSingle(),
-        db
-          .from("patient_quotations")
-          .select("document")
-          .contains("document", { hospitals: [{ id: data.hospitalId }] })
-          .order("updated_at", { ascending: false })
-          .limit(1)
-          .maybeSingle(),
+      const [{ profile, earlier }, photos] = await Promise.all([
+        loadQuotationHospital(db, data.hospitalId),
         loadPhotos(db, [data.hospitalId]),
       ]);
-      if (profile.error) throw profile.error;
-      if (last.error) fail(last.error);
-      if (!profile.data) throw new Error("Hospital not found.");
-      const row = profile.data as Row;
-      const earlier = quotationDraftSchema
-        .safeParse((last.data as Row | null)?.document)
-        .data?.hospitals.find((h) => h.id === data.hospitalId);
-      return {
-        hospital: newDraftHospital(
-          {
-            id: data.hospitalId,
-            name: row.name as string,
-            city: text(row.city),
-            country: text(row.country) ?? "India",
-            accreditations: Array.isArray(row.accreditations)
-              ? row.accreditations.filter((a): a is string => typeof a === "string")
-              : [],
-            wording: parseHospitalWording(row.quotation_details),
-          },
-          earlier ?? null,
-        ),
-        photos,
-      };
+      return { hospital: newDraftHospital(profile, earlier), photos };
     },
   );

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { createQuotation } from "@/lib/quotations.functions";
 
-/** Starts a quotation from a lead's name, country and condition, and opens it. */
+/** Starts a quotation from a lead and opens it, where the hospital's reply fills it in. */
 export function CreateQuotationButton({ caseId }: { caseId: string }) {
   const create = useServerFn(createQuotation);
   const navigate = useNavigate();
@@ -15,7 +15,11 @@ export function CreateQuotationButton({ caseId }: { caseId: string }) {
     mutationFn: () => create({ data: { caseId } }),
     onSuccess: ({ id }) => {
       void queryClient.invalidateQueries({ queryKey: ["quotations"] });
-      void navigate({ to: "/quotations/$quotationId", params: { quotationId: id } });
+      void navigate({
+        to: "/quotations/$quotationId",
+        params: { quotationId: id },
+        search: { fill: true },
+      });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not create the quotation."),
   });

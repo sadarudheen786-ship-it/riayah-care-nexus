@@ -9,12 +9,17 @@ import { Button } from "@/components/ui/button";
 import { QuotationForm } from "@/components/quotation/QuotationForm";
 import { printQuotation, QUOTATION_FONTS } from "@/components/quotation/quotation-fonts";
 import { QuotationFrame } from "@/components/quotation/QuotationFrame";
+import { ReplyFill } from "@/components/quotation/ReplyFill";
 import { SendPdf } from "@/components/quotation/SendPdf";
-import { missingItems, toQuotation } from "@/lib/quotation-draft";
+import { missingItems, REVIEW_GAP, toQuotation, type QuotationDraft } from "@/lib/quotation-draft";
+import { applyReplies } from "@/lib/quotation-reply";
 import { getQuotation, saveQuotation, type StoredQuotation } from "@/lib/quotations.functions";
 import { requireLeadManager } from "@/lib/require-lead-manager";
 
 export const Route = createFileRoute("/quotations/$quotationId")({
+  // "fill" comes from "Create quotation" on a lead: read the hospital's reply at once.
+  validateSearch: (search: Record<string, unknown>): { fill?: true } =>
+    search.fill === true ? { fill: true } : {},
   beforeLoad: requireLeadManager,
   head: () => ({
     meta: [{ title: "RiayahCare quotation" }, { name: "robots", content: "noindex" }],
@@ -49,11 +54,13 @@ function QuotationPage() {
 }
 
 function QuotationEditor({ stored }: { stored: StoredQuotation }) {
+  const { fill } = Route.useSearch();
   const queryClient = useQueryClient();
   const save = useServerFn(saveQuotation);
   const [draft, setDraft] = useState(stored.draft);
   const [photos, setPhotos] = useState(stored.photos);
   const [saved, setSaved] = useState({ draft: stored.draft, updatedAt: stored.updatedAt });
+  const [makeNow, setMakeNow] = useState<string | null>(null);
   const [isPreview, setIsPreview] = useState(false);
 
   const isChanged = draft !== saved.draft;
@@ -71,22 +78,33 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
   });
 
   const mutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (checked: QuotationDraft | null) => {
+      const next = checked ?? draft;
       const { updatedAt } = await save({
-        data: { id: stored.id, updatedAt: saved.updatedAt, draft },
+        data: { id: stored.id, updatedAt: saved.updatedAt, draft: next },
       });
-      return { draft, updatedAt };
+      return { draft: next, updatedAt };
     },
-    onSuccess: (result) => {
-      setSaved(result);
+    onSuccess: (result, checked) => {
+      setSaved({ draft: result.draft, updatedAt: result.updatedAt });
+      if (checked) {
+        // Typing that happened while saving stays, still unsaved.
+        setDraft((now) => (now === draft ? result.draft : now));
+        setMakeNow(result.updatedAt);
+      }
       toast.success("Quotation saved.");
       void queryClient.invalidateQueries({ queryKey: ["quotations"] });
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
 
+  const openGaps = gaps.filter((gap) => gap !== REVIEW_GAP).length;
   const saveButton = (
-    <Button size="sm" disabled={!isChanged || mutation.isPending} onClick={() => mutation.mutate()}>
+    <Button
+      size="sm"
+      disabled={!isChanged || mutation.isPending}
+      onClick={() => mutation.mutate(null)}
+    >
       <Save className="mr-1 h-4 w-4" /> {mutation.isPending ? "Saving…" : "Save"}
     </Button>
   );
@@ -143,8 +161,21 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
           </ul>
         </details>
       ) : null}
-      <div className="print:hidden">
+      <div className="space-y-6 print:hidden">
+        <ReplyFill
+          quotationId={stored.id}
+          autoStart={fill === true && !stored.draft.hospitals.length}
+          review={draft.review}
+          openGaps={openGaps}
+          isSaving={mutation.isPending}
+          onRead={(read) => {
+            setPhotos((old) => ({ ...old, ...read.photos }));
+            setDraft((old) => applyReplies(old, read));
+          }}
+          onChecked={() => mutation.mutate({ ...draft, review: { needed: false, notes: [] } })}
+        />
         <SendPdf
+          makeNow={makeNow}
           quotationId={stored.id}
           number={stored.number}
           version={saved.updatedAt}

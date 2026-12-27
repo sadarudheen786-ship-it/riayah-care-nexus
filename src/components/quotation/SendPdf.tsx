@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, FileText, MessageCircle, Share2 } from "lucide-react";
@@ -42,6 +42,7 @@ export function SendPdf({
   version,
   isComplete,
   isChanged,
+  makeNow,
 }: {
   quotationId: string;
   number: string;
@@ -52,6 +53,8 @@ export function SendPdf({
   /** Whether nothing is missing in the saved version. */
   isComplete: boolean;
   isChanged: boolean;
+  /** The version to make a PDF of at once, after "I checked it". */
+  makeNow: string | null;
 }) {
   const makePdf = useServerFn(createQuotationPdf);
   const fetchLink = useServerFn(getQuotationLink);
@@ -79,6 +82,14 @@ export function SendPdf({
       : isExpired(saved.validUntil)
         ? 'The "valid until" date has passed. Change it and save first.'
         : null;
+  const { mutate } = make;
+  const lastMade = useRef<string | null>(null);
+  const isWanted = !reason && makeNow === version;
+  useEffect(() => {
+    if (!isWanted || lastMade.current === version) return;
+    lastMade.current = version;
+    mutate();
+  }, [isWanted, version, mutate]);
   const file = !reason && made?.version === version ? made.file : null;
 
   const share = async (shared: File) => {

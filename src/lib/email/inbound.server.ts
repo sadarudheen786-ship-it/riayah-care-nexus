@@ -47,7 +47,7 @@ export type InboundResult =
   | { status: "saved"; caseId: string; hospital: string | null }
   | { status: "ignored"; reason: string };
 
-function receivingKey(): string | null {
+export function receivingKey(): string | null {
   return (
     process.env["RESEND_RECEIVING_API_KEY"]?.trim() || process.env["RESEND_API_KEY"]?.trim() || null
   );
