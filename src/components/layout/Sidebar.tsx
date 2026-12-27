@@ -147,7 +147,7 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex flex-col border-r border-sidebar-border bg-sidebar transition-[width,transform] duration-300 ease-out",
+          "fixed inset-y-0 left-0 z-50 flex flex-col print:hidden border-r border-sidebar-border bg-sidebar transition-[width,transform] duration-300 ease-out",
           "w-[264px]",
           collapsed && "lg:w-[76px]",
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
