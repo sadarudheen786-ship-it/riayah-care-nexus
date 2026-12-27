@@ -6,11 +6,10 @@
 
 import {
   LIFECYCLE_STEPS,
-  assignAction,
-  hospitalsAction,
+  leadAction,
   lifecycleIndex,
-  replyAction,
-  type CaseAction,
+  type LeadAction,
+  type LeadActionKind,
 } from "./case-workspace";
 import { stageIndex } from "./lead-stages";
 
@@ -99,7 +98,8 @@ export type ActionItem = {
   whatsapp: string | null;
 };
 
-const WITH_HOSPITAL = new Set([
+/** Report sent to a hospital, plan not back yet. */
+export const WITH_HOSPITAL: ReadonlySet<string> = new Set([
   "medical_review",
   "hospital_shortlist",
   "hospital_opinion_requested",
@@ -108,6 +108,21 @@ export const HOSPITAL_OVERDUE_HOURS = 48;
 
 const isOutgoing = (direction: string) => direction === "outgoing" || direction === "outbound";
 const time = (iso: string) => new Date(iso).getTime();
+
+/** Whether we ever wrote to the patient, and since when the patient waits for an answer. */
+export function replyState(chat: ReadonlyArray<{ direction: string; occurredAt: string }>): {
+  isContacted: boolean;
+  waitingSince: string | null;
+} {
+  const messages = [...chat].sort((a, b) => time(a.occurredAt) - time(b.occurredAt));
+  const lastOutgoing = messages.filter((m) => isOutgoing(m.direction)).at(-1);
+  const waiting = messages.find(
+    (m) =>
+      !isOutgoing(m.direction) &&
+      (!lastOutgoing || time(m.occurredAt) > time(lastOutgoing.occurredAt)),
+  );
+  return { isContacted: Boolean(lastOutgoing), waitingSince: waiting?.occurredAt ?? null };
+}
 
 /** Leads that need someone now, most urgent first, then oldest first. Lost/closed leads are left out. */
 export function needsActionItems(input: {
@@ -151,23 +166,11 @@ export function needsActionItems(input: {
       });
 
     // Messages: has the patient been answered?
-    const messages = [...(messagesByCase.get(c.caseId) ?? [])].sort(
-      (a, b) => time(a.occurredAt) - time(b.occurredAt),
-    );
-    const lastOutgoing = [...messages].reverse().find((m) => isOutgoing(m.direction));
-    const waitingSince = messages.find(
-      (m) =>
-        !isOutgoing(m.direction) &&
-        (!lastOutgoing || time(m.occurredAt) > time(lastOutgoing.occurredAt)),
-    );
-    if (c.workflowStage === "lead_captured" && !lastOutgoing) {
-      add(
-        "new_lead_uncontacted",
-        "New lead, no message sent yet",
-        waitingSince?.occurredAt ?? c.createdAt,
-      );
+    const { isContacted, waitingSince } = replyState(messagesByCase.get(c.caseId) ?? []);
+    if (c.workflowStage === "lead_captured" && !isContacted) {
+      add("new_lead_uncontacted", "New lead, no message sent yet", waitingSince ?? c.createdAt);
     } else if (waitingSince) {
-      add("patient_waiting", "Patient waiting for a reply", waitingSince.occurredAt);
+      add("patient_waiting", "Patient waiting for a reply", waitingSince);
     }
 
     // Hospitals.
@@ -214,25 +217,18 @@ export function needsActionItems(input: {
   return items.sort((a, b) => a.severity - b.severity || time(a.sinceAt) - time(b.sinceAt));
 }
 
-/**
- * The quick actions shown next to a "Needs action now" item. Each runs the same
- * Leads server function (or link) as the Case Workspace.
- */
-export function quickActionsFor(item: ActionItem): CaseAction[] {
-  switch (item.reason) {
-    case "patient_waiting":
-      return [replyAction()];
-    case "new_lead_uncontacted":
-      return [replyAction()];
-    case "hospital_replied":
-      return [hospitalsAction("Read the reply")];
-    case "reports_not_sent":
-      return [hospitalsAction()];
-    case "hospital_overdue":
-      return [hospitalsAction("Open hospital requests")];
-    case "no_coordinator":
-      return [assignAction()];
-  }
+const ACTION_FOR_REASON: Record<ActionReason, LeadActionKind> = {
+  patient_waiting: "reply",
+  new_lead_uncontacted: "reply",
+  hospital_replied: "move",
+  reports_not_sent: "hospital",
+  hospital_overdue: "remind",
+  no_coordinator: "assign",
+};
+
+/** The one thing to do about an item: the button on the page and in the daily brief. */
+export function actionForItem(item: ActionItem): LeadAction {
+  return leadAction(ACTION_FOR_REASON[item.reason], item.workflowStage);
 }
 
 export type PipelineCount = { stage: string; label: string; count: number };
@@ -353,20 +349,57 @@ export function entryLine(entry: ActionEntry): string {
 /** The brief lists at most this many entries; the rest are on the Command Center. */
 export const BRIEF_MAX_ENTRIES = 30;
 
-/** The brief's "Needs action now" lines, built from the data, never by the AI. */
+/**
+ * The button of an entry. It only opens a page with the action ready: the lead's
+ * workspace, or for a group the list of exactly those leads.
+ */
+export function entryButton(entry: ActionEntry): { label: string; path: string } {
+  if (entry.kind === "group") {
+    return { label: "Assign coordinators", path: "/leads?filter=unassigned" };
+  }
+  const { kind, label } = actionForItem(entry.item);
+  return {
+    label,
+    path: `/case-workspace/${encodeURIComponent(entry.item.leadId)}?action=${kind}`,
+  };
+}
+
+/** The brief's "Needs action now" entries, and a line about those left out. */
+export function briefEntries(actions: readonly ActionItem[]): {
+  entries: ActionEntry[];
+  more: string | null;
+} {
+  const all = groupActionItems(actions);
+  const hidden = all
+    .slice(BRIEF_MAX_ENTRIES)
+    .reduce((n, e) => n + (e.kind === "group" ? e.items.length : 1), 0);
+  return {
+    entries: all.slice(0, BRIEF_MAX_ENTRIES),
+    more: hidden ? `…and ${hidden} more on the Command Center.` : null,
+  };
+}
+
+const NOTHING_URGENT = "Nothing urgent. Well done.";
+
+/** The entries as text lines, built from the data, never by the AI. */
 export function briefActionLines(actions: readonly ActionItem[]): {
   lines: string[];
   more: string | null;
 } {
-  const entries = groupActionItems(actions);
-  const shown = entries.slice(0, BRIEF_MAX_ENTRIES);
-  const hidden = entries
-    .slice(BRIEF_MAX_ENTRIES)
-    .reduce((n, e) => n + (e.kind === "group" ? e.items.length : 1), 0);
-  return {
-    lines: shown.length ? shown.map(entryLine) : ["Nothing urgent. Well done."],
-    more: hidden ? `…and ${hidden} more on the Command Center.` : null,
-  };
+  const { entries, more } = briefEntries(actions);
+  return { lines: entries.length ? entries.map(entryLine) : [NOTHING_URGENT], more };
+}
+
+export type BriefLine = { text: string } | { label: string; path: string };
+
+/** A saved brief's text for the Command Center: its button lines become links in the app. */
+export function readBriefText(body: string): BriefLine[] {
+  return body.split("\n").map((text) => {
+    const button = /^ {2}([^:]+): https?:\/\/[^/\s]+(\/(?:case-workspace\/|leads\?)\S+)$/.exec(
+      text,
+    );
+    return button ? { label: button[1], path: button[2] } : { text };
+  });
 }
 
 export type BriefInput = {
@@ -381,6 +414,25 @@ const escapeHtml = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /**
+ * One entry of the email with its button. Made for phone mail apps: tables and inline
+ * styles only (Gmail, Outlook), a button big enough to tap, and names in their own
+ * direction, so an Arabic name does not turn the line around.
+ */
+function briefRow(entry: ActionEntry, appUrl: string): string {
+  const own = (text: string) =>
+    `<span dir="auto" style="unicode-bidi:isolate">${escapeHtml(text)}</span>`;
+  const { label, path } = entryButton(entry);
+  const line =
+    entry.kind === "group"
+      ? escapeHtml(entryLine(entry))
+      : `<strong>${escapeHtml(entry.item.leadId)} ${own(entry.item.name)}</strong>${
+          entry.item.condition ? ` (${own(entry.item.condition)})` : ""
+        }: ${escapeHtml(`${entry.item.text}, ${formatAge(entry.item.ageHours)}`)}`;
+  return `<tr><td dir="ltr" align="left" style="padding:12px 0;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#1f2937">${line}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px"><tr><td align="center" bgcolor="#0f766e" style="border-radius:8px;mso-padding-alt:12px 20px"><a href="${escapeHtml(appUrl + path)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px">${escapeHtml(label)}</a></td></tr></table></td></tr>`;
+}
+
+/**
  * The brief's email subject, text and HTML. Everything comes from the data; the
  * AI adds only the opening `summary` (null without AI).
  */
@@ -390,14 +442,19 @@ export function renderDailyBrief(
 ): { subject: string; text: string; html: string } {
   const counts = DAY_COUNT_LABELS.map(([key, label]) => `${label}: ${input.yesterday[key]}`);
   const pipeline = input.pipeline.filter((p) => p.count > 0).map((p) => `${p.label}: ${p.count}`);
-  const { lines: priorities, more } = briefActionLines(input.actions);
+  const { entries, more } = briefEntries(input.actions);
 
   const text = [
     `RiayahCare daily brief, ${input.dateLabel}`,
     "",
     ...(summary ? [summary, ""] : []),
     `NEEDS ACTION NOW (${input.actions.length})`,
-    ...priorities.map((p) => `- ${p}`),
+    ...(entries.length
+      ? entries.flatMap((entry) => {
+          const { label, path } = entryButton(entry);
+          return [`- ${entryLine(entry)}`, `  ${label}: ${input.appUrl}${path}`];
+        })
+      : [`- ${NOTHING_URGENT}`]),
     ...(more ? [more] : []),
     "",
     "YESTERDAY IN NUMBERS",
@@ -417,7 +474,11 @@ export function renderDailyBrief(
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f2937;max-width:640px">
 <h2 style="margin:0 0 8px;font-size:18px">RiayahCare daily brief, ${escapeHtml(input.dateLabel)}</h2>
 ${summary ? `<p style="margin:0 0 12px">${escapeHtml(summary)}</p>` : ""}
-${heading(`Needs action now (${input.actions.length})`)}${list(priorities)}${more ? `<p style="margin:-8px 0 12px;color:#6b7280">${escapeHtml(more)}</p>` : ""}
+${heading(`Needs action now (${input.actions.length})`)}${
+    entries.length
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px">${entries.map((entry) => briefRow(entry, input.appUrl)).join("")}</table>`
+      : list([NOTHING_URGENT])
+  }${more ? `<p style="margin:-8px 0 12px;color:#6b7280">${escapeHtml(more)}</p>` : ""}
 ${heading("Yesterday in numbers")}${list(counts)}
 ${heading("Pipeline (open leads)")}${list(pipeline.length ? pipeline : ["No leads yet"])}
 <p style="margin:16px 0 4px"><a href="${escapeHtml(`${input.appUrl}/command-center`)}">Open the Command Center</a></p>

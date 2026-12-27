@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   BrainCircuit,
   CheckCircle2,
   ClipboardList,
@@ -21,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
+import { LeadWorkList } from "@/components/leads/LeadWorkList";
 import { StatCard } from "@/components/common/StatCard";
 import { Widget } from "@/components/common/Widget";
 import { Button } from "@/components/ui/button";
@@ -60,6 +62,7 @@ import {
   generateTreatmentOptions,
   type LeadRow,
 } from "@/lib/leads.functions";
+import { LEAD_FILTERS, readLeadFilter, type LeadFilter } from "@/lib/lead-filters";
 import { formatPhoneInternational } from "@/lib/phone-country";
 
 const priorityTone: Record<string, string> = {
@@ -126,6 +129,11 @@ export const Route = createFileRoute("/leads")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  // ?filter=uncontacted lists exactly the leads of that count card.
+  validateSearch: (search: Record<string, unknown>): { filter?: LeadFilter } => {
+    const filter = readLeadFilter(search.filter);
+    return filter ? { filter } : {};
+  },
   component: LeadManagement,
 });
 
@@ -149,6 +157,7 @@ function LeadManagement() {
   const [coordinatorFilter, setCoordinatorFilter] = useState("all");
   const [seriousnessFilter, setSeriousnessFilter] = useState("all");
   const [temperatureFilter, setTemperatureFilter] = useState("all");
+  const { filter } = Route.useSearch();
   const navigate = useNavigate();
   const openLead = (lead: LeadRow) =>
     void navigate({ to: "/case-workspace/$caseNumber", params: { caseNumber: lead.leadId } });
@@ -195,10 +204,42 @@ function LeadManagement() {
     temperatureFilter,
   ]);
 
-  const k = data?.kpis;
+  const counts = data?.counts;
   const maxFunnel = Math.max(1, ...(data?.funnel ?? []).map((f) => f.count));
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["lead-dashboard"] });
+
+  if (filter) {
+    return (
+      <div>
+        <PageHeader
+          eyebrow="Leads"
+          className="grid-cols-1"
+          title={counts ? `${LEAD_FILTERS[filter]} (${counts[filter]})` : LEAD_FILTERS[filter]}
+          subtitle="Do the next step for each lead right here."
+          actions={
+            <Button asChild variant="outline" size="sm" className="h-11 sm:h-9">
+              <Link to="/leads">
+                <ArrowLeft className="mr-1.5 h-4 w-4" /> Lead dashboard
+              </Link>
+            </Button>
+          }
+        />
+        {data ? (
+          // Starts again at the top of the list for another card.
+          <LeadWorkList key={filter} leads={leads} filter={filter} />
+        ) : dashboard.isError ? (
+          <p className="text-sm text-destructive">
+            The leads could not be loaded. Check your connection and try again.
+          </p>
+        ) : (
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading the leads…
+          </p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -247,76 +288,87 @@ function LeadManagement() {
 
       {/* KPIs — real counts only */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 xl:grid-cols-6">
-        <StatCard label="Total Leads" value={String(k?.totalLeads ?? 0)} icon={Users} />
-        <StatCard
+        <LeadCountCard label="Total Leads" filter="all" counts={counts} icon={Users} />
+        <LeadCountCard
           label="New Today"
-          value={String(k?.newLeads ?? 0)}
+          filter="new_today"
+          counts={counts}
           icon={Sparkles}
           tone="info"
           hint="Arrived today"
         />
-        <StatCard
+        <LeadCountCard
           label="Uncontacted"
-          value={String(k?.uncontacted ?? 0)}
+          filter="uncontacted"
+          counts={counts}
           icon={MessageCircle}
           tone="warning"
         />
-        <StatCard
+        <LeadCountCard
           label="Reports Pending"
-          value={String(k?.reportsPending ?? 0)}
+          filter="reports_pending"
+          counts={counts}
           icon={FileText}
           tone="warning"
           hint="No report sent yet"
         />
-        <StatCard
+        <LeadCountCard
           label="Medical Review"
-          value={String(k?.medicalReviewPending ?? 0)}
+          filter="medical_review"
+          counts={counts}
           icon={Stethoscope}
           hint="Report with hospital, under 24h"
         />
-        <StatCard
+        <LeadCountCard
           label="Opinion Pending"
-          value={String(k?.hospitalOpinionPending ?? 0)}
+          filter="opinion_pending"
+          counts={counts}
           icon={ClipboardList}
           tone="warning"
           hint="Hospital over 24h, chase them"
         />
-        <StatCard
+        <LeadCountCard
           label="Plan Received"
-          value={String(k?.planReceived ?? 0)}
+          filter="plan_received"
+          counts={counts}
           icon={FileText}
           hint="Hospital plan and cost in"
         />
-        <StatCard
+        <LeadCountCard
           label="Quotation Sent"
-          value={String(k?.quotationSent ?? 0)}
+          filter="quotation_sent"
+          counts={counts}
           icon={FileText}
           hint="Our quotation with the patient"
         />
-        <StatCard
+        <LeadCountCard
           label="Converted"
-          value={String(k?.converted ?? 0)}
+          filter="converted"
+          counts={counts}
           icon={CheckCircle2}
           tone="success"
         />
-        <StatCard label="Lost" value={String(k?.lost ?? 0)} icon={XCircle} />
-        <StatCard
+        <LeadCountCard label="Lost" filter="lost" counts={counts} icon={XCircle} />
+        <LeadCountCard
           label="Unassigned"
-          value={String(k?.unassigned ?? 0)}
+          filter="unassigned"
+          counts={counts}
           icon={Users}
           tone="warning"
           hint="Awaiting coordinator"
         />
-        <StatCard
+        <LeadCountCard
           label="Possible Duplicates"
-          value={String(k?.needsIdentityReview ?? 0)}
+          filter="duplicates"
+          counts={counts}
           icon={Copy}
           tone="warning"
           hint="Human review required"
         />
-        <StatCard
+        <LeadCountCard
           label="Conflicting Info"
-          value={String(k?.conflictingFacts ?? 0)}
+          filter="conflicts"
+          counts={counts}
           icon={AlertTriangle}
           tone="warning"
           hint="Both versions preserved"
@@ -653,6 +705,26 @@ function LeadManagement() {
 
       <NewLeadDialog open={newLeadOpen} onOpenChange={setNewLeadOpen} onCreated={refresh} />
     </div>
+  );
+}
+
+/** A count card that opens the list of exactly those leads. */
+function LeadCountCard({
+  filter,
+  counts,
+  ...card
+}: {
+  filter: LeadFilter;
+  counts: Record<LeadFilter, number> | undefined;
+} & Omit<ComponentProps<typeof StatCard>, "value">) {
+  return (
+    <Link
+      to="/leads"
+      search={{ filter }}
+      className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>*]:h-full"
+    >
+      <StatCard {...card} value={counts ? String(counts[filter]) : "—"} />
+    </Link>
   );
 }
 

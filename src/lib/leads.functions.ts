@@ -10,10 +10,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { hasAdminRole } from "./auth-access";
+import { WITH_HOSPITAL, replyState } from "./command-center";
 import { isMissingSchemaError } from "./hospital-profile";
 import { sortLeadsByAiBrief, type AiBriefSeriousness, type AiBriefTemperature } from "./intake/n8n";
 import { isAttachmentStored, type AttachmentStatusFields } from "./whatsapp/attachment-status";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
+import { leadCounts, leadFilters, type LeadFilter } from "./lead-filters";
 import {
   LOST_REASONS,
   STAGE_ORDER,
@@ -68,17 +70,6 @@ const STAGE_MAP: Record<string, LeadFunnelStage> = {
   closed: "Converted",
 };
 
-/** Report sent to a hospital, plan not back yet. */
-const WITH_HOSPITAL_STAGES = new Set([
-  "medical_review",
-  "hospital_shortlist",
-  "hospital_opinion_requested",
-]);
-/** The hospital has sent its plan and cost. */
-const PLAN_RECEIVED_STAGES = new Set(["hospital_opinion_received", "quotation_prepared"]);
-/** RiayahCare's quotation has gone to the patient. */
-const QUOTATION_STAGES = new Set(["quotation_sent", "patient_decision"]);
-
 export function funnelStageFor(
   workflowStage: string,
   status: string,
@@ -125,25 +116,14 @@ export type LeadRow = {
   sentToHospitalAt: string | null;
   /** With a hospital for more than 24 hours without a plan. */
   opinionOverdue: boolean;
+  /** The first message of the patient that nobody answered yet. */
+  waitingSince: string | null;
+  /** The count cards this lead is in. */
+  filters: LeadFilter[];
 };
 
 export type LeadDashboard = {
-  kpis: {
-    totalLeads: number;
-    newLeads: number;
-    uncontacted: number;
-    reportsPending: number;
-    medicalReviewPending: number;
-    hospitalOpinionPending: number;
-    proposalStage: number;
-    planReceived: number;
-    quotationSent: number;
-    converted: number;
-    lost: number;
-    unassigned: number;
-    needsIdentityReview: number;
-    conflictingFacts: number;
-  };
+  counts: Record<LeadFilter, number>;
   funnel: Array<{ stage: LeadFunnelStage; count: number }>;
   bySource: Array<{ source: string; count: number }>;
   leads: LeadRow[];
@@ -163,7 +143,7 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
     const { data: cases, error } = await supabase
       .from("cases")
       .select(
-        `id, case_number, person_id, status, workflow_stage, urgency, lead_source, disease, specialty,
+        `id, case_number, person_id, status, workflow_stage, urgency, lead_source, disease, diagnosis, specialty,
          created_at, coordinator_id, is_demo,
          persons!cases_person_id_fkey ( first_name, last_name, country_of_residence, primary_phone, whatsapp_number ),
          users!cases_coordinator_id_fkey ( full_name )`,
@@ -188,7 +168,7 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
         caseIds.length
           ? supabase
               .from("communications")
-              .select("case_id, occurred_at, direction")
+              .select("case_id, channel, occurred_at, direction")
               .in("case_id", caseIds)
               .is("deleted_at", null)
               .order("occurred_at", { ascending: false })
@@ -196,7 +176,7 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
         caseIds.length
           ? supabase
               .from("lead_messages")
-              .select("lead_id, created_at")
+              .select("lead_id, direction, created_at, received_at")
               .in("lead_id", caseIds)
               .order("created_at", { ascending: false })
           : Promise.resolve({ data: [], error: null }),
@@ -220,7 +200,10 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
           .eq("is_demo", false)
           .order("received_at", { ascending: false })
           .limit(200),
-        supabase.from("identity_match_candidates").select("id").eq("resolution", "pending"),
+        supabase
+          .from("identity_match_candidates")
+          .select("new_person_id")
+          .eq("resolution", "pending"),
         caseIds.length
           ? supabase.rpc("get_latest_lead_ai_briefs", { p_lead_ids: caseIds })
           : Promise.resolve({ data: [], error: null }),
@@ -246,18 +229,24 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
 
     const triageByCase = new Map((triage.data ?? []).map((t) => [t.case_id ?? "", t]));
     const lastContact = new Map<string, string>();
-    const contacted = new Set<string>();
+    const chats = new Map<string, Array<{ direction: string; occurredAt: string }>>();
+    const addToChat = (caseId: string, direction: string, occurredAt: string) =>
+      chats.set(caseId, [...(chats.get(caseId) ?? []), { direction, occurredAt }]);
     for (const comm of comms.data ?? []) {
       if (!comm.case_id) continue;
       if (!lastContact.has(comm.case_id)) lastContact.set(comm.case_id, comm.occurred_at);
-      if (comm.direction === "outgoing") contacted.add(comm.case_id);
+      if (comm.channel !== "email" || comm.direction === "outgoing") {
+        addToChat(comm.case_id, comm.direction, comm.occurred_at);
+      }
     }
     for (const message of leadMessages.data ?? []) {
+      addToChat(message.lead_id, message.direction, message.received_at);
       const current = lastContact.get(message.lead_id);
       if (!current || new Date(message.created_at).getTime() > new Date(current).getTime()) {
         lastContact.set(message.lead_id, message.created_at);
       }
     }
+    const duplicates = new Set((identity.data ?? []).map((match) => match.new_person_id));
     const conflictCases = new Set((facts.data ?? []).map((f) => f.case_id ?? ""));
     const aiBriefByCase = new Map((latestBriefs.data ?? []).map((brief) => [brief.lead_id, brief]));
     const docCount = new Map<string, number>();
@@ -280,6 +269,12 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
         const phoneCountry = person?.country_of_residence
           ? null
           : countryFromPhone(person?.whatsapp_number ?? person?.primary_phone);
+        const { isContacted, waitingSince } = replyState(chats.get(c.id) ?? []);
+        const documentsCount = docCount.get(c.id) ?? 0;
+        const opinionOverdue =
+          WITH_HOSPITAL.has(c.workflow_stage) &&
+          c.status !== "lost" &&
+          Date.now() - new Date(sentToHospital.get(c.id) ?? c.created_at).getTime() > opinionWaitMs;
         return {
           caseId: c.id,
           leadId: leadDisplayId(c.case_number, c.id),
@@ -292,9 +287,9 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
           whatsapp: person?.whatsapp_number ?? null,
           source: c.lead_source,
           channelLabel: c.lead_source ? c.lead_source.replace(/_/g, " ") : null,
-          condition: c.disease,
+          condition: c.diagnosis ?? c.disease,
           specialty: c.specialty,
-          stage: funnelStageFor(c.workflow_stage, c.status, contacted.has(c.id)),
+          stage: funnelStageFor(c.workflow_stage, c.status, isContacted),
           workflowStage: c.workflow_stage,
           status: c.status,
           urgency: c.urgency,
@@ -309,13 +304,21 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
           createdAt: c.created_at,
           lastContactAt: lastContact.get(c.id) ?? null,
           hasConflicts: conflictCases.has(c.id),
-          documentsCount: docCount.get(c.id) ?? 0,
+          documentsCount,
           sentToHospitalAt: sentToHospital.get(c.id) ?? null,
-          opinionOverdue:
-            WITH_HOSPITAL_STAGES.has(c.workflow_stage) &&
-            c.status !== "lost" &&
-            Date.now() - new Date(sentToHospital.get(c.id) ?? c.created_at).getTime() >
-              opinionWaitMs,
+          opinionOverdue,
+          waitingSince,
+          filters: leadFilters({
+            status: c.status,
+            workflowStage: c.workflow_stage,
+            createdAt: c.created_at,
+            coordinatorId: c.coordinator_id ?? null,
+            isContacted,
+            documentsCount,
+            opinionOverdue,
+            isPossibleDuplicate: duplicates.has(c.person_id),
+            hasConflicts: conflictCases.has(c.id),
+          }),
         };
       }),
     );
@@ -329,35 +332,9 @@ export const getLeadDashboard = createServerFn({ method: "GET" })
 
     const today = new Date().toISOString().slice(0, 10);
     const intakeRows = intake.data ?? [];
-    const indiaDay = (iso: string) =>
-      new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-    const todayIndia = indiaDay(new Date().toISOString());
-    const open = leads.filter((l) => l.stage !== "Lost");
-    const withHospital = open.filter((l) => WITH_HOSPITAL_STAGES.has(l.workflowStage));
 
     return {
-      kpis: {
-        totalLeads: leads.length,
-        // Leads that arrived today (India time).
-        newLeads: leads.filter((l) => indiaDay(l.createdAt) === todayIndia).length,
-        uncontacted: leads.filter((l) => !contacted.has(l.caseId) && l.stage !== "Lost").length,
-        // Open leads that have not sent any report yet.
-        reportsPending: open.filter((l) => l.documentsCount === 0).length,
-        // Report with a hospital for up to 24 hours.
-        medicalReviewPending: withHospital.filter((l) => !l.opinionOverdue).length,
-        // Report with a hospital for more than 24 hours with no plan yet.
-        hospitalOpinionPending: withHospital.filter((l) => l.opinionOverdue).length,
-        proposalStage: open.filter(
-          (l) => PLAN_RECEIVED_STAGES.has(l.workflowStage) || QUOTATION_STAGES.has(l.workflowStage),
-        ).length,
-        planReceived: open.filter((l) => PLAN_RECEIVED_STAGES.has(l.workflowStage)).length,
-        quotationSent: open.filter((l) => QUOTATION_STAGES.has(l.workflowStage)).length,
-        converted: countStage("Converted"),
-        lost: countStage("Lost"),
-        unassigned: leads.filter((l) => !l.coordinator && l.stage !== "Lost").length,
-        needsIdentityReview: (identity.data ?? []).length,
-        conflictingFacts: conflictCases.size,
-      },
+      counts: leadCounts(leads),
       funnel: LEAD_FUNNEL_STAGES.map((stage) => ({ stage, count: countStage(stage) })),
       bySource: Array.from(bySourceMap.entries())
         .map(([source, count]) => ({ source, count }))

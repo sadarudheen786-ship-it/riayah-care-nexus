@@ -15,6 +15,8 @@ import {
   NEEDS_JOURNEY_MIGRATION,
   replyWindowEnd,
   type CaseDocumentType,
+  JOURNEYS_PER_CALL,
+  type Journey,
 } from "./case-journey";
 import { isMissingSchemaError, sniffImageType } from "./hospital-profile";
 import { leadDisplayId } from "./phone-country";
@@ -341,6 +343,27 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
       };
     }
     return { message: "Sent." };
+  });
+
+/* ---------- the next step of the leads in a list ---------- */
+
+/** Each lead's next step and what is missing for it; empty until migration 0019 is applied. */
+export const getLeadJourneys = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ caseIds: z.array(uuid).min(1).max(JOURNEYS_PER_CALL) }).parse(input),
+  )
+  .handler(async ({ data, context }): Promise<Record<string, Journey>> => {
+    const db = context.supabase as unknown as SupabaseClient;
+    const found = await Promise.all(
+      data.caseIds.map((id) => db.rpc("get_case_journey", { p_case_id: id })),
+    );
+    const journeys: Record<string, Journey> = {};
+    found.forEach(({ data: journey, error }, i) => {
+      if (error && !isMissingSchemaError(error)) fail(error);
+      if (journey) journeys[data.caseIds[i]] = journey as Journey;
+    });
+    return journeys;
   });
 
 /* ---------- search ---------- */

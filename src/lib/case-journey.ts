@@ -172,6 +172,9 @@ export type Journey = {
   missing: string[];
 };
 
+/** How many leads one call may ask about (getLeadJourneys). */
+export const JOURNEYS_PER_CALL = 20;
+
 /* ---------- the WhatsApp reply window ---------- */
 
 const REPLY_WINDOW_MS = 24 * 60 * 60_000;

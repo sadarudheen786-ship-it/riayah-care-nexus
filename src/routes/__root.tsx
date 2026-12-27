@@ -17,7 +17,12 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { isPatientPage, PRINT_PATH, requiresPageAuthentication } from "@/lib/auth-access";
+import {
+  isPatientPage,
+  pageAfterSignIn,
+  PRINT_PATH,
+  requiresPageAuthentication,
+} from "@/lib/auth-access";
 
 function NotFoundComponent() {
   return (
@@ -88,7 +93,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) {
-      throw redirect({ to: "/login" });
+      // The page is opened after signing in, e.g. from a button in the daily brief.
+      const next = pageAfterSignIn(location.href);
+      throw redirect({ to: "/login", search: next === "/" ? {} : { next } });
     }
   },
   head: () => ({

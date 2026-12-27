@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -14,17 +14,15 @@ import {
   History,
   LayoutGrid,
   Loader2,
-  Mail,
-  MessageCircle,
   MessagesSquare,
-  Mic,
   RotateCcw,
   Trash2,
   User,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
-import { ConfirmMessage } from "@/components/case-workspace/ConfirmMessage";
+import { ActionTarget, AskedActionProvider } from "@/components/case-workspace/ActionTarget";
+import { Conversation } from "@/components/case-workspace/Conversation";
 import { CurrentStepCard } from "@/components/case-workspace/CurrentStepCard";
 import { HospitalIds } from "@/components/case-workspace/HospitalIds";
 import { CapturedFacts, LeadAssessment } from "@/components/case-workspace/LeadAssessment";
@@ -47,14 +45,17 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { listedStage } from "@/lib/case-journey";
 import { deleteCaseDocument } from "@/lib/case-journey.functions";
-import { LIFECYCLE_STEPS, lifecycleIndex } from "@/lib/case-workspace";
+import {
+  LEAD_ACTIONS,
+  LIFECYCLE_STEPS,
+  lifecycleIndex,
+  type LeadActionKind,
+} from "@/lib/case-workspace";
 import {
   getCaseDocumentSignedUrl,
   getCaseWorkspace,
   type CaseWorkspace,
-  type WorkspaceMessage,
 } from "@/lib/case-workspace.functions";
 import { countryFlag } from "@/lib/flags";
 import { getLeadReportSignedUrl, retryLeadAttachment } from "@/lib/leads.functions";
@@ -72,12 +73,28 @@ const WORKSPACE_TABS = [
 ] as const;
 type WorkspaceTabValue = (typeof WORKSPACE_TABS)[number];
 
-type WorkspaceSearch = { tab?: WorkspaceTabValue; quotation?: string; fill?: true };
+type WorkspaceSearch = {
+  tab?: WorkspaceTabValue;
+  quotation?: string;
+  fill?: true;
+  action?: LeadActionKind;
+};
+
+/** The tab where an action is done; the others are above the tabs. */
+const ACTION_TAB: Partial<Record<LeadActionKind, WorkspaceTabValue>> = {
+  reply: "conversation",
+  hospital: "hospitals",
+  remind: "hospitals",
+};
 
 export const Route = createFileRoute("/case-workspace_/$caseNumber")({
   // ?tab=hospitals opens a tab directly (e.g. from the Command Center), and
   // ?tab=quotation&quotation=… a quotation in it; "fill" reads the hospital's reply at once.
+  // ?action=reply (from the daily brief or a list) shows that action ready to press.
   validateSearch: (search: Record<string, unknown>): WorkspaceSearch => {
+    if (LEAD_ACTIONS.includes(search.action as LeadActionKind)) {
+      return { action: search.action as LeadActionKind };
+    }
     if (!WORKSPACE_TABS.includes(search.tab as WorkspaceTabValue)) return {};
     const tab = search.tab as WorkspaceTabValue;
     if (tab !== "quotation" || typeof search.quotation !== "string") return { tab };
@@ -122,7 +139,8 @@ function CaseWorkspacePage() {
     // New messages, replies and readings appear by themselves.
     refetchInterval: 60_000,
   });
-  const { tab = "overview", quotation = null, fill = false } = Route.useSearch();
+  const { action = null, quotation = null, fill = false, ...search } = Route.useSearch();
+  const tab = search.tab ?? (action && ACTION_TAB[action]) ?? "overview";
   // Kept here, so that a half-written reply survives a look at another tab.
   const [replyText, setReplyText] = useState("");
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -147,6 +165,24 @@ function CaseWorkspacePage() {
     showTab("conversation");
     setTimeout(() => document.getElementById(REPLY_BOX_ID)?.focus({ preventScroll: true }), 300);
   };
+
+  // Once the action is done (the lead changed), it is no longer the thing to press.
+  const loaded = workspace.data;
+  const state = loaded
+    ? [loaded.workflowStage, loaded.coordinator?.id, loaded.waitingHours === null].join("|")
+    : null;
+  const stateAtOpening = useRef<string | null>(null);
+  useEffect(() => {
+    if (!action) stateAtOpening.current = null;
+    else if (stateAtOpening.current === null) stateAtOpening.current = state;
+    else if (state !== null && state !== stateAtOpening.current) {
+      void navigate({
+        search: tab === "overview" ? {} : { tab },
+        replace: true,
+        resetScroll: false,
+      });
+    }
+  }, [action, state, tab, navigate]);
 
   if (workspace.isLoading) {
     return (
@@ -182,144 +218,154 @@ function CaseWorkspacePage() {
     .join(" · ");
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Case Workspace"
-        className="grid-cols-1 print:hidden"
-        title={ws.patient.name}
-        subtitle={[
-          ws.leadId,
-          place || "Country not stated",
-          ws.isLost ? "Lost" : ws.stageLabel,
-        ].join(" · ")}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="outline"
-              className="border-primary/30 bg-primary/5 font-mono text-primary"
-            >
-              {ws.leadId}
-            </Badge>
-            <WhatsAppButton number={ws.patient.whatsapp ?? ws.patient.phone} />
-            {!canManage ? null : ws.quotations.length ? (
-              <Button size="sm" onClick={() => showTab("quotation")}>
-                <FileText className="mr-1.5 h-4 w-4" /> Quotations
+    <AskedActionProvider value={action}>
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Case Workspace"
+          className="grid-cols-1 print:hidden"
+          title={ws.patient.name}
+          subtitle={[
+            ws.leadId,
+            place || "Country not stated",
+            ws.isLost ? "Lost" : ws.stageLabel,
+          ].join(" · ")}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant="outline"
+                className="border-primary/30 bg-primary/5 font-mono text-primary"
+              >
+                {ws.leadId}
+              </Badge>
+              <WhatsAppButton number={ws.patient.whatsapp ?? ws.patient.phone} />
+              {!canManage ? null : ws.quotations.length ? (
+                <Button size="sm" onClick={() => showTab("quotation")}>
+                  <FileText className="mr-1.5 h-4 w-4" /> Quotations
+                </Button>
+              ) : (
+                <CreateQuotationButton caseId={ws.caseId} onOpen={openQuotation} />
+              )}
+              <Button asChild variant="outline" size="sm">
+                <Link to="/leads">
+                  <ArrowLeft className="mr-1.5 h-4 w-4" /> Leads
+                </Link>
               </Button>
-            ) : (
-              <CreateQuotationButton caseId={ws.caseId} onOpen={openQuotation} />
-            )}
-            <Button asChild variant="outline" size="sm">
-              <Link to="/leads">
-                <ArrowLeft className="mr-1.5 h-4 w-4" /> Leads
-              </Link>
-            </Button>
-          </div>
-        }
-      />
-
-      <HospitalIds ws={ws} />
-
-      <CurrentStepCard
-        ws={ws}
-        actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}
-      />
-
-      <div className="print:hidden">
-        <LifecycleTracker
-          steps={LIFECYCLE_STEPS}
-          currentIndex={lifecycleIndex(ws.workflowStage)}
-          lost={ws.isLost}
+            </div>
+          }
         />
-      </div>
 
-      <div
-        ref={tabsRef}
-        className={cn(
-          "grid scroll-mt-20 grid-cols-1 gap-6 print:block",
-          // An open quotation needs the whole width.
-          !isEditing && "xl:grid-cols-[300px_minmax(0,1fr)]",
-        )}
-      >
+        <HospitalIds ws={ws} />
+
+        <CurrentStepCard
+          ws={ws}
+          actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}
+        />
+
+        <div className="print:hidden">
+          <LifecycleTracker
+            steps={LIFECYCLE_STEPS}
+            currentIndex={lifecycleIndex(ws.workflowStage)}
+            lost={ws.isLost}
+          />
+        </div>
+
         <div
+          ref={tabsRef}
           className={cn(
-            "min-w-0",
-            isEditing ? "order-last print:hidden" : "order-last xl:order-first",
+            "grid scroll-mt-20 grid-cols-1 gap-6 print:block",
+            // An open quotation needs the whole width.
+            !isEditing && "xl:grid-cols-[300px_minmax(0,1fr)]",
           )}
         >
-          <PatientPanel ws={ws} />
-        </div>
-        <div className="min-w-0">
-          <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-            <div className="surface-card p-1.5 print:hidden">
-              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-transparent p-0">
-                <WorkspaceTab value="overview" icon={LayoutGrid} label="Overview" />
-                <WorkspaceTab
-                  value="medical"
-                  icon={Activity}
-                  label="Medical"
-                  count={ws.reports.length}
+          <div
+            className={cn(
+              "min-w-0",
+              isEditing ? "order-last print:hidden" : "order-last xl:order-first",
+            )}
+          >
+            <PatientPanel ws={ws} />
+          </div>
+          <div className="min-w-0">
+            <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+              <div className="surface-card p-1.5 print:hidden">
+                <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-transparent p-0">
+                  <WorkspaceTab value="overview" icon={LayoutGrid} label="Overview" />
+                  <WorkspaceTab
+                    value="medical"
+                    icon={Activity}
+                    label="Medical"
+                    count={ws.reports.length}
+                  />
+                  <WorkspaceTab
+                    value="conversation"
+                    icon={MessagesSquare}
+                    label="Conversation"
+                    count={ws.conversation.length}
+                  />
+                  <WorkspaceTab
+                    value="hospitals"
+                    icon={Building2}
+                    label="Hospitals"
+                    count={ws.hospitalRequests.length}
+                  />
+                  <WorkspaceTab
+                    value="quotation"
+                    icon={FileText}
+                    label="Quotation"
+                    count={ws.quotations.length}
+                  />
+                  <WorkspaceTab
+                    value="documents"
+                    icon={FolderOpen}
+                    label="Documents"
+                    count={ws.documents.length}
+                  />
+                  <WorkspaceTab value="timeline" icon={History} label="Timeline" />
+                </TabsList>
+              </div>
+              <TabsContent value="overview" className="m-0 space-y-4">
+                <LeadAssessment caseId={ws.caseId} />
+              </TabsContent>
+              <TabsContent value="medical" className="m-0 space-y-6">
+                <MedicalTab ws={ws} />
+                <CapturedFacts caseId={ws.caseId} />
+              </TabsContent>
+              <TabsContent value="conversation" className="m-0 space-y-4">
+                <ActionTarget actions={["reply"]}>
+                  <ReplyBox ws={ws} text={replyText} onText={setReplyText} />
+                </ActionTarget>
+                <Conversation ws={ws} />
+              </TabsContent>
+              <TabsContent value="hospitals" className="m-0 space-y-4">
+                <ActionTarget actions={["hospital", "remind"]}>
+                  <SendToHospitalCard
+                    caseId={ws.caseId}
+                    leadId={ws.leadId}
+                    startOpen={action === "hospital"}
+                  />
+                </ActionTarget>
+                <SimilarCases caseId={ws.caseId} />
+              </TabsContent>
+              <TabsContent value="quotation" className="m-0">
+                <QuotationTab
+                  ws={ws}
+                  openId={quotation}
+                  fill={fill}
+                  onOpen={openQuotation}
+                  onClose={() => setTab("quotation")}
                 />
-                <WorkspaceTab
-                  value="conversation"
-                  icon={MessagesSquare}
-                  label="Conversation"
-                  count={ws.conversation.length}
-                />
-                <WorkspaceTab
-                  value="hospitals"
-                  icon={Building2}
-                  label="Hospitals"
-                  count={ws.hospitalRequests.length}
-                />
-                <WorkspaceTab
-                  value="quotation"
-                  icon={FileText}
-                  label="Quotation"
-                  count={ws.quotations.length}
-                />
-                <WorkspaceTab
-                  value="documents"
-                  icon={FolderOpen}
-                  label="Documents"
-                  count={ws.documents.length}
-                />
-                <WorkspaceTab value="timeline" icon={History} label="Timeline" />
-              </TabsList>
-            </div>
-            <TabsContent value="overview" className="m-0 space-y-4">
-              <LeadAssessment caseId={ws.caseId} />
-            </TabsContent>
-            <TabsContent value="medical" className="m-0 space-y-6">
-              <MedicalTab ws={ws} />
-              <CapturedFacts caseId={ws.caseId} />
-            </TabsContent>
-            <TabsContent value="conversation" className="m-0 space-y-4">
-              <ReplyBox ws={ws} text={replyText} onText={setReplyText} />
-              <ConversationTab ws={ws} />
-            </TabsContent>
-            <TabsContent value="hospitals" className="m-0 space-y-4">
-              <SendToHospitalCard caseId={ws.caseId} leadId={ws.leadId} />
-              <SimilarCases caseId={ws.caseId} />
-            </TabsContent>
-            <TabsContent value="quotation" className="m-0">
-              <QuotationTab
-                ws={ws}
-                openId={quotation}
-                fill={fill}
-                onOpen={openQuotation}
-                onClose={() => setTab("quotation")}
-              />
-            </TabsContent>
-            <TabsContent value="documents" className="m-0">
-              <DocumentsTab ws={ws} />
-            </TabsContent>
-            <TabsContent value="timeline" className="m-0">
-              <TimelineTab ws={ws} />
-            </TabsContent>
-          </Tabs>
+              </TabsContent>
+              <TabsContent value="documents" className="m-0">
+                <DocumentsTab ws={ws} />
+              </TabsContent>
+              <TabsContent value="timeline" className="m-0">
+                <TimelineTab ws={ws} />
+              </TabsContent>
+            </Tabs>
+          </div>
         </div>
       </div>
-    </div>
+    </AskedActionProvider>
   );
 }
 
@@ -415,7 +461,9 @@ function PatientPanel({ ws }: { ws: CaseWorkspace }) {
               <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
                 Coordinator
               </div>
-              <CoordinatorPicker caseId={ws.caseId} coordinatorId={ws.coordinator?.id ?? null} />
+              <ActionTarget actions={ws.coordinator || ws.isLost ? ["assign"] : []}>
+                <CoordinatorPicker caseId={ws.caseId} coordinatorId={ws.coordinator?.id ?? null} />
+              </ActionTarget>
             </div>
             <dl className="text-xs">
               <Field label="Stage" value={ws.isLost ? "Lost" : ws.stageLabel} />
@@ -562,109 +610,6 @@ function MedicalTab({ ws }: { ws: CaseWorkspace }) {
         AI readings are internal only. Always check the original report.
       </p>
     </div>
-  );
-}
-
-const KIND_ICON: Record<WorkspaceMessage["kind"], typeof Mail> = {
-  whatsapp: MessageCircle,
-  voice: Mic,
-  email: Mail,
-  other: MessagesSquare,
-};
-const KIND_LABEL: Record<WorkspaceMessage["kind"], string> = {
-  whatsapp: "WhatsApp",
-  voice: "Voice note",
-  email: "Email",
-  other: "Message",
-};
-
-function ConversationTab({ ws }: { ws: CaseWorkspace }) {
-  const messages = ws.conversation;
-  // There is something to say yes to once the quotation is out.
-  const canMark =
-    ws.journey !== null &&
-    !ws.isLost &&
-    ["quotation_sent", "patient_decision"].includes(listedStage(ws.workflowStage));
-  if (!messages.length) return <EmptyState text="No messages yet." />;
-  return (
-    <ol className="space-y-3">
-      {messages.map((m) => {
-        const Icon = KIND_ICON[m.kind];
-        const outgoing = m.direction === "outgoing" || m.direction === "outbound";
-        return (
-          <li
-            key={m.id}
-            className={cn("surface-card p-3", outgoing && "border-primary/20 bg-primary/5")}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Icon className="h-3.5 w-3.5" />
-                {KIND_LABEL[m.kind]} · {outgoing ? "Sent" : "Received"}
-                {m.counterpart ? ` · ${m.counterpart}` : ""}
-              </span>
-              <span>{when(m.occurredAt)}</span>
-            </div>
-            {m.subject && <p className="mt-1 text-xs font-medium text-foreground">{m.subject}</p>}
-            {m.voice ? (
-              <div className="mt-1 space-y-1.5 text-sm">
-                {m.voice.english && (
-                  <p className="whitespace-pre-wrap">
-                    <span className="font-medium">English: </span>
-                    {m.voice.english}
-                  </p>
-                )}
-                {m.voice.summary && (
-                  <p className="whitespace-pre-wrap text-muted-foreground">
-                    <span className="font-medium text-foreground">Summary: </span>
-                    {m.voice.summary}
-                  </p>
-                )}
-                {m.voice.unclear && (
-                  <p className="text-xs text-warning">
-                    Unclear (listen to the audio): {m.voice.unclear}
-                  </p>
-                )}
-                {m.voice.english ? (
-                  <details className="text-xs text-muted-foreground">
-                    <summary className="cursor-pointer">Original transcript</summary>
-                    <p className="mt-1 whitespace-pre-wrap" dir="auto">
-                      {m.voice.transcript}
-                    </p>
-                  </details>
-                ) : (
-                  <p className="whitespace-pre-wrap" dir="auto">
-                    {m.voice.transcript}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <p className="mt-1 whitespace-pre-wrap text-sm" dir="auto">
-                {m.text ?? "Attachment received"}
-              </p>
-            )}
-            {m.links.length > 0 && (
-              <ul className="mt-2 space-y-1 text-xs">
-                {m.links.map((link) => (
-                  <li key={link.url}>
-                    <a
-                      className="font-medium text-primary underline underline-offset-2"
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {link.type}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {outgoing || m.kind === "email" ? null : (
-              <ConfirmMessage message={m} canMark={canMark} />
-            )}
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 

@@ -28,14 +28,23 @@ function timeAgo(iso: string | null): string {
   return `${Math.round(hours / 24)}d ago`;
 }
 
-export function SendToHospitalCard({ caseId, leadId }: { caseId: string; leadId: string }) {
+export function SendToHospitalCard({
+  caseId,
+  leadId,
+  startOpen = false,
+}: {
+  caseId: string;
+  leadId: string;
+  /** Shows the list of hospitals at once. */
+  startOpen?: boolean;
+}) {
   const refreshViews = useRefreshLeadViews();
   const fetchHospitals = useServerFn(listHospitalContacts);
   const fetchEmails = useServerFn(listLeadHospitalEmails);
   const send = useServerFn(sendLeadToHospitals);
   const remind = useServerFn(remindHospitalNow);
   const replied = useServerFn(markHospitalReplied);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [chosen, setChosen] = useState<string[]>([]);
   const [note, setNote] = useState("");
 
@@ -195,6 +204,8 @@ export function SendToHospitalCard({ caseId, leadId }: { caseId: string; leadId:
                   <Button
                     size="sm"
                     variant="outline"
+                    className="h-11 sm:h-9"
+                    data-main-action={open ? undefined : ""}
                     disabled={remindMutation.isPending}
                     onClick={() => remindMutation.mutate(e.id)}
                   >

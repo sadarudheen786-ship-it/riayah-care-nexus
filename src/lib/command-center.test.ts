@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   BRIEF_MAX_ENTRIES,
+  actionForItem,
   briefActionLines,
   entryLine,
   groupActionItems,
   indiaDayRange,
   isAfterIndiaHour,
   needsActionItems,
+  readBriefText,
   pipelineCounts,
-  quickActionsFor,
   renderDailyBrief,
   type CcCase,
 } from "./command-center";
@@ -316,6 +317,86 @@ describe("brief and page list", () => {
   });
 });
 
+describe("the brief's buttons", () => {
+  const input = (actions: ReturnType<typeof needsActionItems>) => ({
+    dateLabel: "10 March 2026",
+    actions,
+    yesterday: {
+      newLeads: 0,
+      incomingMessages: 0,
+      voiceNotes: 0,
+      reportsRead: 0,
+      hospitalEmailsSent: 0,
+      hospitalReplies: 0,
+    },
+    pipeline: [],
+    appUrl: "https://example.test",
+  });
+  const actions = needsActionItems({
+    now,
+    cases: [
+      lead({
+        caseId: "w",
+        leadId: "RC-20000001",
+        name: "\u0645\u0631\u064a\u0636 <\u062a\u062c\u0631\u064a\u0628\u064a>",
+      }),
+      lead({ caseId: "o", leadId: "RC-20000002", workflowStage: "medical_review" }),
+      lead({ caseId: "a", leadId: "RC-20000003", coordinatorId: null }),
+      lead({ caseId: "b", leadId: "RC-20000004", coordinatorId: null }),
+    ],
+    messages: [{ caseId: "w", direction: "incoming", occurredAt: "2026-03-08T00:00:00Z" }],
+    requests: [
+      {
+        caseId: "o",
+        hospitalName: "Example Hospital",
+        status: "sent",
+        sentAt: "2026-03-01T00:00:00Z",
+        repliedAt: null,
+      },
+    ],
+    reports: [],
+  });
+
+  it("gives every item one button, to its lead or its list, that changes nothing", () => {
+    const brief = renderDailyBrief(input(actions), null);
+    const links = [...brief.html.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [
+      m[2],
+      m[1],
+    ]);
+    assert.deepEqual(links, [
+      ["Reply on WhatsApp", "https://example.test/case-workspace/RC-20000001?action=reply"],
+      ["Send hospital reminder", "https://example.test/case-workspace/RC-20000002?action=remind"],
+      ["Assign coordinators", "https://example.test/leads?filter=unassigned"],
+      ["Open the Command Center", "https://example.test/command-center"],
+    ]);
+    assert.ok(!/token|key=/i.test(brief.html));
+  });
+
+  it("keeps an Arabic name in its own direction, escaped", () => {
+    const { html } = renderDailyBrief(input(actions), null);
+    assert.match(
+      html,
+      /<span dir="auto" style="unicode-bidi:isolate">\u0645\u0631\u064a\u0636 &lt;/,
+    );
+  });
+
+  it("shows the same buttons on the Command Center", () => {
+    const lines = readBriefText(renderDailyBrief(input(actions), null).text);
+    assert.deepEqual(
+      lines.flatMap((line) => ("path" in line ? [[line.label, line.path]] : [])),
+      [
+        ["Reply on WhatsApp", "/case-workspace/RC-20000001?action=reply"],
+        ["Send hospital reminder", "/case-workspace/RC-20000002?action=remind"],
+        ["Assign coordinators", "/leads?filter=unassigned"],
+      ],
+    );
+    // Only pages of this app become links.
+    assert.deepEqual(readBriefText("  Look: https://example.test/other"), [
+      { text: "  Look: https://example.test/other" },
+    ]);
+  });
+});
+
 describe("quick actions", () => {
   it("offers the step each item needs", () => {
     const items = needsActionItems({
@@ -339,14 +420,14 @@ describe("quick actions", () => {
       reports: [{ caseId: "r", createdAt: "2026-03-08T00:00:00Z" }],
     });
     const byKey = Object.fromEntries(
-      items.map((i) => [`${i.caseId}:${i.reason}`, quickActionsFor(i).map((a) => a.kind)]),
+      items.map((i) => [`${i.caseId}:${i.reason}`, actionForItem(i).label]),
     );
     assert.deepEqual(byKey, {
-      "w:patient_waiting": ["reply"],
-      "h:hospital_replied": ["hospitals"],
-      "n:new_lead_uncontacted": ["reply"],
-      "r:reports_not_sent": ["hospitals"],
-      "n:no_coordinator": ["assign"],
+      "w:patient_waiting": "Reply on WhatsApp",
+      "h:hospital_replied": "Move to Hospital plan received",
+      "n:new_lead_uncontacted": "Reply on WhatsApp",
+      "r:reports_not_sent": "Send to hospital",
+      "n:no_coordinator": "Assign coordinator",
     });
     assert.equal(items.find((i) => i.caseId === "w")?.whatsapp, "+971500000000");
     assert.equal(items.find((i) => i.caseId === "h")?.workflowStage, "medical_review");

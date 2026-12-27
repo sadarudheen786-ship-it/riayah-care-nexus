@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
+  ArrowRight,
   Bot,
   ChevronDown,
   ChevronRight,
@@ -20,15 +21,17 @@ import { Widget } from "@/components/common/Widget";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CoordinatorPicker } from "@/components/leads/LeadActions";
+import { LeadActionSheet, type SheetAction } from "@/components/leads/LeadActionSheet";
 import { useCanManageLeads } from "@/components/leads/lead-action-hooks";
 import { cn } from "@/lib/utils";
 import { getMyProfile } from "@/lib/me.functions";
 import { getCommandCenter, sendDailyBriefNow } from "@/lib/command-center.functions";
 import {
   DAY_COUNT_LABELS,
+  actionForItem,
   formatAge,
   groupActionItems,
-  quickActionsFor,
+  readBriefText,
   type ActionEntry,
   type ActionItem,
 } from "@/lib/command-center";
@@ -100,6 +103,7 @@ function CommandCenterPage() {
     },
   });
 
+  const [action, setAction] = useState<SheetAction | null>(null);
   const d = data.data;
   return (
     <div className="space-y-6">
@@ -166,9 +170,7 @@ function CommandCenterPage() {
             {!d.briefsReady ? (
               <EmptyState text="Daily briefs are saved once migration 0015 (daily_briefs) is applied." />
             ) : d.latestBrief ? (
-              <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">
-                {d.latestBrief.bodyText}
-              </p>
+              <BriefText body={d.latestBrief.bodyText} />
             ) : (
               <EmptyState text="No brief yet. The first one is written after 08:00 India time." />
             )}
@@ -184,9 +186,9 @@ function CommandCenterPage() {
               <ul className="divide-y divide-border">
                 {groupActionItems(d.actions).map((entry) =>
                   entry.kind === "item" ? (
-                    <ActionRow key={entry.key} item={entry.item} />
+                    <ActionRow key={entry.key} item={entry.item} onAction={setAction} />
                   ) : (
-                    <ActionGroupRow key={entry.key} entry={entry} />
+                    <ActionGroupRow key={entry.key} entry={entry} onAction={setAction} />
                   ),
                 )}
               </ul>
@@ -290,6 +292,7 @@ function CommandCenterPage() {
           </Widget>
         </>
       )}
+      <LeadActionSheet action={action} onClose={() => setAction(null)} />
     </div>
   );
 }
@@ -306,7 +309,13 @@ function SeverityBadge({ severity }: { severity: number }) {
 }
 
 /** Low-priority items of one kind on one line, e.g. "6 leads have no coordinator"; click to expand. */
-function ActionGroupRow({ entry }: { entry: Extract<ActionEntry, { kind: "group" }> }) {
+function ActionGroupRow({
+  entry,
+  onAction,
+}: {
+  entry: Extract<ActionEntry, { kind: "group" }>;
+  onAction: (action: SheetAction) => void;
+}) {
   const [open, setOpen] = useState(false);
   const preview = entry.items.slice(0, 6).map((i) => i.leadId);
   const oldest = entry.items.reduce((max, i) => Math.max(max, i.ageHours), 0);
@@ -344,7 +353,7 @@ function ActionGroupRow({ entry }: { entry: Extract<ActionEntry, { kind: "group"
       {open && (
         <ul className="divide-y divide-border border-t border-border bg-muted/20 pl-6">
           {entry.items.map((item) => (
-            <ActionRow key={item.key} item={item} />
+            <ActionRow key={item.key} item={item} onAction={onAction} />
           ))}
         </ul>
       )}
@@ -352,60 +361,75 @@ function ActionGroupRow({ entry }: { entry: Extract<ActionEntry, { kind: "group"
   );
 }
 
-/** The quick actions next to an item: the same server functions as the Case Workspace. */
-function QuickActions({ item }: { item: ActionItem }) {
+/** The action of an item, done right here where that is possible. */
+function QuickAction({
+  item,
+  onAction,
+}: {
+  item: ActionItem;
+  onAction: (action: SheetAction) => void;
+}) {
   const canManage = useCanManageLeads();
+  const { kind, label } = actionForItem(item);
+  if (!canManage) return null;
+  if (kind === "assign") {
+    return <CoordinatorPicker caseId={item.caseId} coordinatorId={null} compact />;
+  }
+  if (kind === "move") {
+    // The workspace shows the proof next to the button.
+    return (
+      <Button asChild size="sm" variant="outline" className="h-11 sm:h-9">
+        <Link
+          to="/case-workspace/$caseNumber"
+          params={{ caseNumber: item.leadId }}
+          search={{ action: "move" }}
+        >
+          <ArrowRight className="mr-1.5 h-4 w-4" /> {label}
+        </Link>
+      </Button>
+    );
+  }
+  const Icon = kind === "reply" ? MessageCircle : Building2;
   return (
-    <>
-      {quickActionsFor(item).map((a) => {
-        switch (a.kind) {
-          case "assign":
-            return canManage ? (
-              <CoordinatorPicker key={a.kind} caseId={item.caseId} coordinatorId={null} compact />
-            ) : null;
-          case "hospitals":
-            return (
-              <Button
-                key={a.kind}
-                asChild
-                size="sm"
-                variant="outline"
-                className="h-8 px-2.5 text-xs"
-              >
-                <Link
-                  to="/case-workspace/$caseNumber"
-                  params={{ caseNumber: item.leadId }}
-                  search={{ tab: "hospitals" }}
-                >
-                  <Building2 className="mr-1.5 h-3.5 w-3.5" /> {a.label}
-                </Link>
-              </Button>
-            );
-          case "reply":
-            return (
-              <Button
-                key={a.kind}
-                asChild
-                size="sm"
-                variant="outline"
-                className="h-8 px-2.5 text-xs"
-              >
-                <Link
-                  to="/case-workspace/$caseNumber"
-                  params={{ caseNumber: item.leadId }}
-                  search={{ tab: "conversation" }}
-                >
-                  <MessageCircle className="mr-1.5 h-3.5 w-3.5" /> {a.label}
-                </Link>
-              </Button>
-            );
-        }
-      })}
-    </>
+    <Button
+      size="sm"
+      variant="outline"
+      className="h-11 sm:h-9"
+      onClick={() => onAction({ lead: item, kind })}
+    >
+      <Icon className="mr-1.5 h-4 w-4" /> {label}
+    </Button>
   );
 }
 
-function ActionRow({ item }: { item: ActionItem }) {
+/** The saved brief, with its email buttons as buttons. */
+function BriefText({ body }: { body: string }) {
+  return (
+    <div className="text-sm leading-relaxed text-foreground">
+      {readBriefText(body).map((line, i) =>
+        "path" in line ? (
+          <div key={i} className="mb-2 ml-3 mt-1">
+            <Button asChild size="sm" variant="outline" className="h-11 sm:h-8">
+              <a href={line.path}>{line.label}</a>
+            </Button>
+          </div>
+        ) : (
+          <p key={i} className="min-h-[1lh]" dir="auto">
+            {line.text}
+          </p>
+        ),
+      )}
+    </div>
+  );
+}
+
+function ActionRow({
+  item,
+  onAction,
+}: {
+  item: ActionItem;
+  onAction: (action: SheetAction) => void;
+}) {
   return (
     <li className="flex flex-wrap items-center gap-3 px-5 py-3">
       <SeverityBadge severity={item.severity} />
@@ -424,7 +448,7 @@ function ActionRow({ item }: { item: ActionItem }) {
         {formatAge(item.ageHours)}
       </span>
       <div className="flex flex-wrap items-center gap-2">
-        <QuickActions item={item} />
+        <QuickAction item={item} onAction={onAction} />
         <Button asChild size="sm" variant="ghost" className="h-8 px-2.5 text-xs">
           <Link to="/case-workspace/$caseNumber" params={{ caseNumber: item.leadId }}>
             Open <ChevronRight className="ml-0.5 h-3.5 w-3.5" />

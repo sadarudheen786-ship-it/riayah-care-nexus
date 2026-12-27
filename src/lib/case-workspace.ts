@@ -31,18 +31,26 @@ export function lifecycleIndex(stage: string | null | undefined): number {
   return index;
 }
 
-/** Something staff can do about a lead from a list, e.g. in the Command Center. */
-export type CaseAction =
-  | { kind: "assign"; label: string }
-  | { kind: "hospitals"; label: string }
-  | { kind: "reply"; label: string };
+/**
+ * What a list or the daily brief can ask staff to do about a lead. The workspace
+ * shows the same action ready with ?action=…; it never does it by itself.
+ */
+export const LEAD_ACTIONS = ["reply", "assign", "hospital", "remind", "move"] as const;
+export type LeadActionKind = (typeof LEAD_ACTIONS)[number];
+export type LeadAction = { kind: LeadActionKind; label: string };
 
-export const assignAction = (): CaseAction => ({ kind: "assign", label: "Assign a coordinator" });
-export const hospitalsAction = (label = "Send to hospital"): CaseAction => ({
-  kind: "hospitals",
-  label,
-});
-export const replyAction = (): CaseAction => ({ kind: "reply", label: "Reply" });
+/** The action as a button, e.g. "Move to Hospital plan received". */
+export function leadAction(kind: LeadActionKind, workflowStage: string): LeadAction {
+  const next = nextStageChoice(workflowStage);
+  const labels: Record<LeadActionKind, string> = {
+    reply: "Reply on WhatsApp",
+    assign: "Assign coordinator",
+    hospital: "Send to hospital",
+    remind: "Send hospital reminder",
+    move: next ? `Move to ${stageLabel(next)}` : "Open workspace",
+  };
+  return { kind, label: labels[kind] };
+}
 
 /** The next stage staff can pick after `stage` (null at the end of the journey). */
 export function nextStageChoice(stage: string | null | undefined): WorkflowStage | null {

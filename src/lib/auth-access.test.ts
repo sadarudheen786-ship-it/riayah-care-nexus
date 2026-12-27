@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  pageAfterSignIn,
   canManageLeads,
   hasAdminRole,
   isPatientPage,
@@ -45,5 +46,36 @@ describe("application authentication access rules", () => {
     assert.equal(canManageLeads(["admin"]), true);
     assert.equal(canManageLeads(["viewer"]), false);
     assert.equal(canManageLeads([]), false);
+  });
+});
+
+describe("after signing in", () => {
+  it("opens the page that was asked for", () => {
+    for (const page of [
+      "/case-workspace/RC-TEST0001?action=reply",
+      "/leads?filter=unassigned",
+      "/command-center",
+    ]) {
+      assert.equal(pageAfterSignIn(page), page);
+    }
+  });
+
+  it("never leaves the app, and never comes back to the sign-in page", () => {
+    for (const next of [
+      undefined,
+      7,
+      "",
+      "leads",
+      "https://evil.test/",
+      "//evil.test/",
+      "/\\evil.test/",
+      "/\t/evil.test/",
+      "javascript:alert(1)",
+      "/login",
+      "/login?next=/login",
+      "/api/x",
+    ]) {
+      assert.equal(pageAfterSignIn(next), "/", String(next));
+    }
   });
 });

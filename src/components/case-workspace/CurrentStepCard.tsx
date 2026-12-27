@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { journeyStep, NEEDS_JOURNEY_MIGRATION, type StepPart } from "@/lib/case-journey";
 import { latestHospitalReply, nextStageChoice, waitingHint } from "@/lib/case-workspace";
 import type { CaseWorkspace } from "@/lib/case-workspace.functions";
+import { ActionTarget } from "./ActionTarget";
 import { ConfirmMessage } from "./ConfirmMessage";
 import { FeedbackForm } from "./FeedbackForm";
 import { HospitalIdForm } from "./HospitalIds";
@@ -82,28 +83,30 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
       </div>
 
       {next ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 px-3 py-2.5">
-          <div className="min-w-0 flex-1 basis-60 text-sm" role="status">
-            {missing.length ? (
-              <p className="flex items-start gap-2">
-                <Hourglass className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
-                <span>
-                  <strong>Waiting for:</strong> {missing.join("; ")}
-                </span>
-              </p>
-            ) : ws.journey ? (
-              <p className="flex items-start gap-2">
-                <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden />
-                <span>The proof is there. You can move to the next step.</span>
-              </p>
-            ) : (
-              <p className="text-muted-foreground">{NEEDS_JOURNEY_MIGRATION}</p>
-            )}
+        <ActionTarget actions={["move"]}>
+          <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted/50 px-3 py-2.5">
+            <div className="min-w-0 flex-1 basis-60 text-sm" role="status">
+              {missing.length ? (
+                <p className="flex items-start gap-2">
+                  <Hourglass className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden />
+                  <span>
+                    <strong>Waiting for:</strong> {missing.join("; ")}
+                  </span>
+                </p>
+              ) : ws.journey ? (
+                <p className="flex items-start gap-2">
+                  <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden />
+                  <span>The proof is there. You can move to the next step.</span>
+                </p>
+              ) : (
+                <p className="text-muted-foreground">{NEEDS_JOURNEY_MIGRATION}</p>
+              )}
+            </div>
+            {canManage ? (
+              <MoveStageButton caseId={ws.caseId} stage={next} disabled={missing.length > 0} />
+            ) : null}
           </div>
-          {canManage ? (
-            <MoveStageButton caseId={ws.caseId} stage={next} disabled={missing.length > 0} />
-          ) : null}
-        </div>
+        </ActionTarget>
       ) : null}
 
       {ws.waitingHours !== null && !has("reply") ? (
@@ -215,10 +218,10 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
           ) : null}
           {has("feedback") && ws.journey ? <FeedbackForm caseId={ws.caseId} /> : null}
           {ws.coordinator ? null : (
-            <div className="flex flex-wrap items-center gap-3">
+            <ActionTarget actions={["assign"]} className="flex flex-wrap items-center gap-3">
               <p className="text-sm font-medium text-warning">Nobody owns this lead yet.</p>
               <CoordinatorPicker caseId={ws.caseId} coordinatorId={null} compact />
-            </div>
+            </ActionTarget>
           )}
           <details
             className="border-t border-border pt-3"

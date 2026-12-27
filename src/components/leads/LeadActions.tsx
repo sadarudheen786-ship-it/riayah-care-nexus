@@ -68,7 +68,9 @@ export function CoordinatorPicker({
         disabled={mutation.isPending}
       >
         <SelectTrigger
-          className={cn(compact ? "h-8 w-[11rem] text-xs" : "h-9 min-w-[10rem] flex-1")}
+          className={cn(
+            compact ? "h-11 w-[11rem] text-sm sm:h-9 sm:text-xs" : "h-9 min-w-[10rem] flex-1",
+          )}
           aria-label="Coordinator"
         >
           <SelectValue placeholder="Assign a coordinator…" />
@@ -93,16 +95,19 @@ export function MoveStageButton({
   caseId,
   stage,
   disabled,
+  className,
 }: {
   caseId: string;
   stage: WorkflowStage;
   disabled?: boolean;
+  className?: string;
 }) {
   const moveStage = useServerFn(updateLeadStage);
   const mutation = useLeadMutation(() => moveStage({ data: { caseId, stage } }));
   return (
     <Button
       size="sm"
+      className={className}
       disabled={disabled || mutation.isPending}
       onClick={() => mutation.mutate(undefined)}
     >
@@ -117,19 +122,14 @@ export function MoveStageButton({
 }
 
 /** Reopens a lost lead at the stage it had reached. */
-export function ReopenLeadButton({
-  caseId,
-  label = "Reopen lead",
-}: {
-  caseId: string;
-  label?: string;
-}) {
+export function ReopenLeadButton({ caseId, className }: { caseId: string; className?: string }) {
   const reopen = useServerFn(reopenLead);
   const mutation = useLeadMutation(() => reopen({ data: { caseId } }));
   return (
     <Button
       size="sm"
       variant="outline"
+      className={className}
       disabled={mutation.isPending}
       onClick={() => mutation.mutate(undefined)}
     >
@@ -138,7 +138,7 @@ export function ReopenLeadButton({
       ) : (
         <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
       )}
-      {label}
+      Reopen lead
     </Button>
   );
 }

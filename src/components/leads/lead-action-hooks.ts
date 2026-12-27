@@ -28,6 +28,8 @@ const LEAD_VIEWS = [
   "command-center",
   "lead-detail",
   "lead-dashboard",
+  "lead-journeys",
+  "dashboard-overview",
   "lead-hospital-emails",
   "quotations",
 ];

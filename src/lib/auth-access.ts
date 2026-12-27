@@ -19,6 +19,18 @@ export function isPatientPage(pathname: string): boolean {
   return /^\/q\/[^/]+\/?$/.test(pathname);
 }
 
+/**
+ * Where to go after signing in: only a page of this app, never another website
+ * that someone put in the link.
+ */
+export function pageAfterSignIn(next: unknown): string {
+  if (typeof next !== "string" || !/^\/(?![/\\])/.test(next)) return "/";
+  const here = "https://app.invalid";
+  const url = URL.canParse(next, here) ? new URL(next, here) : null;
+  if (!url || url.origin !== here || !requiresPageAuthentication(url.pathname)) return "/";
+  return url.pathname + url.search + url.hash;
+}
+
 export function hasAdminRole(roles: readonly string[]): boolean {
   return roles.includes("admin");
 }

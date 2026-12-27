@@ -36,6 +36,9 @@ export const Route = createFileRoute("/")({
   component: Dashboard,
 });
 
+const CARD_LINK =
+  "block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&>*]:h-full";
+
 /** `dayKey` is a local `Date#toDateString()` value, e.g. "Fri Dec 18 2026". */
 function endOfDayIso(dayKey: string): string {
   const d = new Date(dayKey);
@@ -115,40 +118,48 @@ function Dashboard() {
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Active Leads"
-          value={num(k?.activeLeads)}
-          hint="open enquiries before confirmation"
-          icon={UserPlus}
-          tone="primary"
-        />
-        <StatCard
-          label="Active Cases"
-          value={num(k?.activeCases)}
-          hint="confirmed patients in the journey"
-          icon={Users}
-          tone="info"
-        />
-        <StatCard
-          label="Opinions Pending"
-          value={num(k?.opinionsPending)}
-          hint="awaiting a hospital reply"
-          icon={MessageSquareQuote}
-          tone="accent"
-        />
-        <StatCard
-          label="Follow-ups Due Today"
-          value={num(k?.followUpsDueToday)}
-          hint={
-            loading || !k
-              ? "overdue: —"
-              : k.followUpsOverdue > 0
-                ? `${k.followUpsOverdue.toLocaleString()} overdue`
-                : "none overdue"
-          }
-          icon={CalendarClock}
-          tone={k && k.followUpsOverdue > 0 ? "warning" : "success"}
-        />
+        <Link to="/leads" search={{ filter: "active_leads" }} className={CARD_LINK}>
+          <StatCard
+            label="Active Leads"
+            value={num(k?.activeLeads)}
+            hint="open enquiries before confirmation"
+            icon={UserPlus}
+            tone="primary"
+          />
+        </Link>
+        <Link to="/leads" search={{ filter: "active_cases" }} className={CARD_LINK}>
+          <StatCard
+            label="Active Cases"
+            value={num(k?.activeCases)}
+            hint="confirmed patients in the journey"
+            icon={Users}
+            tone="info"
+          />
+        </Link>
+        <Link to="/hospital-opinions" className={CARD_LINK}>
+          <StatCard
+            label="Opinions Pending"
+            value={num(k?.opinionsPending)}
+            hint="awaiting a hospital reply"
+            icon={MessageSquareQuote}
+            tone="accent"
+          />
+        </Link>
+        <Link to="/follow-ups" className={CARD_LINK}>
+          <StatCard
+            label="Follow-ups Due Today"
+            value={num(k?.followUpsDueToday)}
+            hint={
+              loading || !k
+                ? "overdue: —"
+                : k.followUpsOverdue > 0
+                  ? `${k.followUpsOverdue.toLocaleString()} overdue`
+                  : "none overdue"
+            }
+            icon={CalendarClock}
+            tone={k && k.followUpsOverdue > 0 ? "warning" : "success"}
+          />
+        </Link>
       </div>
 
       <div className="mt-6 grid gap-4 xl:grid-cols-3">

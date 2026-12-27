@@ -15,16 +15,21 @@ export function ReplyBox({
   ws,
   text,
   onText,
+  onSent,
 }: {
   ws: CaseWorkspace;
   text: string;
   onText: (text: string) => void;
+  onSent?: () => void;
 }) {
   const canManage = useCanManageLeads();
   const send = useServerFn(sendWhatsAppReply);
   const mutation = useLeadMutation(
     () => send({ data: { caseId: ws.caseId, text } }),
-    () => onText(""),
+    () => {
+      onText("");
+      onSent?.();
+    },
   );
   if (!canManage) return null;
   if (!ws.replyUntil) {
@@ -65,7 +70,12 @@ export function ReplyBox({
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">You can reply from here until {until}.</p>
-        <Button type="submit" size="sm" disabled={!text.trim() || mutation.isPending}>
+        <Button
+          type="submit"
+          size="sm"
+          className="h-11 px-5 sm:h-9"
+          disabled={!text.trim() || mutation.isPending}
+        >
           {mutation.isPending ? (
             <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
           ) : (
