@@ -1,4 +1,4 @@
-import type { Bilingual } from "@/lib/quotation";
+import type { Bilingual, Quotation } from "@/lib/quotation";
 
 /** The fixed wording of the quotation, in English and Arabic. */
 
@@ -6,7 +6,6 @@ export const LABELS = {
   title: { en: "Treatment quotation", ar: "عرض سعر العلاج" },
   sample: { en: "Sample", ar: "نموذج" },
   quotationNumber: { en: "Quotation no.", ar: "رقم العرض" },
-  date: { en: "Date", ar: "التاريخ" },
   validUntil: { en: "Valid until", ar: "صالح حتى" },
   exchangeRate: { en: "Exchange rate", ar: "سعر الصرف" },
   patient: { en: "Patient", ar: "المريض" },
@@ -20,6 +19,14 @@ export const LABELS = {
   treatmentCost: { en: "Treatment cost", ar: "تكلفة العلاج" },
   fixedPackage: { en: "Fixed package", ar: "باقة ثابتة" },
   afterEvaluation: { en: "Final cost after evaluation", ar: "التكلفة النهائية بعد التقييم" },
+  preparedBy: { en: "Prepared for you by", ar: "أعدّه لك" },
+  planAndCost: { en: "Your plan and cost", ar: "خطتك والتكلفة" },
+  inHospital: { en: "in hospital", ar: "في المستشفى" },
+  inIndia: { en: "in India", ar: "في الهند" },
+  extraStay: { en: "Extra stay", ar: "الإقامة الإضافية" },
+  paymentPolicy: { en: "Deposit and payment", ar: "العربون والدفع" },
+  fullDetails: { en: "Full details", ar: "التفاصيل الكاملة" },
+  confirmOnWhatsapp: { en: "Confirm on WhatsApp", ar: "أكّد عبر واتساب" },
   about: { en: "About the hospital", ar: "عن المستشفى" },
   centresOfExcellence: { en: "Centres of excellence", ar: "مراكز التميز" },
   yourDoctor: { en: "Your doctor", ar: "طبيبك المعالج" },
@@ -39,7 +46,6 @@ export const LABELS = {
   instagram: { en: "Instagram", ar: "إنستغرام" },
   facebook: { en: "Facebook", ar: "فيسبوك" },
   googleBusiness: { en: "Google reviews", ar: "تقييمات Google" },
-  linkMissing: { en: "Link to be added", ar: "سيُضاف الرابط" },
   contact: { en: "Contact us", ar: "تواصل معنا" },
   whatsapp: { en: "WhatsApp", ar: "واتساب" },
   email: { en: "Email", ar: "البريد الإلكتروني" },
@@ -51,14 +57,44 @@ export const DISCLAIMER: Bilingual = {
   ar: "التقديرات مقدمة من المستشفى وقد تتغير بعد التقييم السريري.",
 };
 
-export const SERVICES: Bilingual[] = [
-  { en: "Arabic-speaking coordinator", ar: "منسق يتحدث العربية" },
-  { en: "Hospital appointments", ar: "حجز مواعيد المستشفى" },
-  { en: "Airport pickup", ar: "الاستقبال من المطار" },
-  { en: "Visa invitation letter", ar: "خطاب دعوة للتأشيرة" },
-  { en: "Accommodation help", ar: "المساعدة في ترتيب السكن" },
-  { en: "Interpreter", ar: "مترجم" },
-  { en: "Follow-up after return", ar: "المتابعة بعد العودة" },
+/** Under the hospitals on the cover. */
+export const ESTIMATES_NOTE: Bilingual = {
+  en: "Estimates from the hospitals; may change after clinical evaluation.",
+  ar: "تقديرات من المستشفيات، وقد تتغير بعد التقييم السريري.",
+};
+
+export function greeting(name: Bilingual): Bilingual {
+  return {
+    en: `Hello ${name.en}, here are your treatment options.`,
+    ar: `مرحبًا ${name.ar}، إليك خيارات علاجك.`,
+  };
+}
+
+/** The message a patient sends with the button of the phone version. */
+export function confirmMessage({ number, hospitals, primaryLanguage }: Quotation): string {
+  const isChoice = hospitals.length > 1;
+  return primaryLanguage === "ar"
+    ? `مرحبًا، أود تأكيد عرض السعر رقم ${number}.${isChoice ? "\nالمستشفى الذي اخترته: " : ""}`
+    : `Hello, I would like to confirm quotation ${number}.${isChoice ? "\nMy chosen hospital: " : ""}`;
+}
+
+export type ServiceIcon =
+  | "coordinator"
+  | "appointments"
+  | "airport"
+  | "visa"
+  | "accommodation"
+  | "interpreter"
+  | "followUp";
+
+export const SERVICES: { icon: ServiceIcon; text: Bilingual }[] = [
+  { icon: "coordinator", text: { en: "Arabic-speaking coordinator", ar: "منسق يتحدث العربية" } },
+  { icon: "appointments", text: { en: "Hospital appointments", ar: "حجز مواعيد المستشفى" } },
+  { icon: "airport", text: { en: "Airport pickup", ar: "الاستقبال من المطار" } },
+  { icon: "visa", text: { en: "Visa invitation letter", ar: "خطاب دعوة للتأشيرة" } },
+  { icon: "accommodation", text: { en: "Accommodation help", ar: "المساعدة في ترتيب السكن" } },
+  { icon: "interpreter", text: { en: "Interpreter", ar: "مترجم" } },
+  { icon: "followUp", text: { en: "Follow-up after return", ar: "المتابعة بعد العودة" } },
 ];
 
 /** Titles of the hospitals on the cover, in order. */

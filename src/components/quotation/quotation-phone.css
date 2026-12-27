@@ -1,0 +1,398 @@
+/*
+ * The patient quotation on a phone: one column of the same parts as the A4
+ * document (quotation.css), with larger text and a WhatsApp button that stays
+ * in view. The button is sticky and not fixed, so it never covers the last lines.
+ */
+.qd-phone {
+  max-width: 30rem;
+  margin-inline: auto;
+  background: #fff;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  box-shadow: 0 0 2rem rgb(10 70 64 / 10%);
+}
+
+.qd-phone .qd-support {
+  font-size: 0.9em;
+}
+
+.qd-phone .qd-support.qd-ar {
+  font-size: 0.98em;
+}
+
+.qd-phone-head {
+  padding: 1rem 1.25rem 0.75rem;
+  border-top: 0.375rem solid var(--qd-deep);
+  border-bottom: 1px solid var(--qd-gold);
+}
+
+.qd-phone-head img {
+  width: 13rem;
+  height: auto;
+  margin-inline: auto;
+}
+
+.qd-phone-head p {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.5rem;
+  color: var(--qd-muted);
+  font-size: 0.875rem;
+}
+
+.qd-phone .qd-sample {
+  font-size: 0.875rem;
+}
+
+.qd-phone-body {
+  display: grid;
+  gap: 1.75rem;
+  padding: 1.25rem 1.25rem 2rem;
+}
+
+.qd-phone-body > *,
+.qd-more > * {
+  min-width: 0;
+}
+
+/* ---------- both languages under each other ---------- */
+
+.qd-phone .qd-sides {
+  display: block;
+}
+
+.qd-phone .qd-sides > span {
+  display: block;
+}
+
+.qd-phone[dir="rtl"] .qd-sides > span {
+  text-align: right;
+}
+
+.qd-phone[dir="ltr"] .qd-sides > span {
+  text-align: left;
+}
+
+.qd-phone .qd-prose .qd-support {
+  margin-top: 0.4em;
+}
+
+.qd-phone .qd-title {
+  margin: 0;
+  font-size: 1.65rem;
+}
+
+.qd-phone .qd-title .qd-inline {
+  display: block;
+}
+
+.qd-phone .qd-title .qd-inline > span {
+  display: block;
+  padding: 0;
+}
+
+.qd-phone .qd-title .qd-lead::after {
+  content: none;
+}
+
+.qd-phone .qd-heading {
+  margin-bottom: 0.4em;
+  padding-bottom: 0.2em;
+  border-bottom: 1px solid var(--qd-gold);
+}
+
+.qd-phone .qd-heading .qd-sides::before {
+  content: none;
+}
+
+.qd-phone .qd-form {
+  border-top: 0;
+}
+
+.qd-phone .qd-row dd > span {
+  display: block;
+}
+
+.qd-phone[dir="rtl"] :is(.qd-row > *, .qd-row dd > span) {
+  text-align: right;
+}
+
+.qd-phone[dir="ltr"] :is(.qd-row > *, .qd-row dd > span) {
+  text-align: left;
+}
+
+/* The heading of a row is read once, in the leading language and small beside it. */
+.qd-phone .qd-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.7em;
+  padding: 0.6em 0;
+}
+
+.qd-phone .qd-row > dt:first-child {
+  grid-area: 1 / 1;
+}
+
+.qd-phone .qd-row > dt:not(:first-child) {
+  grid-area: 1 / 2;
+}
+
+.qd-phone .qd-row > dd {
+  grid-area: 2 / 1 / 3 / 3;
+}
+
+.qd-phone .qd-row > dd:last-child:not(:nth-child(3)) {
+  grid-area: 3 / 1 / 4 / 3;
+}
+
+.qd-phone[dir="rtl"] .qd-price-row dd > span {
+  text-align: right;
+}
+
+.qd-phone[dir="ltr"] .qd-price-row dd > span {
+  text-align: left;
+}
+
+.qd-phone .qd-price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6em;
+}
+
+.qd-phone .qd-price-usd {
+  margin: 0;
+}
+
+.qd-phone .qd-card-price .qd-price {
+  justify-content: center;
+}
+
+.qd-phone .qd-row.qd-total {
+  padding-inline: 0.75rem;
+}
+
+.qd-phone .qd-coverage {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+}
+
+.qd-phone .qd-coverage li,
+.qd-phone .qd-row dt {
+  font-size: 1em;
+}
+
+.qd-phone .qd-lines li {
+  padding: 0.5em 0;
+}
+
+/* ---------- cover ---------- */
+
+.qd-phone .qd-note {
+  align-items: start;
+  padding: 1rem;
+}
+
+.qd-phone .qd-avatar {
+  width: 4rem;
+  height: 4rem;
+}
+
+.qd-phone .qd-note-text {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.qd-phone .qd-greeting {
+  font-size: 1em;
+}
+
+.qd-phone .qd-note-whatsapp {
+  flex-wrap: wrap;
+  min-height: 2.75rem;
+}
+
+.qd-phone .qd-note-whatsapp .qd-support {
+  display: none;
+}
+
+.qd-phone .qd-facts {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.qd-phone .qd-facts > div {
+  padding: 0.7rem 0;
+}
+
+.qd-phone .qd-facts > div + div {
+  border-top: 1px solid var(--qd-line);
+  border-inline-start: 0;
+}
+
+.qd-phone .qd-cards {
+  grid-auto-flow: row;
+  grid-template-rows: none;
+  gap: 1.25rem;
+}
+
+.qd-phone .qd-card,
+.qd-phone .qd-cards[data-count="1"] .qd-card {
+  display: block;
+}
+
+.qd-phone .qd-cards[data-count] .qd-card-photo .qd-photo {
+  height: 11rem;
+  min-height: 0;
+  border-width: 0 0 1px;
+}
+
+.qd-phone .qd-photo small {
+  font-size: 0.75rem;
+}
+
+.qd-phone .qd-cards[data-count] {
+  gap: 1.25rem;
+  font-size: 1em;
+}
+
+.qd-phone .qd-cards[data-count] .qd-card > :not(.qd-card-photo) {
+  padding: 0.75em 1em;
+}
+
+.qd-phone .qd-card h2 {
+  font-size: 1.3rem;
+}
+
+.qd-phone .qd-cards .qd-card-price > .qd-price .qd-price-local {
+  font-size: 2rem;
+}
+
+.qd-phone .qd-card-label,
+.qd-phone .qd-chip {
+  font-size: 0.94em;
+}
+
+.qd-phone .qd-cards .qd-card-stay {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ---------- details of each hospital ---------- */
+
+.qd-more {
+  border: 1px solid var(--qd-gold);
+}
+
+.qd-more > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1rem;
+  background: var(--qd-cream);
+  color: var(--qd-deep);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.qd-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.qd-more > summary svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--qd-gold-text);
+}
+
+.qd-more[open] > summary svg {
+  rotate: 180deg;
+}
+
+.qd-more > section {
+  padding: 1.25rem 1rem 0;
+}
+
+.qd-more > section:last-child {
+  padding-bottom: 1.25rem;
+}
+
+/* ---------- services and contact ---------- */
+
+.qd-phone .qd-services {
+  gap: 0 1rem;
+}
+
+.qd-phone .qd-services li {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.9rem 0;
+}
+
+.qd-phone .qd-contact {
+  display: block;
+}
+
+.qd-phone .qd-contact li {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--qd-line);
+  text-align: start;
+}
+
+.qd-phone .qd-contact a {
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 0.4rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.qd-phone-disclaimer {
+  font-size: 1rem;
+}
+
+.qd-confirm {
+  position: sticky;
+  bottom: 0;
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--qd-gold);
+  background: #fff;
+}
+
+.qd-confirm a {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.4rem 1rem;
+  background: var(--qd-deep);
+  color: #fff;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.qd-confirm a:active {
+  background: #07332e;
+}
+
+.qd-phone :is(a, summary):focus-visible {
+  outline: 3px solid var(--qd-gold);
+  outline-offset: 2px;
+}
+
+.qd-confirm .qd-support {
+  color: #e2c17c;
+}
+
+.qd[dir] .qd-confirm .qd-stacked > span {
+  text-align: center;
+}
+
+.qd-confirm svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}

@@ -37,6 +37,7 @@ import { Route as QuotationsIndexRouteImport } from './routes/quotations.index'
 import { Route as QuotationsQuotationIdRouteImport } from './routes/quotations.$quotationId'
 import { Route as QuotationsPreviewRouteImport } from './routes/quotations.preview'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
+import { Route as QuotationsPreviewMobileRouteImport } from './routes/quotations.preview_.mobile'
 import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
 import { Route as ApiPublicIntakeLeadRouteImport } from './routes/api/public/intake/lead'
 import { Route as ApiPublicIntakeN8nLeadRouteImport } from './routes/api/public/intake/n8n-lead'
@@ -184,6 +185,11 @@ const ApiIntakeLeadRoute = ApiIntakeLeadRouteImport.update({
   path: '/api/intake/lead',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuotationsPreviewMobileRoute = QuotationsPreviewMobileRouteImport.update({
+  id: '/quotations/preview_/mobile',
+  path: '/quotations/preview/mobile',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsHospitalsHospitalIdRoute =
   SettingsHospitalsHospitalIdRouteImport.update({
     id: '/settings_/hospitals/$hospitalId',
@@ -246,6 +252,7 @@ export interface FileRoutesByFullPath {
   '/quotations/preview': typeof QuotationsPreviewRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
+  '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
@@ -282,6 +289,7 @@ export interface FileRoutesByTo {
   '/quotations/preview': typeof QuotationsPreviewRoute
   '/quotations': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
+  '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
@@ -319,6 +327,7 @@ export interface FileRoutesById {
   '/quotations/preview': typeof QuotationsPreviewRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
+  '/quotations/preview_/mobile': typeof QuotationsPreviewMobileRoute
   '/settings_/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
@@ -357,6 +366,7 @@ export interface FileRouteTypes {
     | '/quotations/preview'
     | '/quotations/'
     | '/api/intake/lead'
+    | '/quotations/preview/mobile'
     | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
@@ -393,6 +403,7 @@ export interface FileRouteTypes {
     | '/quotations/preview'
     | '/quotations'
     | '/api/intake/lead'
+    | '/quotations/preview/mobile'
     | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
@@ -429,6 +440,7 @@ export interface FileRouteTypes {
     | '/quotations/preview'
     | '/quotations/'
     | '/api/intake/lead'
+    | '/quotations/preview_/mobile'
     | '/settings_/hospitals/$hospitalId'
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
@@ -466,6 +478,7 @@ export interface RootRouteChildren {
   QuotationsPreviewRoute: typeof QuotationsPreviewRoute
   QuotationsIndexRoute: typeof QuotationsIndexRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
+  QuotationsPreviewMobileRoute: typeof QuotationsPreviewMobileRoute
   SettingsHospitalsHospitalIdRoute: typeof SettingsHospitalsHospitalIdRoute
   ApiPublicIntakeLeadRoute: typeof ApiPublicIntakeLeadRoute
   ApiPublicIntakeN8nLeadRoute: typeof ApiPublicIntakeN8nLeadRoute
@@ -672,6 +685,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiIntakeLeadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quotations/preview_/mobile': {
+      id: '/quotations/preview_/mobile'
+      path: '/quotations/preview/mobile'
+      fullPath: '/quotations/preview/mobile'
+      preLoaderRoute: typeof QuotationsPreviewMobileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings_/hospitals/$hospitalId': {
       id: '/settings_/hospitals/$hospitalId'
       path: '/settings/hospitals/$hospitalId'
@@ -746,6 +766,7 @@ const rootRouteChildren: RootRouteChildren = {
   QuotationsPreviewRoute: QuotationsPreviewRoute,
   QuotationsIndexRoute: QuotationsIndexRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
+  QuotationsPreviewMobileRoute: QuotationsPreviewMobileRoute,
   SettingsHospitalsHospitalIdRoute: SettingsHospitalsHospitalIdRoute,
   ApiPublicIntakeLeadRoute: ApiPublicIntakeLeadRoute,
   ApiPublicIntakeN8nLeadRoute: ApiPublicIntakeN8nLeadRoute,

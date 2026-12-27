@@ -1,8 +1,9 @@
 /*
- * The patient quotation, styled as an official document: gold double frame,
- * English on the left and Arabic on the right. Sizes are in mm and pt because it
- * is an A4 document: the screen shows the same pages that are printed. Its
- * colours are fixed (no dark mode) and come from the RiayahCare logo.
+ * The patient quotation, styled as an official document: gold double frame, the
+ * leading language at the start of the line and the other one at its end. Pages
+ * are in mm and pt because they are A4: the screen shows what is printed. The
+ * parts inside use em, so the phone version (quotation-phone.css) can enlarge
+ * them. Colours are fixed (no dark mode) and come from the RiayahCare logo.
  */
 .qd {
   --qd-deep: #0a4640;
@@ -25,8 +26,11 @@
 
 .qd-ar {
   font-family: "Noto Naskh Arabic", Tahoma, serif;
-  font-size: 1.05em;
   line-height: 1.55;
+}
+
+.qd svg {
+  flex: none;
 }
 
 /* ---------- pages ---------- */
@@ -87,7 +91,7 @@
 }
 
 .qd-page-head[data-cover] img {
-  height: 25mm;
+  height: 21mm;
 }
 
 .qd-number {
@@ -95,16 +99,22 @@
   font-size: 8.8pt;
 }
 
-.qd-number > span {
-  display: block;
+.qd-number > .qd-inline {
+  display: flex;
 }
 
 .qd-page-head[data-cover] .qd-number {
   font-weight: 600;
 }
 
-.qd-page-head[data-cover] .qd-number > span {
+.qd-page-head[data-cover] .qd-number > .qd-inline {
   font-weight: 400;
+}
+
+.qd-running-name {
+  display: block;
+  font-family: "Lora", "Noto Naskh Arabic", serif;
+  line-height: 1.35;
 }
 
 .qd-sample {
@@ -130,10 +140,15 @@
   font-size: 7.6pt;
 }
 
-.qd-page-foot p {
+.qd-page-foot > * {
   display: flex;
   justify-content: space-between;
   gap: 6mm;
+}
+
+/* Between "Page 1 of 8" and the same in Arabic, so the numbers do not run together. */
+.qd-page-count > :first-child::after {
+  content: " ·";
 }
 
 /* The hidden copy the block heights are read from. */
@@ -152,20 +167,45 @@
 
 /* ---------- bilingual text ---------- */
 
+.qd-lead.qd-ar {
+  font-size: 1.12em;
+}
+
+.qd-support {
+  color: var(--qd-muted);
+  font-size: 0.88em;
+}
+
+.qd-support.qd-ar {
+  font-size: 0.98em;
+}
+
 .qd-stacked,
 .qd-stacked > span {
   display: block;
 }
 
-/* Arabic always starts at the right edge of its box. */
-.qd-stacked > .qd-ar {
+/* Both languages start at the edge where the leading one starts. */
+.qd[dir="rtl"] .qd-stacked > span {
   text-align: right;
+}
+
+.qd[dir="ltr"] .qd-stacked > span {
+  text-align: left;
 }
 
 .qd-sides {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   gap: 9mm;
+}
+
+.qd-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.7em;
 }
 
 .qd-prose > span {
@@ -188,28 +228,54 @@
   font-weight: 700;
 }
 
-.qd-title {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-bottom: 2.5mm;
-  font-size: 18pt;
-  line-height: 1.3;
+.qd :is(h1, h2, h3) .qd-lead.qd-ar {
+  font-size: 1.2em;
 }
 
-.qd-title > .qd-ar {
-  margin-left: 6mm;
-  padding-left: 6mm;
-  border-left: 0.3mm solid var(--qd-gold);
+.qd :is(h1, h2, h3) .qd-support {
+  font-size: 0.78em;
+  font-weight: 500;
+}
+
+.qd-title {
+  margin-bottom: 0.4em;
+  font-size: 1.9em;
   line-height: 1.3;
+  text-align: center;
+}
+
+.qd-title .qd-inline {
+  justify-content: center;
+  align-items: center;
+  gap: 0 0.8em;
+}
+
+.qd-title .qd-ar {
+  line-height: 1.35;
+}
+
+.qd-title .qd-support {
+  padding-inline: 0.8em;
+}
+
+.qd-title .qd-lead {
+  position: relative;
+}
+
+.qd-title .qd-lead::after {
+  position: absolute;
+  inset-block: 15%;
+  inset-inline-end: -0.7em;
+  border-left: 0.3mm solid var(--qd-gold);
+  content: "";
 }
 
 .qd-heading {
-  margin-bottom: 0.8mm;
-  font-size: 11.5pt;
+  margin-bottom: 0.15em;
+  font-size: 1.18em;
 }
 
-/* A gold line joins the English and the Arabic heading. */
+/* A gold line joins the two headings. */
 .qd-heading .qd-sides {
   align-items: center;
   gap: 5mm;
@@ -222,51 +288,75 @@
   content: "";
 }
 
-.qd-heading .qd-ar {
+.qd-heading .qd-support {
   order: 2;
 }
 
-/* ---------- form rows ---------- */
+/* ---------- rows of details ---------- */
 
 .qd-form {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-
-.qd-label-col {
-  width: 31mm;
-}
-
-.qd-form :is(th, td) {
-  padding: 0.85mm 2mm;
-  border-bottom: 0.2mm solid var(--qd-line);
-  text-align: left;
-  vertical-align: baseline;
-}
-
-.qd-form th {
-  color: var(--qd-gold-text);
-  font-size: 9pt;
-  font-weight: 400;
-}
-
-.qd-form td {
-  font-weight: 500;
-}
-
-.qd-form td:nth-child(3),
-.qd-form th:last-child {
-  text-align: right;
-}
-
-.qd-title + .qd-form {
   border-top: 0.2mm solid var(--qd-line);
 }
 
-.qd-form strong,
+/* Label and value in the leading language, then value and label in the other. */
+.qd-row {
+  display: grid;
+  grid-template-columns: 31mm 1fr 1fr 31mm;
+  align-items: baseline;
+  gap: 0 4mm;
+  padding: 0.35em 2mm;
+  border-bottom: 0.2mm solid var(--qd-line);
+}
+
+.qd-row > * {
+  grid-row: 1;
+}
+
+.qd-row > :nth-child(3) {
+  grid-column: 4;
+}
+
+.qd-row > :nth-child(4) {
+  grid-column: 3;
+}
+
+.qd-row > :nth-child(n + 3) {
+  text-align: end;
+}
+
+.qd-row dt,
+.qd-row dt .qd-support {
+  color: var(--qd-gold-text);
+}
+
+.qd-row dt {
+  font-size: 0.94em;
+}
+
+.qd-row dd {
+  font-weight: 500;
+}
+
+/* Each language starts at its own side of its column. */
+.qd-row dd > span {
+  display: block;
+  text-align: start;
+}
+
+.qd-row dd .qd-support {
+  font-weight: 400;
+}
+
+.qd-row.qd-price-row dd > span {
+  text-align: center;
+}
+
+.qd-row strong,
 .qd-second-line {
   display: block;
+}
+
+.qd-row strong {
   font-weight: 600;
 }
 
@@ -275,99 +365,362 @@
   font-weight: 400;
 }
 
-/* ---------- cover ---------- */
-
-.qd-option {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6mm;
-  padding: 1mm 2mm;
-  background: var(--qd-deep);
-  font-size: 11.5pt;
+.qd-row.qd-price-row {
+  align-items: center;
 }
 
-.qd h2.qd-option {
-  color: #fff;
+.qd-price-row > :nth-child(2) {
+  grid-column: 4;
+  text-align: end;
 }
 
-.qd-option > .qd-ar {
-  text-align: right;
+.qd-price-row > :nth-child(3) {
+  grid-column: 2 / 4;
+  text-align: center;
 }
 
-.qd-option-number {
-  margin-inline-end: 2mm;
-  color: #e2c17c;
+.qd-total {
+  border-block: 0.3mm solid var(--qd-gold);
+  margin-top: -0.2mm;
+  background: var(--qd-cream);
+}
+
+.qd-total dt,
+.qd-total dt .qd-support {
+  color: var(--qd-deep);
+  font-weight: 600;
 }
 
 /* ---------- prices ---------- */
 
-.qd-form .qd-price-row :is(th, td) {
-  vertical-align: middle;
-}
-
-.qd-form .qd-price-row td {
-  text-align: center;
+.qd-price-usd {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .qd-price-local {
   color: var(--qd-deep);
-  font-size: 12pt;
+  font-size: 1.2em;
   font-weight: 600;
 }
 
 .qd-price-usd {
-  margin-left: 3mm;
+  margin-inline-start: 0.6em;
   color: var(--qd-muted);
-  font-size: 9pt;
+  font-size: 0.94em;
   font-weight: 400;
 }
 
-.qd-form .qd-total :is(th, td) {
-  padding-block: 1.4mm;
-  border-block: 0.3mm solid var(--qd-gold);
-  background: var(--qd-cream);
-}
-
-.qd-form .qd-total th {
-  color: var(--qd-deep);
-  font-weight: 600;
-}
-
 .qd-total .qd-price-local {
-  font-size: 15pt;
-}
-
-.qd-inline-label {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 3mm;
+  font-size: 1.5em;
 }
 
 .qd-fixed {
-  margin-left: 5mm;
+  margin-inline-start: 1em;
   color: var(--qd-gold-text);
-  font-size: 9pt;
 }
 
 .qd-after-evaluation {
-  gap: 5mm;
   color: var(--qd-deep);
-  font-size: 11pt;
   font-weight: 600;
+}
+
+.qd-price-row .qd-after-evaluation {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1em;
+}
+
+/* ---------- cover ---------- */
+
+.qd-note {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 1em;
+  padding: 0.5em 1em;
+  border: 0.25mm solid var(--qd-line);
+  background: var(--qd-cream);
+}
+
+.qd-avatar {
+  display: grid;
+  place-items: center;
+  width: 4.6em;
+  height: 4.6em;
+  border: 0.4mm solid var(--qd-gold);
+  border-radius: 50%;
+  background: #e3f0ec;
+  color: #4f9384;
+  overflow: hidden;
+}
+
+.qd-avatar svg {
+  width: 2.5em;
+  height: 2.5em;
+}
+
+.qd-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.qd-note .qd-sides {
+  gap: 4mm;
+}
+
+.qd-greeting {
+  font-size: 0.94em;
+}
+
+.qd-greeting .qd-lead {
+  color: var(--qd-deep);
+  font-weight: 600;
+}
+
+.qd-note-whatsapp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  color: var(--qd-deep);
+  font-weight: 600;
+}
+
+.qd-note-whatsapp svg {
+  width: 1.2em;
+  height: 1.2em;
+  color: var(--qd-gold-text);
+}
+
+.qd-note-whatsapp bdi {
+  text-decoration: underline;
+  text-decoration-color: var(--qd-gold);
+  text-underline-offset: 0.25em;
+}
+
+.qd-facts {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 0.8fr;
+  border-block: 0.25mm solid var(--qd-gold);
+}
+
+.qd-facts > div {
+  padding: 0.5em 1em;
+}
+
+.qd-facts > div + div {
+  border-inline-start: 0.2mm solid var(--qd-line);
+}
+
+.qd-facts dt,
+.qd-facts dt .qd-support {
+  color: var(--qd-gold-text);
+}
+
+.qd-facts dt {
+  font-size: 0.92em;
+}
+
+.qd-facts dd .qd-lead {
+  font-weight: 600;
+}
+
+/* The rows of all cards line up, so names, prices and stays compare across. */
+.qd-cards {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-template-rows: auto auto auto auto auto;
+  gap: 0 4mm;
+}
+
+.qd-card {
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  border: 0.3mm solid var(--qd-gold);
+  background: #fff;
+}
+
+.qd-card > :not(.qd-card-photo) {
+  padding: 0.75em 1em;
+}
+
+.qd-card-photo {
+  position: relative;
+}
+
+.qd-card-photo .qd-photo {
+  height: 29mm;
+  padding: 0;
+  border-width: 0 0 0.3mm;
+}
+
+.qd-option {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  padding: 0.15em 0.8em;
+  background: var(--qd-deep);
+  color: #fff;
+  font-weight: 600;
+}
+
+.qd-option .qd-support {
+  color: #e2c17c;
+}
+
+.qd-card h2 {
+  font-size: 1.15em;
+  line-height: 1.3;
+}
+
+.qd-card h2 .qd-ar {
+  line-height: 1.45;
+}
+
+.qd-card-doctor {
+  border-top: 0.2mm solid var(--qd-line);
+}
+
+.qd-doctor-name .qd-lead {
+  font-weight: 600;
+}
+
+.qd-card > .qd-card-price {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding-block: 1em;
+  border-block: 0.3mm solid var(--qd-gold);
+  background: var(--qd-cream);
+  text-align: center;
+}
+
+.qd-card-label,
+.qd-card-label .qd-support {
+  color: var(--qd-gold-text);
+}
+
+.qd-card-label {
+  justify-content: center;
+  font-size: 0.94em;
+}
+
+.qd-card-price > .qd-price :is(.qd-price-local, .qd-price-usd) {
+  display: block;
+  margin: 0;
+}
+
+.qd-card-price > .qd-price .qd-price-local {
+  font-size: 1.95em;
+  line-height: 1.3;
+}
+
+.qd-cards[data-count="3"] .qd-card-price > .qd-price .qd-price-local {
+  font-size: 1.5em;
+}
+
+.qd-card-price > .qd-price .qd-price-usd {
+  font-size: 1em;
+}
+
+.qd-card-price > .qd-after-evaluation {
+  font-size: 1.25em;
+  line-height: 1.4;
+}
+
+.qd .qd-card-price > .qd-after-evaluation > span {
+  text-align: center;
+}
+
+.qd-card-evaluation {
+  margin-top: 0.5em;
+}
+
+.qd-card-evaluation .qd-price {
+  display: block;
+}
+
+.qd-card-stay {
+  display: grid;
+  align-content: start;
+  gap: 0.6em;
+}
+
+.qd-card-stay li {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+}
+
+.qd-card-stay svg {
+  width: 1.7em;
+  height: 1.7em;
+  color: var(--qd-gold-text);
+  stroke-width: 1.5;
+}
+
+.qd-card-stay .qd-lead {
+  font-weight: 500;
+}
+
+.qd-estimates {
+  gap: 4mm;
+  margin-top: 0.6em;
+  font-size: 0.94em;
+}
+
+/* Three hospitals: narrower cards, so tighter ones to stay on the cover. */
+.qd-cards[data-count="3"] {
+  gap: 0 3mm;
+  font-size: 0.94em;
+}
+
+.qd-cards[data-count="3"] .qd-card > :not(.qd-card-photo) {
+  padding: 0.5em 0.8em;
+}
+
+.qd-cards[data-count="3"] .qd-photo {
+  height: 23mm;
+}
+
+/* One hospital: a wide card with the photo beside the text. */
+.qd-cards[data-count="1"] .qd-card {
+  grid-template-columns: 1fr 1fr;
+}
+
+.qd-cards[data-count="1"] .qd-card-photo {
+  grid-row: 1 / 3;
+}
+
+.qd-cards[data-count="1"] .qd-card-photo .qd-photo {
+  height: 100%;
+  min-height: 52mm;
+  border-width: 0;
+}
+
+.qd-cards[data-count="1"] :is(.qd-card-price, .qd-card-stay) {
+  grid-column: 1 / -1;
+}
+
+.qd-cards[data-count="1"] .qd-card-stay {
+  grid-template-columns: 1fr 1fr;
 }
 
 /* ---------- hospital ---------- */
 
 .qd-hospital-intro {
   display: grid;
-  grid-template-columns: 62mm 1fr;
+  grid-template-columns: 58mm 1fr;
   gap: 7mm;
   align-items: center;
 }
 
 .qd-hospital-intro h2 {
-  font-size: 14.5pt;
+  font-size: 1.45em;
   line-height: 1.3;
 }
 
@@ -378,9 +731,10 @@
 .qd-photo {
   position: relative;
   display: block;
-  height: 30mm;
+  height: 28mm;
   padding: 1mm;
-  border: 0.3mm solid var(--qd-gold);
+  border: 0 solid var(--qd-gold);
+  border-width: 0.3mm;
 }
 
 .qd-photo > img,
@@ -393,7 +747,7 @@
 
 .qd-photo small {
   position: absolute;
-  right: 2mm;
+  inset-inline-end: 2mm;
   bottom: 2mm;
   padding: 0 1.5mm;
   background: rgb(255 255 255 / 92%);
@@ -404,15 +758,15 @@
 .qd-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5mm;
-  margin-top: 1mm;
+  gap: 0.4em;
+  margin-top: 0.3em;
 }
 
 .qd-chip {
-  padding: 0 2mm;
+  padding: 0 0.6em;
   border: 0.25mm solid var(--qd-gold-text);
   color: var(--qd-gold-text);
-  font-size: 8pt;
+  font-size: 0.84em;
   font-weight: 600;
 }
 
@@ -421,13 +775,13 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 1mm 4mm;
+  gap: 0.3em 1em;
 }
 
 /* Underlined, so it is seen as a link in the PDF. */
 .qd-link {
   color: var(--qd-deep);
-  font-size: 9pt;
+  font-size: 0.94em;
   font-weight: 600;
   border-bottom: 0.25mm solid var(--qd-gold);
   line-height: 1.3;
@@ -436,23 +790,17 @@
 .qd-read-more {
   display: block;
   width: fit-content;
-  margin: 1mm auto 0;
+  margin: 0.3em auto 0;
 }
 
-.qd-centres {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 9mm;
-}
-
-.qd-centres li,
 .qd-lines li {
-  padding: 0.6mm 0;
+  padding: 0.2em 0;
   border-bottom: 0.2mm solid var(--qd-line);
 }
 
-.qd-bio {
-  margin-top: 1.2mm;
+.qd-bio,
+.qd-centres {
+  margin-top: 0.35em;
 }
 
 .qd-coverage {
@@ -462,7 +810,7 @@
 }
 
 .qd-coverage li {
-  font-size: 9pt;
+  font-size: 0.94em;
   line-height: 1.3;
 }
 
@@ -472,18 +820,50 @@
 
 /* ---------- services ---------- */
 
+.qd-services {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 9mm;
+}
+
+.qd-services li {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 0.4em 0;
+  border-bottom: 0.2mm solid var(--qd-line);
+}
+
+.qd-service-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.7em;
+  height: 2.7em;
+  border: 0.25mm solid var(--qd-gold);
+  border-radius: 50%;
+  color: var(--qd-deep);
+}
+
+.qd-service-icon svg {
+  width: 1.5em;
+  height: 1.5em;
+  stroke-width: 1.5;
+}
+
+.qd-services .qd-lead {
+  font-weight: 500;
+}
+
 .qd-step {
   display: grid;
-  grid-template-columns: 7mm 1fr 7mm;
+  grid-template-columns: 1.8em 1fr;
+  align-items: baseline;
 }
 
 .qd-step > b {
   color: var(--qd-gold-text);
   font-weight: 600;
-}
-
-.qd-step > b:last-child {
-  text-align: right;
 }
 
 .qd-contact {
@@ -503,13 +883,9 @@
   text-align: center;
 }
 
-.qd-contact .qd-inline-label {
+.qd-contact .qd-inline,
+.qd-contact .qd-support {
   color: var(--qd-gold-text);
-  font-size: 8.8pt;
-}
-
-.qd-contact .qd-missing {
-  color: var(--qd-muted);
 }
 
 .qd-contact a {
@@ -517,7 +893,7 @@
   font-weight: 600;
   text-decoration: underline;
   text-decoration-color: var(--qd-gold);
-  text-underline-offset: 0.8mm;
+  text-underline-offset: 0.25em;
   white-space: nowrap;
 }
 
@@ -528,6 +904,7 @@
   [data-sonner-toaster] {
     display: none !important;
   }
+
   .qd-measure {
     display: none;
   }

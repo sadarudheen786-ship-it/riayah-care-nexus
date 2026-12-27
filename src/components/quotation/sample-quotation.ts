@@ -1,5 +1,5 @@
 import { COMPANY_CONTACT } from "@/lib/company-links";
-import type { Quotation, QuotationHospital } from "@/lib/quotation";
+import type { Quotation, QuotationHospital, QuotationLanguage } from "@/lib/quotation";
 
 /**
  * Made-up data for the quotation preview. The patient, hospitals, doctors and
@@ -64,6 +64,14 @@ const HOSPITALS: QuotationHospital[] = [
       { en: "Physiotherapy in the hospital", ar: "العلاج الطبيعي داخل المستشفى" },
     ],
     exclusions: COMMON_EXCLUSIONS,
+    extraStay: {
+      en: "USD 50–500 per day, depending on the room",
+      ar: "من 50 إلى 500 دولار أمريكي في اليوم حسب نوع الغرفة",
+    },
+    paymentPolicy: {
+      en: "30% deposit on admission, the balance before discharge",
+      ar: "عربون 30% عند الدخول، والباقي قبل الخروج من المستشفى",
+    },
     notes: [
       TENTATIVE_NOTE,
       {
@@ -121,6 +129,14 @@ const HOSPITALS: QuotationHospital[] = [
       },
       ...COMMON_EXCLUSIONS.slice(0, 3),
     ],
+    extraStay: {
+      en: "USD 60–350 per day, depending on the room",
+      ar: "من 60 إلى 350 دولارًا أمريكيًا في اليوم حسب نوع الغرفة",
+    },
+    paymentPolicy: {
+      en: "Evaluation paid on arrival, no deposit before the final cost",
+      ar: "يُدفع التقييم عند الوصول، ولا عربون قبل تحديد التكلفة النهائية",
+    },
     notes: [
       TENTATIVE_NOTE,
       {
@@ -173,9 +189,14 @@ const HOSPITALS: QuotationHospital[] = [
   },
 ];
 
-export function sampleQuotation(hospitalCount: number): Quotation {
+export function sampleQuotation(
+  hospitalCount: number,
+  primaryLanguage: QuotationLanguage,
+): Quotation {
   return {
     number: "Q-RC-2026-0001",
+    primaryLanguage,
+    preparedBy: { name: { en: "Sadarudheen Anwar", ar: "صدر الدين أنور" } },
     issuedOn: "2026-12-27",
     validUntil: "2027-01-26",
     patient: {

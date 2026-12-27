@@ -159,12 +159,15 @@ function RootComponent() {
     };
   }, [queryClient, router]);
 
-  const isPublicAuthPage = pathname === "/login" || pathname === "/reset-password";
+  // The sign-in pages, and the quotation as a patient sees it on a phone.
+  const isWithoutMenus = ["/login", "/reset-password", "/quotations/preview/mobile"].includes(
+    pathname,
+  );
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        {isPublicAuthPage ? (
+        {isWithoutMenus ? (
           <Outlet />
         ) : (
           <AppShell userEmail={userEmail}>

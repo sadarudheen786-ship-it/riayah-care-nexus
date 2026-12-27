@@ -9,6 +9,13 @@
 /** The same text in both languages. */
 export type Bilingual = { en: string; ar: string };
 
+/** True when either language has text. */
+export function hasText(text: Bilingual | undefined): text is Bilingual {
+  return Boolean(text && (text.en.trim() || text.ar.trim()));
+}
+
+export type QuotationLanguage = "ar" | "en";
+
 export type QuotationCurrency = "OMR" | "AED" | "SAR" | "KWD";
 
 export type QuotationPrice =
@@ -48,12 +55,20 @@ export type QuotationHospital = {
   treatmentCost: QuotationPrice;
   inclusions: Bilingual[];
   exclusions: Bilingual[];
+  /** What an extra day costs, e.g. "USD 50–500 per day, depending on the room". */
+  extraStay?: Bilingual;
+  /** The deposit and how the hospital is paid. */
+  paymentPolicy?: Bilingual;
   notes: Bilingual[];
 };
 
 export type Quotation = {
   /** Q-RC-… */
   number: string;
+  /** Leads on every line; the other language supports it. */
+  primaryLanguage: QuotationLanguage;
+  /** Who greets the patient on the cover. Leave out the photo to show a placeholder. */
+  preparedBy?: { name: Bilingual; photoUrl?: string };
   /** Dates are YYYY-MM-DD. */
   issuedOn: string;
   validUntil: string;
@@ -66,6 +81,12 @@ export type Quotation = {
   /** Marks every page as a sample, so it is never mistaken for a real quotation. */
   isSample?: boolean;
 };
+
+/** Opens a WhatsApp chat with the number, with the message ready to send. */
+export function whatsappLink(phone: string, message?: string): string {
+  const url = `https://wa.me/${phone.replace(/\D/g, "")}`;
+  return message ? `${url}?text=${encodeURIComponent(message)}` : url;
+}
 
 function formatNumber(value: number): string {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value);

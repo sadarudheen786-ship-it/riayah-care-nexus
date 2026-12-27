@@ -265,6 +265,8 @@ export function toQuotation(
   return {
     ...draft,
     number,
+    // Not in the form yet, so real quotations keep English first.
+    primaryLanguage: "en",
     contact: COMPANY_CONTACT,
     hospitals: draft.hospitals.map((hospital) => {
       const photo = photos[hospital.id];

@@ -6,6 +6,7 @@ import {
   formatQuotationDate,
   formatRate,
   packIntoPages,
+  whatsappLink,
 } from "./quotation";
 
 describe("quotation prices", () => {
@@ -62,5 +63,15 @@ describe("packIntoPages", () => {
   it("gives a block taller than a page its own page", () => {
     assert.deepEqual(packIntoPages([20, 150, 20], 100, 10), [[0], [1], [2]]);
     assert.deepEqual(packIntoPages([], 100, 10), []);
+  });
+});
+
+describe("whatsappLink", () => {
+  it("keeps only the digits of the number and escapes the message", () => {
+    assert.equal(whatsappLink("+91 85898 00000"), "https://wa.me/918589800000");
+    assert.equal(
+      whatsappLink("+91 1", "Hi & bye\nأهلا").split("?text=")[1],
+      encodeURIComponent("Hi & bye\nأهلا"),
+    );
   });
 });
