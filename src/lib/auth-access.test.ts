@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { canManageLeads, hasAdminRole, requiresPageAuthentication } from "./auth-access";
+import {
+  canManageLeads,
+  hasAdminRole,
+  isPatientPage,
+  requiresPageAuthentication,
+} from "./auth-access";
 
 describe("application authentication access rules", () => {
   it("allows only the login and password-reset pages outside the session gate", () => {
@@ -10,6 +15,14 @@ describe("application authentication access rules", () => {
     assert.equal(requiresPageAuthentication("/leads"), true);
     assert.equal(requiresPageAuthentication("/integrations"), true);
     assert.equal(requiresPageAuthentication("/api/public/webhooks/whatsapp"), false);
+  });
+
+  it("opens a patient's private quotation link without a session, and nothing near it", () => {
+    assert.equal(isPatientPage("/q/abc123"), true);
+    assert.equal(requiresPageAuthentication("/q/abc123"), false);
+    for (const path of ["/q", "/q/", "/q/abc/edit", "/quotations", "/quotations/abc123"]) {
+      assert.equal(requiresPageAuthentication(path), true, path);
+    }
   });
 
   it("grants integration administration only to the admin role", () => {

@@ -6,6 +6,7 @@ import { Eye, Pencil, Printer, Save } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
+import { PatientLink } from "@/components/quotation/PatientLink";
 import { QuotationForm } from "@/components/quotation/QuotationForm";
 import { printQuotation, QUOTATION_FONTS } from "@/components/quotation/quotation-fonts";
 import { QuotationFrame } from "@/components/quotation/QuotationFrame";
@@ -57,6 +58,7 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
 
   const isChanged = draft !== saved.draft;
   const gaps = useMemo(() => missingItems(draft), [draft]);
+  const isSavedComplete = useMemo(() => !missingItems(saved.draft).length, [saved.draft]);
   const quotation = useMemo(
     () => toQuotation(draft, stored.number, photos),
     [draft, stored.number, photos],
@@ -137,6 +139,14 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
           </ul>
         </details>
       ) : null}
+      <div className="print:hidden">
+        <PatientLink
+          quotationId={stored.id}
+          saved={saved.draft}
+          isComplete={isSavedComplete}
+          isChanged={isChanged}
+        />
+      </div>
       {isPreview && isChanged && !gaps.length ? (
         <p className="text-sm text-muted-foreground print:hidden">Save first, then print.</p>
       ) : null}

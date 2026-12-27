@@ -17,7 +17,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { requiresPageAuthentication } from "@/lib/auth-access";
+import { isPatientPage, requiresPageAuthentication } from "@/lib/auth-access";
 
 function NotFoundComponent() {
   return (
@@ -160,9 +160,9 @@ function RootComponent() {
   }, [queryClient, router]);
 
   // The sign-in pages, and the quotation as a patient sees it on a phone.
-  const isWithoutMenus = ["/login", "/reset-password", "/quotations/preview/mobile"].includes(
-    pathname,
-  );
+  const isWithoutMenus =
+    isPatientPage(pathname) ||
+    ["/login", "/reset-password", "/quotations/preview/mobile"].includes(pathname);
 
   return (
     <QueryClientProvider client={queryClient}>

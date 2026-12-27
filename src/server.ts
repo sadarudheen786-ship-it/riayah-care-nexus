@@ -3,6 +3,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { isInternalJobRequest } from "./lib/internal-jobs";
+import { isPatientPage } from "./lib/auth-access";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -79,13 +80,23 @@ async function runInternalJob(): Promise<Response> {
   return Response.json({ ok, ai, reminders, dailyBrief }, { status: ok ? 200 : 500 });
 }
 
+/** Keeps a patient's private address out of search engines, caches and other websites. */
+function protectPatientPage(request: Request, response: Response): Response {
+  if (!isPatientPage(new URL(request.url).pathname)) return response;
+  const headers = new Headers(response.headers);
+  headers.set("x-robots-tag", "noindex, nofollow");
+  headers.set("referrer-policy", "no-referrer");
+  headers.set("cache-control", "private, no-store");
+  return new Response(response.body, { status: response.status, headers });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     if (isInternalJobRequest(request)) return runInternalJob();
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return protectPatientPage(request, await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
       return new Response(renderErrorPage(), {

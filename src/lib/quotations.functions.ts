@@ -10,8 +10,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { tidyPatientName } from "./email/hospital-email";
 import { isMissingSchemaError } from "./hospital-profile";
-import { HOSPITAL_PHOTO_BUCKET } from "./hospitals.functions";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
+import { loadPhotos } from "./quotation-photos";
 import {
   newDraft,
   newDraftHospital,
@@ -109,27 +109,6 @@ export const createQuotation = createServerFn({ method: "POST" })
     if (error) fail(error);
     return { id: (created as Row).id as string };
   });
-
-/** Short-lived links to the hospitals' own photos; the bucket's staff-read policy applies. */
-async function loadPhotos(db: SupabaseClient, hospitalIds: string[]): Promise<HospitalPhotos> {
-  const photos: HospitalPhotos = {};
-  if (!hospitalIds.length) return photos;
-  const { data, error } = await db.from("hospitals").select("*").in("id", hospitalIds);
-  if (error) throw error;
-  await Promise.all(
-    ((data ?? []) as Row[]).map(async (row) => {
-      const path = text(row.photo_path);
-      if (!path) return;
-      const { data: signed } = await db.storage
-        .from(HOSPITAL_PHOTO_BUCKET)
-        .createSignedUrl(path, 4 * 60 * 60);
-      if (signed?.signedUrl) {
-        photos[row.id as string] = { url: signed.signedUrl, credit: text(row.photo_credit) };
-      }
-    }),
-  );
-  return photos;
-}
 
 export type StoredQuotation = {
   id: string;

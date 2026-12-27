@@ -33,6 +33,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as CaseWorkspaceCaseNumberRouteImport } from './routes/case-workspace_.$caseNumber'
 import { Route as HospitalsHospitalIdRouteImport } from './routes/hospitals_.$hospitalId'
+import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as QuotationsIndexRouteImport } from './routes/quotations.index'
 import { Route as QuotationsQuotationIdRouteImport } from './routes/quotations.$quotationId'
 import { Route as QuotationsPreviewRouteImport } from './routes/quotations.preview'
@@ -165,6 +166,11 @@ const HospitalsHospitalIdRoute = HospitalsHospitalIdRouteImport.update({
   path: '/hospitals/$hospitalId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QTokenRoute = QTokenRouteImport.update({
+  id: '/q/$token',
+  path: '/q/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const QuotationsIndexRoute = QuotationsIndexRouteImport.update({
   id: '/quotations/',
   path: '/quotations/',
@@ -248,6 +254,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
+  '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
   '/quotations/': typeof QuotationsIndexRoute
@@ -285,6 +292,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
+  '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
   '/quotations': typeof QuotationsIndexRoute
@@ -323,6 +331,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/case-workspace_/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/hospitals_/$hospitalId': typeof HospitalsHospitalIdRoute
+  '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
   '/quotations/': typeof QuotationsIndexRoute
@@ -362,6 +371,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/case-workspace/$caseNumber'
     | '/hospitals/$hospitalId'
+    | '/q/$token'
     | '/quotations/$quotationId'
     | '/quotations/preview'
     | '/quotations/'
@@ -399,6 +409,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/case-workspace/$caseNumber'
     | '/hospitals/$hospitalId'
+    | '/q/$token'
     | '/quotations/$quotationId'
     | '/quotations/preview'
     | '/quotations'
@@ -436,6 +447,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/case-workspace_/$caseNumber'
     | '/hospitals_/$hospitalId'
+    | '/q/$token'
     | '/quotations/$quotationId'
     | '/quotations/preview'
     | '/quotations/'
@@ -474,6 +486,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   CaseWorkspaceCaseNumberRoute: typeof CaseWorkspaceCaseNumberRoute
   HospitalsHospitalIdRoute: typeof HospitalsHospitalIdRoute
+  QTokenRoute: typeof QTokenRoute
   QuotationsQuotationIdRoute: typeof QuotationsQuotationIdRoute
   QuotationsPreviewRoute: typeof QuotationsPreviewRoute
   QuotationsIndexRoute: typeof QuotationsIndexRoute
@@ -657,6 +670,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HospitalsHospitalIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/q/$token': {
+      id: '/q/$token'
+      path: '/q/$token'
+      fullPath: '/q/$token'
+      preLoaderRoute: typeof QTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/quotations/': {
       id: '/quotations/'
       path: '/quotations'
@@ -762,6 +782,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   CaseWorkspaceCaseNumberRoute: CaseWorkspaceCaseNumberRoute,
   HospitalsHospitalIdRoute: HospitalsHospitalIdRoute,
+  QTokenRoute: QTokenRoute,
   QuotationsQuotationIdRoute: QuotationsQuotationIdRoute,
   QuotationsPreviewRoute: QuotationsPreviewRoute,
   QuotationsIndexRoute: QuotationsIndexRoute,

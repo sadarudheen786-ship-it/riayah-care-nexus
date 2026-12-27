@@ -127,3 +127,26 @@ export const PAYMENT_NOTE: Bilingual = {
   en: "You pay the hospital directly. We share the payment details when you confirm.",
   ar: "يتم الدفع مباشرة إلى المستشفى، ونشارك معك تفاصيل الدفع عند التأكيد.",
 };
+
+/** The page behind a patient's private link, when there is no quotation to show. */
+export const LINK_PAGE = {
+  loading: { en: "Opening your quotation…", ar: "جارٍ فتح عرض السعر…" },
+  failed: {
+    en: "The page could not load. Check your internet connection and try again.",
+    ar: "تعذّر تحميل الصفحة. تحقق من اتصالك بالإنترنت وحاول مرة أخرى.",
+  },
+  expired: {
+    en: "This quotation is no longer valid. Contact us for a new one.",
+    ar: "انتهت صلاحية عرض السعر هذا. تواصل معنا للحصول على عرض جديد.",
+  },
+  updating: {
+    en: "We are updating your quotation. Please try again later or contact us.",
+    ar: "نقوم حاليًا بتحديث عرض السعر الخاص بك. حاول لاحقًا أو تواصل معنا.",
+  },
+  not_found: {
+    en: "This link does not work. Contact us and we will send you a new one.",
+    ar: "هذا الرابط لا يعمل. تواصل معنا وسنرسل لك رابطًا جديدًا.",
+  },
+  retry: { en: "Try again", ar: "حاول مرة أخرى" },
+  contact: { en: "Contact us", ar: "تواصل معنا" },
+} satisfies Record<string, Bilingual>;
