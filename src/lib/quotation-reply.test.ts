@@ -233,6 +233,14 @@ describe("filling a quotation from a hospital's reply", () => {
     assert.ok(!applyReplies(none, read()).review.notes.includes(NO_EMAIL_REPLY));
   });
 
+  it("shows staff what the hospital asks for", () => {
+    const filled = applyReplies(
+      start(),
+      read({ reply: reply({ hospital_questions: ["A recent ECG"] }) }),
+    );
+    assert.ok(filled.review.notes.some((n) => n.endsWith("The hospital asks: A recent ECG")));
+  });
+
   it("splits items written on one line, when both languages have as many", () => {
     const line = { en: "surgery, bed (single, AC), medicines", ar: "الجراحة، سرير، الأدوية" };
     assert.deepEqual(

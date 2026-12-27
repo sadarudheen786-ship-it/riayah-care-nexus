@@ -8,22 +8,12 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { sniffImageType } from "./hospital-profile";
-import { indiaToday, quotationDraftSchema, type QuotationDraft } from "./quotation-draft";
+import { quotationDraftSchema } from "./quotation-draft";
 import { loadQuotationHospital } from "./quotation-hospital";
-import { loadPhotos } from "./quotation-photos";
 import type { Translations } from "./quotation-translate";
-import {
-  MAX_HOSPITAL_FILE_BYTES,
-  NO_EMAIL_REPLY,
-  textsNeedingArabic,
-  type ReadReplies,
-  type ReadReply,
-} from "./quotation-reply";
-import type { HospitalReading } from "./quotation-reply.server";
+import { MAX_HOSPITAL_FILE_BYTES, NO_EMAIL_REPLY, type ReadReplies } from "./quotation-reply";
 
 const MAX_HOSPITALS = 3;
-
-const LIMIT_REACHED = "The AI reader is busy or today's free limit is used up. Try again later.";
 
 /** The quotation, when row-level security lets this person see it. */
 async function visibleQuotation(db: SupabaseClient, id: string) {
@@ -40,72 +30,6 @@ async function visibleQuotation(db: SupabaseClient, id: string) {
   return { caseId, draft: quotationDraftSchema.parse(document) };
 }
 
-type Source = {
-  hospitalId: string;
-  hospitalName: string;
-  read: () => Promise<HospitalReading | null>;
-  /** Said when there is no plan or cost in it. */
-  emptyNote: string;
-};
-
-/** Reads every source, and everything else the form needs to use it. */
-async function readSources(
-  db: SupabaseClient,
-  draft: QuotationDraft,
-  sources: Source[],
-): Promise<ReadReplies> {
-  const { retryLaterReason } = await import("./intake/ai.server");
-  const { arabicFor, ownRate, usdRates } = await import("./quotation-reply.server");
-  const known = await Promise.all(sources.map((s) => loadQuotationHospital(db, s.hospitalId)));
-
-  let isLimitReached = false;
-  /** One failed reading must not lose the others. */
-  const attempt = async <T>(work: Promise<T>): Promise<T | null> => {
-    try {
-      return await work;
-    } catch (e) {
-      if (retryLaterReason(e)) isLimitReached = true;
-      console.error("[quotation-reply] an AI reading failed.");
-      return null;
-    }
-  };
-  const [rates, arabic, readings, photos] = await Promise.all([
-    usdRates(),
-    attempt(
-      arabicFor(
-        textsNeedingArabic(
-          draft,
-          known.map((k) => k.profile),
-        ),
-      ),
-    ),
-    Promise.all(sources.map((source) => attempt(source.read()))),
-    loadPhotos(
-      db,
-      sources.map((s) => s.hospitalId),
-      known.flatMap((k) => k.doctorPhotos.map((photo) => photo.path)),
-    ),
-  ]);
-
-  const replies: ReadReply[] = [];
-  const problems: string[] = [];
-  sources.forEach((source, i) => {
-    const reading = readings[i];
-    if (!reading) problems.push(`${source.hospitalName}: the reply could not be read.`);
-    else if (!reading.reply.has_quotation) problems.push(source.emptyNote);
-    else replies.push({ ...known[i], ...reading, rates });
-  });
-  if (isLimitReached) problems.unshift(LIMIT_REACHED);
-  const usdPerUnit = ownRate(draft.currency, rates);
-  return {
-    replies,
-    arabic: arabic ?? {},
-    photos,
-    exchangeRate: usdPerUnit > 0 ? { usdPerUnit, asOf: indiaToday() } : null,
-    problems,
-  };
-}
-
 export const readQuotationReplies = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ id: z.string().uuid() }).parse(input))
@@ -119,6 +43,7 @@ export const readQuotationReplies = createServerFn({ method: "POST" })
       supabaseAdmin as unknown as SupabaseClient,
       caseId,
     );
+    const { readSources } = await import("./quotation-sources.server");
     const result = await readSources(
       db,
       draft,
@@ -172,6 +97,7 @@ export const readQuotationFile = createServerFn({ method: "POST" })
     const mimeType = isPdf ? "application/pdf" : sniffImageType(start);
     if (!mimeType) throw new Error("Use a PDF, or a JPG or PNG photo of the quotation.");
     const { readHospitalFiles } = await import("./quotation-reply.server");
+    const { readSources } = await import("./quotation-sources.server");
     return readSources(db, draft, [
       {
         hospitalId: profile.id,

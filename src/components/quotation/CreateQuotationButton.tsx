@@ -1,24 +1,32 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { createQuotation } from "@/lib/quotations.functions";
+import { createQuotation, getUncheckedQuotation } from "@/lib/quotations.functions";
 
-/** Starts a quotation from a lead and opens it, where the hospital's reply fills it in. */
+/**
+ * Opens the quotation that was prepared from the hospital's reply, or starts a new
+ * one, where the reply fills it in.
+ */
 export function CreateQuotationButton({ caseId }: { caseId: string }) {
   const create = useServerFn(createQuotation);
+  const fetchPrepared = useServerFn(getUncheckedQuotation);
+  const prepared = useQuery({
+    queryKey: ["quotations", "unchecked", caseId],
+    queryFn: () => fetchPrepared({ data: { caseId } }),
+  });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => create({ data: { caseId } }),
-    onSuccess: ({ id }) => {
+    onSuccess: ({ id, isPrepared }) => {
       void queryClient.invalidateQueries({ queryKey: ["quotations"] });
       void navigate({
         to: "/quotations/$quotationId",
         params: { quotationId: id },
-        search: { fill: true },
+        search: isPrepared ? {} : { fill: true },
       });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Could not create the quotation."),
@@ -26,7 +34,11 @@ export function CreateQuotationButton({ caseId }: { caseId: string }) {
   return (
     <Button size="sm" disabled={mutation.isPending} onClick={() => mutation.mutate()}>
       <FileText className="mr-1.5 h-4 w-4" />
-      {mutation.isPending ? "Creating…" : "Create quotation"}
+      {mutation.isPending
+        ? "Opening…"
+        : prepared.data
+          ? "Check the ready quotation"
+          : "Create quotation"}
     </Button>
   );
 }

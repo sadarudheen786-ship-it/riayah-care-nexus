@@ -8,16 +8,15 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { tidyPatientName } from "./email/hospital-email";
 import { canManageLeads } from "./auth-access";
-import { isMissingSchemaError, sniffImageType } from "./hospital-profile";
-import { HOSPITAL_PHOTO_BUCKET } from "./hospitals.functions";
-import { countryFromPhone, leadDisplayId } from "./phone-country";
+import { isMissingSchemaError } from "./hospital-profile";
+import { leadDisplayId } from "./phone-country";
 import { loadQuotationHospital } from "./quotation-hospital";
+import { draftForLead } from "./quotation-lead";
 import { loadPhotos } from "./quotation-photos";
 import {
   doctorPhotoPaths,
-  newDraft,
+  missingItems,
   newDraftHospital,
   quotationDraftSchema,
   type DraftHospital,
@@ -42,6 +41,8 @@ export type QuotationSummary = {
   leadId: string;
   patientName: string;
   hospitals: string[];
+  /** Filled in from a hospital's reply, and still to be checked. */
+  isUnchecked: boolean;
   updatedAt: string;
 };
 
@@ -68,49 +69,54 @@ export const listQuotations = createServerFn({ method: "GET" })
           leadId: leadDisplayId(text(one(row.cases)?.case_number), row.case_id as string),
           patientName: document.patient.name.en,
           hospitals: document.hospitals.map((h) => h.name.en),
+          isUnchecked: document.review?.needed === true,
           updatedAt: row.updated_at as string,
         };
       }),
     };
   });
 
+/** The lead's newest quotation that is filled in but not checked by staff yet. */
+async function uncheckedQuotation(db: SupabaseClient, caseId: string) {
+  const { data, error } = await db
+    .from("patient_quotations")
+    .select("id, quotation_number, document")
+    .eq("case_id", caseId)
+    .order("updated_at", { ascending: false })
+    .limit(1);
+  if (error) fail(error);
+  const row = ((data ?? []) as Row[])[0];
+  const draft = row ? quotationDraftSchema.safeParse(row.document).data : null;
+  return draft?.review.needed && draft.hospitals.length
+    ? { id: row.id as string, number: row.quotation_number as string }
+    : null;
+}
+
+export const getUncheckedQuotation = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ caseId: z.string().uuid() }).parse(input))
+  .handler(({ data, context }) =>
+    uncheckedQuotation(context.supabase as unknown as SupabaseClient, data.caseId),
+  );
+
 export const createQuotation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ caseId: z.string().uuid() }).parse(input))
-  .handler(async ({ data, context }): Promise<{ id: string }> => {
+  .handler(async ({ data, context }): Promise<{ id: string; isPrepared: boolean }> => {
     const db = context.supabase as unknown as SupabaseClient;
-    const [lead, staff] = await Promise.all([
-      db
-        .from("cases")
-        .select(
-          `id, disease, diagnosis, persons!cases_person_id_fkey ( first_name, last_name,
-            country_of_residence, primary_phone, whatsapp_number )`,
-        )
-        .eq("id", data.caseId)
-        .is("deleted_at", null)
-        .maybeSingle(),
+    const prepared = await uncheckedQuotation(db, data.caseId);
+    if (prepared) return { id: prepared.id, isPrepared: true };
+    const [document, staff] = await Promise.all([
+      draftForLead(db, data.caseId),
       db.from("users").select("id").eq("auth_user_id", context.userId).maybeSingle(),
     ]);
-    if (lead.error) throw lead.error;
-    if (!lead.data) throw new Error("Lead not found.");
-    const row = lead.data as Row;
-    const person = one(row.persons);
-    const document = newDraft({
-      name: tidyPatientName(
-        [text(person?.first_name), text(person?.last_name)].filter(Boolean).join(" "),
-      ),
-      country:
-        text(person?.country_of_residence) ??
-        countryFromPhone(text(person?.whatsapp_number) ?? text(person?.primary_phone)),
-      condition: text(row.diagnosis) ?? text(row.disease),
-    });
     const { data: created, error } = await db
       .from("patient_quotations")
       .insert({ case_id: data.caseId, document, created_by: staff.data?.id ?? null })
       .select("id")
       .single();
     if (error) fail(error);
-    return { id: (created as Row).id as string };
+    return { id: (created as Row).id as string, isPrepared: false };
   });
 
 export type StoredQuotation = {
@@ -169,11 +175,20 @@ export const saveQuotation = createServerFn({ method: "POST" })
       .update({ document: data.draft })
       .eq("id", data.id)
       .eq("updated_at", data.updatedAt)
-      .select("updated_at")
+      .select("updated_at, case_id")
       .maybeSingle();
     if (error) fail(error);
     if (!saved) {
       throw new Error("A colleague changed this quotation. Reload the page to see their version.");
+    }
+    if (!missingItems(data.draft).length) {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { recordCheckedQuotation } = await import("./doctor-opinions.server");
+      await recordCheckedQuotation(
+        supabaseAdmin as unknown as SupabaseClient,
+        (saved as Row).case_id as string,
+        data.draft,
+      );
     }
     return { updatedAt: (saved as Row).updated_at as string };
   });
@@ -232,21 +247,11 @@ export const uploadDoctorPhoto = createServerFn({ method: "POST" })
     if (hospital.error) throw hospital.error;
     if (!quotation.data || !hospital.data) throw new Error("Quotation not found.");
 
-    const { base64ToBytes } = await import("./intake/bytes");
-    const bytes = base64ToBytes(data.base64);
-    const type = sniffImageType(bytes);
-    const extension = type
-      ? { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[type]
-      : null;
-    if (!type || !extension) throw new Error("Use a JPEG, PNG or WebP photo.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const path = `${data.hospitalId}/doctor-${crypto.randomUUID()}.${extension}`;
-    const storage = (supabaseAdmin as unknown as SupabaseClient).storage.from(
-      HOSPITAL_PHOTO_BUCKET,
+    const { storeDoctorPhoto } = await import("./doctor-photo.server");
+    return storeDoctorPhoto(
+      supabaseAdmin as unknown as SupabaseClient,
+      data.hospitalId,
+      data.base64,
     );
-    const { error } = await storage.upload(path, bytes, { contentType: type, upsert: false });
-    if (error) throw new Error("Could not store the photo. Try again.");
-    const { data: signed } = await storage.createSignedUrl(path, 4 * 60 * 60);
-    if (!signed?.signedUrl) throw new Error("Could not open the stored photo. Try again.");
-    return { path, url: signed.signedUrl };
   });

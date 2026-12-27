@@ -57,8 +57,10 @@ Rules:
 - "notes_for_patient" are medical or practical points the patient must know, at most three, each at
   most 20 words. Leave out customs, bank and legal notices, and that costs may change.
 - "notes_for_staff": until when the hospital's estimate is valid, what is unclear or contradictory, in
-  simple English, and further tests or reports
-  the hospital asks for. Empty when there is nothing.
+  simple English. Empty when there is nothing.
+- "hospital_questions": what the doctor or hospital asks for before or after deciding, e.g. a missing
+  report, a new test or a question about the patient; one short English sentence each. Not general
+  travel advice. Empty when nothing is asked.
 - Never put commissions, referral fees or discounts for RiayahCare, bank details, phone numbers, emails or
   links in any patient text.
 - "has_quotation" is false when the reply has no treatment plan, cost or doctor, e.g. "we will get back to you".

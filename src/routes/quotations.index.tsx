@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { PageHeader } from "@/components/common/PageHeader";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { listQuotations } from "@/lib/quotations.functions";
 import { requireLeadManager } from "@/lib/require-lead-manager";
@@ -28,7 +29,7 @@ function QuotationsPage() {
         className="grid-cols-1"
         eyebrow="Operations"
         title="Quotations"
-        subtitle="To make a new one, open the lead and press Create quotation."
+        subtitle="When a hospital replies by email, its quotation appears here for you to check. To make one yourself, open the lead."
         actions={
           <>
             <Button asChild variant="outline" size="sm">
@@ -68,6 +69,7 @@ function QuotationsPage() {
                 </span>
                 <span className="text-muted-foreground">
                   {item.hospitals.join(", ") || "No hospital yet"}
+                  {item.isUnchecked ? <Badge className="ml-2">Ready to check</Badge> : null}
                 </span>
                 <span className="text-muted-foreground">
                   {new Date(item.updatedAt).toLocaleDateString("en-GB", {

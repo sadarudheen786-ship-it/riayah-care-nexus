@@ -17,6 +17,7 @@ import {
   stripQuotedReply,
   type HospitalRequestCandidate,
 } from "@/lib/email/inbound";
+import { queueReply } from "@/lib/hospital-reply-jobs.server";
 import { senderMailbox } from "@/lib/email/resend.server";
 
 type Admin = SupabaseClient<Database>;
@@ -183,22 +184,28 @@ export async function handleReceivedEmail(admin: Admin, emailId: string): Promis
       : []),
   ].join("\n");
 
-  const { error } = await admin.from("communications").insert({
-    case_id: caseRow.id,
-    person_id: caseRow.person_id,
-    channel: "email",
-    direction: "incoming",
-    subject: email.subject,
-    body,
-    from_identifier: from,
-    to_identifier: senderMailbox(),
-    provider: "resend_inbound",
-    external_message_id: emailId,
-    // Which hospital request this reply answers, so pages show it under that request.
-    provider_payload: match ? { hospital_case_email_id: match.id } : null,
-    occurred_at: new Date().toISOString(),
-  });
+  const { data: saved, error } = await admin
+    .from("communications")
+    .insert({
+      case_id: caseRow.id,
+      person_id: caseRow.person_id,
+      channel: "email",
+      direction: "incoming",
+      subject: email.subject,
+      body,
+      from_identifier: from,
+      to_identifier: senderMailbox(),
+      provider: "resend_inbound",
+      external_message_id: emailId,
+      // Which hospital request this reply answers, so pages show it under that request.
+      provider_payload: match ? { hospital_case_email_id: match.id } : null,
+      occurred_at: new Date().toISOString(),
+    })
+    .select("id")
+    .single();
   if (error) throw error;
+  // The timed job reads it and prepares the quotation within about 15 minutes.
+  await queueReply(db, saved.id, caseRow.id);
 
   if (match && match.status === "sent") {
     await db

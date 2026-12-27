@@ -27,6 +27,7 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { Widget } from "@/components/common/Widget";
 import { LifecycleTracker } from "@/components/case-workspace/LifecycleTracker";
 import { CreateQuotationButton } from "@/components/quotation/CreateQuotationButton";
+import { SimilarCases } from "@/components/doctors/SimilarCases";
 import { SendToHospitalCard } from "@/components/leads/SendToHospitalCard";
 import {
   CoordinatorPicker,
@@ -238,8 +239,9 @@ function CaseWorkspacePage() {
             <TabsContent value="conversation" className="m-0">
               <ConversationTab messages={ws.conversation} />
             </TabsContent>
-            <TabsContent value="hospitals" className="m-0">
+            <TabsContent value="hospitals" className="m-0 space-y-4">
               <SendToHospitalCard caseId={ws.caseId} leadId={ws.leadId} />
+              <SimilarCases caseId={ws.caseId} />
             </TabsContent>
             <TabsContent value="documents" className="m-0">
               <DocumentsTab ws={ws} />

@@ -76,6 +76,16 @@ const number = z
 const span = z.object({ low: number, high: number });
 const cost = z.object({ low: number, high: number, currency: z.string().nullable() });
 
+const staffTexts = z
+  .array(z.string())
+  .nullish()
+  .transform((texts) =>
+    (texts ?? [])
+      .map((text) => text.trim().slice(0, 300))
+      .filter(Boolean)
+      .slice(0, 6),
+  );
+
 export const hospitalReplySchema = z.object({
   has_quotation: z.boolean(),
   patient_name: z
@@ -98,12 +108,8 @@ export const hospitalReplySchema = z.object({
   extra_stay: both(300),
   deposit_and_payment: both(300),
   notes_for_patient: list(8),
-  notes_for_staff: z.array(z.string()).transform((notes) =>
-    notes
-      .map((n) => n.trim().slice(0, 300))
-      .filter(Boolean)
-      .slice(0, 6),
-  ),
+  notes_for_staff: staffTexts,
+  hospital_questions: staffTexts,
 });
 export type HospitalReply = z.infer<typeof hospitalReplySchema>;
 
@@ -148,6 +154,7 @@ const replyJsonProperties: Record<keyof HospitalReply, unknown> = {
   deposit_and_payment: pairOrNull,
   notes_for_patient: pairsJson,
   notes_for_staff: { type: "array", items: { type: "string" } },
+  hospital_questions: { type: "array", items: { type: "string" } },
 };
 
 /**
@@ -167,6 +174,7 @@ const REPLY_PARTS = {
     extra_stay: true,
     deposit_and_payment: true,
     notes_for_staff: true,
+    hospital_questions: true,
   },
   doctor: {
     doctor_name: true,
@@ -370,7 +378,7 @@ export function hasNewPhoto(read: ReadReply): boolean {
 }
 
 /** "Dr. Arun Nair" and "dr arun nair" are the same doctor; an empty name is nobody. */
-function isSameName(a: string, b: string): boolean {
+export function isSameName(a: string, b: string): boolean {
   const plain = (name: string) =>
     name
       .toLowerCase()
@@ -463,7 +471,10 @@ function fillHospital(
       notes.push("Treatment cost: the hospital gives it only after the evaluation.");
     }
   }
-  notes.push(...reply.notes_for_staff);
+  notes.push(
+    ...reply.hospital_questions.map((question) => `The hospital asks: ${question}`),
+    ...reply.notes_for_staff,
+  );
   return { hospital: next, notes };
 }
 

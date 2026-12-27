@@ -33,6 +33,7 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as CaseWorkspaceCaseNumberRouteImport } from './routes/case-workspace_.$caseNumber'
+import { Route as DoctorsDoctorIdRouteImport } from './routes/doctors_.$doctorId'
 import { Route as HospitalsHospitalIdRouteImport } from './routes/hospitals_.$hospitalId'
 import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as QuotationsIndexRouteImport } from './routes/quotations.index'
@@ -167,6 +168,11 @@ const CaseWorkspaceCaseNumberRoute = CaseWorkspaceCaseNumberRouteImport.update({
   path: '/case-workspace/$caseNumber',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DoctorsDoctorIdRoute = DoctorsDoctorIdRouteImport.update({
+  id: '/doctors_/$doctorId',
+  path: '/doctors/$doctorId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HospitalsHospitalIdRoute = HospitalsHospitalIdRouteImport.update({
   id: '/hospitals_/$hospitalId',
   path: '/hospitals/$hospitalId',
@@ -260,6 +266,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
+  '/doctors/$doctorId': typeof DoctorsDoctorIdRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
   '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
@@ -299,6 +306,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
+  '/doctors/$doctorId': typeof DoctorsDoctorIdRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
   '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
@@ -339,6 +347,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/settings': typeof SettingsRoute
   '/case-workspace_/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
+  '/doctors_/$doctorId': typeof DoctorsDoctorIdRoute
   '/hospitals_/$hospitalId': typeof HospitalsHospitalIdRoute
   '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
@@ -380,6 +389,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/case-workspace/$caseNumber'
+    | '/doctors/$doctorId'
     | '/hospitals/$hospitalId'
     | '/q/$token'
     | '/quotations/$quotationId'
@@ -419,6 +429,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/case-workspace/$caseNumber'
+    | '/doctors/$doctorId'
     | '/hospitals/$hospitalId'
     | '/q/$token'
     | '/quotations/$quotationId'
@@ -458,6 +469,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/settings'
     | '/case-workspace_/$caseNumber'
+    | '/doctors_/$doctorId'
     | '/hospitals_/$hospitalId'
     | '/q/$token'
     | '/quotations/$quotationId'
@@ -498,6 +510,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SettingsRoute: typeof SettingsRoute
   CaseWorkspaceCaseNumberRoute: typeof CaseWorkspaceCaseNumberRoute
+  DoctorsDoctorIdRoute: typeof DoctorsDoctorIdRoute
   HospitalsHospitalIdRoute: typeof HospitalsHospitalIdRoute
   QTokenRoute: typeof QTokenRoute
   QuotationsQuotationIdRoute: typeof QuotationsQuotationIdRoute
@@ -683,6 +696,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CaseWorkspaceCaseNumberRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/doctors_/$doctorId': {
+      id: '/doctors_/$doctorId'
+      path: '/doctors/$doctorId'
+      fullPath: '/doctors/$doctorId'
+      preLoaderRoute: typeof DoctorsDoctorIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/hospitals_/$hospitalId': {
       id: '/hospitals_/$hospitalId'
       path: '/hospitals/$hospitalId'
@@ -802,6 +822,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SettingsRoute: SettingsRoute,
   CaseWorkspaceCaseNumberRoute: CaseWorkspaceCaseNumberRoute,
+  DoctorsDoctorIdRoute: DoctorsDoctorIdRoute,
   HospitalsHospitalIdRoute: HospitalsHospitalIdRoute,
   QTokenRoute: QTokenRoute,
   QuotationsQuotationIdRoute: QuotationsQuotationIdRoute,

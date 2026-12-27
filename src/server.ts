@@ -41,17 +41,28 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 /**
  * The cron jobs (only the in-process cron request carries the one-time token):
- * retry one pending AI reading, send due hospital reminders, and once a day
+ * read one new hospital reply or retry one pending AI reading, send due hospital reminders, and once a day
  * after 08:00 India time send the daily brief.
  */
 async function runInternalJob(): Promise<Response> {
+  let hospitalReply = "idle";
   let ai: unknown = null;
   let reminders: unknown = null;
   let dailyBrief: unknown = null;
   let ok = true;
   try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { prepareNextReply } = await import("./lib/doctor-opinions.server");
+    hospitalReply = await prepareNextReply(supabaseAdmin as never);
+  } catch {
+    ok = false;
+    console.error("[cron] the hospital reply job failed.");
+  }
+  try {
     const { retryPendingAi } = await import("./lib/whatsapp/process.server");
-    ai = await retryPendingAi();
+    // One AI reading per run, within the Workers limits. Replies are tried only a few times,
+    // so WhatsApp files never wait for ever.
+    if (hospitalReply === "idle") ai = await retryPendingAi();
   } catch {
     ok = false;
     console.error("[cron] the AI retry job failed.");
@@ -77,7 +88,10 @@ async function runInternalJob(): Promise<Response> {
     ok = false;
     console.error("[cron] the daily brief job failed.");
   }
-  return Response.json({ ok, ai, reminders, dailyBrief }, { status: ok ? 200 : 500 });
+  return Response.json(
+    { ok, hospitalReply, ai, reminders, dailyBrief },
+    { status: ok ? 200 : 500 },
+  );
 }
 
 /** Keeps a patient's private address out of search engines, caches and other websites. */
