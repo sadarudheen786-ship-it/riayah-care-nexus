@@ -24,7 +24,8 @@ export function StatCard({ label, value, delta, icon: Icon, hint, tone = "primar
     <div className="surface-card group relative overflow-hidden p-5 transition-colors hover:border-primary/50">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[13px] text-muted-foreground">{label}</div>
+          {/* Room for two lines, so the numbers of a row of cards are on one line. */}
+          <div className="min-h-10 text-[13px] leading-5 text-muted-foreground">{label}</div>
           <div className="mt-2 font-numeric text-3xl font-medium tracking-tight text-foreground">
             {value}
           </div>

@@ -281,7 +281,7 @@ function CaseWorkspacePage() {
             ref={conversationRef}
             aria-label="Conversation"
             className={cn(
-              "surface-card flex min-w-0 scroll-mb-28 scroll-mt-20 flex-col gap-3 p-4 print:hidden",
+              "surface-card flex min-w-0 overflow-x-hidden scroll-mb-28 scroll-mt-20 flex-col gap-3 p-4 print:hidden",
               isEditing
                 ? "order-last"
                 : "xl:sticky xl:top-20 xl:col-start-2 xl:row-span-3 xl:row-start-1 xl:max-h-[calc(100vh-6rem)] xl:self-start",
@@ -296,7 +296,7 @@ function CaseWorkspacePage() {
               ) : null}
             </h2>
             <Conversation ws={ws} asChat />
-            <ActionTarget actions={["reply"]}>
+            <ActionTarget actions={["reply"]} className="min-w-0">
               <ReplyBox ws={ws} text={replyText} onText={setReplyText} />
             </ActionTarget>
           </section>

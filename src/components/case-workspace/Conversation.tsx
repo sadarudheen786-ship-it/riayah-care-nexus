@@ -60,7 +60,7 @@ export function Conversation({
       // Newest first in the page, drawn from the bottom up: it opens at the newest message.
       className={cn(
         asChat
-          ? "flex max-h-[26rem] min-h-0 flex-col-reverse gap-3 overflow-y-auto overscroll-contain rounded-xl pr-1 xl:max-h-none xl:flex-1"
+          ? "flex max-h-[26rem] min-h-0 min-w-0 flex-col-reverse gap-3 overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl pr-1 xl:max-h-none xl:flex-1"
           : "space-y-3",
       )}
       tabIndex={asChat ? 0 : undefined}
@@ -73,15 +73,18 @@ export function Conversation({
           <li
             key={m.id}
             className={cn(
-              "w-[88%] shrink-0 rounded-2xl p-3",
+              // A long link or file name wraps anywhere, so nothing is wider than the panel.
+              "w-[88%] min-w-0 shrink-0 rounded-2xl p-3 wrap-anywhere",
               outgoing ? "ml-auto rounded-br-md bg-secondary" : "rounded-bl-md bg-muted",
             )}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Icon className="h-3.5 w-3.5" />
-                {KIND_LABEL[m.kind]} · {outgoing ? "Sent" : "Received"}
-                {m.counterpart ? ` · ${m.counterpart}` : ""}
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="min-w-0">
+                  {KIND_LABEL[m.kind]} · {outgoing ? "Sent" : "Received"}
+                  {m.counterpart ? ` · ${m.counterpart}` : ""}
+                </span>
               </span>
               <span>{when(m.occurredAt)}</span>
             </div>

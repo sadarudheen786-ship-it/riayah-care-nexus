@@ -50,7 +50,7 @@ export function ConfirmMessage({
     <Button
       size="sm"
       variant="outline"
-      className="mt-2"
+      className="mt-2 h-auto min-h-9 max-w-full whitespace-normal py-1.5"
       disabled={mutation.isPending}
       onClick={() => mutation.mutate(true)}
     >
