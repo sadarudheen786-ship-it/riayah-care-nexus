@@ -11,7 +11,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isMissingSchemaError } from "./hospital-profile";
 import type { Quotation } from "./quotation";
-import { missingItems, quotationDraftSchema, toQuotation } from "./quotation-draft";
+import {
+  doctorPhotoPaths,
+  missingItems,
+  quotationDraftSchema,
+  toQuotation,
+} from "./quotation-draft";
 import { LINK_TOKEN, patientAccess, whatsappNumber } from "./quotation-link";
 import { loadPhotos } from "./quotation-photos";
 
@@ -134,9 +139,11 @@ export const getPatientQuotation = createServerFn({ method: "POST" })
     const status = patientAccess(draft);
     if (status !== "ok") return { status };
     // The quotation is still useful when the photos cannot be read.
-    const photos = await loadPhotos(db, [...new Set(draft.hospitals.map((h) => h.id))]).catch(
-      () => ({}),
-    );
+    const photos = await loadPhotos(
+      db,
+      [...new Set(draft.hospitals.map((h) => h.id))],
+      doctorPhotoPaths(draft),
+    ).catch(() => ({}));
     return {
       status: "ok",
       quotation: toQuotation(draft, row.quotation_number as string, photos),

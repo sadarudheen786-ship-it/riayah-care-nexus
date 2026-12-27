@@ -9,11 +9,14 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { tidyPatientName } from "./email/hospital-email";
-import { isMissingSchemaError } from "./hospital-profile";
+import { canManageLeads } from "./auth-access";
+import { isMissingSchemaError, sniffImageType } from "./hospital-profile";
+import { HOSPITAL_PHOTO_BUCKET } from "./hospitals.functions";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
 import { loadQuotationHospital } from "./quotation-hospital";
 import { loadPhotos } from "./quotation-photos";
 import {
+  doctorPhotoPaths,
   newDraft,
   newDraftHospital,
   quotationDraftSchema,
@@ -139,7 +142,11 @@ export const getQuotation = createServerFn({ method: "GET" })
       leadId: leadDisplayId(text(one(row.cases)?.case_number), row.case_id as string),
       updatedAt: row.updated_at as string,
       draft,
-      photos: await loadPhotos(db, [...new Set(draft.hospitals.map((h) => h.id))]),
+      photos: await loadPhotos(
+        db,
+        [...new Set(draft.hospitals.map((h) => h.id))],
+        doctorPhotoPaths(draft),
+      ),
     };
   });
 
@@ -178,10 +185,68 @@ export const getQuotationHospital = createServerFn({ method: "GET" })
   .handler(
     async ({ data, context }): Promise<{ hospital: DraftHospital; photos: HospitalPhotos }> => {
       const db = context.supabase as unknown as SupabaseClient;
-      const [{ profile, earlier }, photos] = await Promise.all([
-        loadQuotationHospital(db, data.hospitalId),
-        loadPhotos(db, [data.hospitalId]),
-      ]);
+      const { profile, earlier } = await loadQuotationHospital(db, data.hospitalId);
+      const photoPath = earlier?.doctor.photoPath;
+      const photos = await loadPhotos(db, [data.hospitalId], photoPath ? [photoPath] : []);
       return { hospital: newDraftHospital(profile, earlier), photos };
     },
   );
+
+const MAX_DOCTOR_PHOTO_BYTES = 2_000_000;
+
+/**
+ * Stores a doctor's photo for a quotation. The document keeps its path once the
+ * quotation is saved, and later quotations with the same doctor use it again, so
+ * a replaced photo is not deleted.
+ */
+export const uploadDoctorPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z
+      .object({
+        quotationId: z.string().uuid(),
+        hospitalId: z.string().uuid(),
+        base64: z
+          .string()
+          .min(10)
+          .max(Math.ceil((MAX_DOCTOR_PHOTO_BYTES * 4) / 3) + 8),
+      })
+      .parse(input),
+  )
+  .handler(async ({ data, context }): Promise<{ path: string; url: string }> => {
+    // The bucket itself is for admins, so first check that this person may edit quotations.
+    const { data: roles, error: roleError } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId);
+    if (roleError) throw roleError;
+    if (!canManageLeads((roles ?? []).map((r) => r.role as string))) {
+      throw new Error("You may not add photos.");
+    }
+    const db = context.supabase as unknown as SupabaseClient;
+    const [quotation, hospital] = await Promise.all([
+      db.from("patient_quotations").select("id").eq("id", data.quotationId).maybeSingle(),
+      db.from("hospitals").select("id").eq("id", data.hospitalId).maybeSingle(),
+    ]);
+    if (quotation.error) fail(quotation.error);
+    if (hospital.error) throw hospital.error;
+    if (!quotation.data || !hospital.data) throw new Error("Quotation not found.");
+
+    const { base64ToBytes } = await import("./intake/bytes");
+    const bytes = base64ToBytes(data.base64);
+    const type = sniffImageType(bytes);
+    const extension = type
+      ? { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[type]
+      : null;
+    if (!type || !extension) throw new Error("Use a JPEG, PNG or WebP photo.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const path = `${data.hospitalId}/doctor-${crypto.randomUUID()}.${extension}`;
+    const storage = (supabaseAdmin as unknown as SupabaseClient).storage.from(
+      HOSPITAL_PHOTO_BUCKET,
+    );
+    const { error } = await storage.upload(path, bytes, { contentType: type, upsert: false });
+    if (error) throw new Error("Could not store the photo. Try again.");
+    const { data: signed } = await storage.createSignedUrl(path, 4 * 60 * 60);
+    if (!signed?.signedUrl) throw new Error("Could not open the stored photo. Try again.");
+    return { path, url: signed.signedUrl };
+  });

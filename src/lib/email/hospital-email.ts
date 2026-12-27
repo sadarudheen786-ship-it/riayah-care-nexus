@@ -166,6 +166,7 @@ export function buildHospitalOpinionEmail(input: HospitalEmailInput): BuiltEmail
     "Expected hospital stay and total stay in India, in days, and the cost of extra days",
     "Deposit and payment terms",
     "The treating doctor's name, specialty, years of experience and languages",
+    "A photo of the doctor that we may show to the patient",
     "Any further tests or reports you need",
   ];
 
@@ -296,7 +297,14 @@ export function summarizeReports(items: ReportExtractionLike[]): {
 
 /** "Sadarudheen_anwar" (a WhatsApp profile name) becomes "Sadarudheen Anwar". */
 export function tidyPatientName(value: string | null | undefined): string | null {
-  const cleaned = (value ?? "").replace(/[_.]+/g, " ").replace(/\s+/g, " ").trim();
+  const cleaned = (value ?? "")
+    .replace(
+      /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200D|\uFE0F/gu,
+      " ",
+    )
+    .replace(/[_.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!cleaned || !/\p{L}/u.test(cleaned)) return null;
   return cleaned
     .split(" ")

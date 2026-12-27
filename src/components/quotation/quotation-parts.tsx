@@ -409,30 +409,33 @@ export function Doctor({ hospital: { doctor } }: { hospital: QuotationHospital }
   return (
     <>
       <Heading text={LABELS.yourDoctor} />
-      <dl className="qd-form">
-        <Row
-          label={LABELS.doctor}
-          value={{
-            en: (
-              <WithSecondLine
-                first={<strong>{doctor.name.en}</strong>}
-                second={doctor.specialty.en}
-              />
-            ),
-            ar: (
-              <WithSecondLine
-                first={<strong>{doctor.name.ar}</strong>}
-                second={doctor.specialty.ar}
-              />
-            ),
-          }}
-        />
-        <Row
-          label={LABELS.experience}
-          value={{ en: `${years} ${years === 1 ? "year" : "years"}`, ar: arabicYears(years) }}
-        />
-        <Row label={LABELS.languages} value={doctor.languages} />
-      </dl>
+      <div className="qd-doctor">
+        {doctor.photoUrl ? <img src={doctor.photoUrl} alt={doctor.name.en} /> : null}
+        <dl className="qd-form">
+          <Row
+            label={LABELS.doctor}
+            value={{
+              en: (
+                <WithSecondLine
+                  first={<strong>{doctor.name.en}</strong>}
+                  second={doctor.specialty.en}
+                />
+              ),
+              ar: (
+                <WithSecondLine
+                  first={<strong>{doctor.name.ar}</strong>}
+                  second={doctor.specialty.ar}
+                />
+              ),
+            }}
+          />
+          <Row
+            label={LABELS.experience}
+            value={{ en: `${years} ${years === 1 ? "year" : "years"}`, ar: arabicYears(years) }}
+          />
+          <Row label={LABELS.languages} value={doctor.languages} />
+        </dl>
+      </div>
       {hasText(doctor.bio) ? (
         <Both text={doctor.bio} layout="sides" className="qd-prose qd-bio" />
       ) : null}

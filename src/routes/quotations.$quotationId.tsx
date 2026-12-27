@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link, useBlocker } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, Pencil, Printer, Save } from "lucide-react";
+import { Eye, Languages, Pencil, Printer, Save } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { printQuotation, QUOTATION_FONTS } from "@/components/quotation/quotatio
 import { QuotationFrame } from "@/components/quotation/QuotationFrame";
 import { ReplyFill } from "@/components/quotation/ReplyFill";
 import { SendPdf } from "@/components/quotation/SendPdf";
+import { useOtherLanguage } from "@/components/quotation/use-other-language";
 import { missingItems, REVIEW_GAP, toQuotation, type QuotationDraft } from "@/lib/quotation-draft";
 import { applyReplies } from "@/lib/quotation-reply";
 import { getQuotation, saveQuotation, type StoredQuotation } from "@/lib/quotations.functions";
@@ -62,6 +63,7 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
   const [saved, setSaved] = useState({ draft: stored.draft, updatedAt: stored.updatedAt });
   const [makeNow, setMakeNow] = useState<string | null>(null);
   const [isPreview, setIsPreview] = useState(false);
+  const otherLanguage = useOtherLanguage(stored.id, draft, setDraft);
 
   const isChanged = draft !== saved.draft;
   const gaps = useMemo(() => missingItems(draft), [draft]);
@@ -171,6 +173,7 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
           onRead={(read) => {
             setPhotos((old) => ({ ...old, ...read.photos }));
             setDraft((old) => applyReplies(old, read));
+            otherLanguage.remember(read.arabic);
           }}
           onChecked={() => mutation.mutate({ ...draft, review: { needed: false, notes: [] } })}
         />
@@ -193,14 +196,28 @@ function QuotationEditor({ stored }: { stored: StoredQuotation }) {
           <QuotationFrame quotation={quotation} />
         </div>
       ) : (
-        <>
+        <div className="space-y-6" onBlur={otherLanguage.onBlur}>
+          <div className="flex min-h-9 flex-wrap items-center gap-3 text-sm text-muted-foreground">
+            <p role="status">
+              {otherLanguage.isWriting
+                ? "Writing the other language…"
+                : "Type in English or Arabic. The empty box beside it is filled in for you."}
+            </p>
+            {otherLanguage.waiting && !otherLanguage.isWriting ? (
+              <Button variant="outline" size="sm" onClick={otherLanguage.fillNow}>
+                <Languages className="mr-1 h-4 w-4" /> Fill the empty language boxes
+              </Button>
+            ) : null}
+          </div>
           <QuotationForm
+            quotationId={stored.id}
+            photos={photos}
             draft={draft}
             onChange={setDraft}
             onPhotos={(added) => setPhotos((old) => ({ ...old, ...added }))}
           />
           <div className="flex justify-end">{saveButton}</div>
-        </>
+        </div>
       )}
     </div>
   );

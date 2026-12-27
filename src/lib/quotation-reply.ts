@@ -11,6 +11,7 @@ import type { Bilingual, QuotationCurrency, QuotationPrice } from "./quotation";
 import {
   newDraftHospital,
   USD_PER_UNIT,
+  type DoctorPhoto,
   type DraftHospital,
   type HospitalPhotos,
   type HospitalProfileForDraft,
@@ -133,9 +134,9 @@ export const hospitalReplyJsonSchema = object({
   notes_for_staff: { type: "array", items: { type: "string" } },
 });
 
-export const arabicListSchema = z.object({ arabic: z.array(z.string()) });
-export const arabicListJsonSchema = object({
-  arabic: { type: "array", items: { type: "string" } },
+export const textListSchema = z.object({ texts: z.array(z.string()) });
+export const textListJsonSchema = object({
+  texts: { type: "array", items: { type: "string" } },
 });
 
 /* ---------- numbers ---------- */
@@ -228,6 +229,8 @@ export type ReadReply = Source & {
   profile: HospitalProfileForDraft;
   /** This hospital's part of its last quotation. */
   earlier: DraftHospital | null;
+  /** Photos of this hospital's doctors in earlier quotations. */
+  doctorPhotos: DoctorPhoto[];
   reply: HospitalReply;
   rates: UsdRates;
   notes: string[];
@@ -258,6 +261,16 @@ function readDays(
   return low === high ? { low } : { low: Math.min(low, high), high: Math.max(low, high) };
 }
 
+/** "Dr. Arun Nair" and "dr arun nair" are the same doctor; an empty name is nobody. */
+function isSameName(a: string, b: string): boolean {
+  const plain = (name: string) =>
+    name
+      .toLowerCase()
+      .replace(/^\s*(dr|prof)\b\.?/, "")
+      .replace(/[^\p{L}]/gu, "");
+  return plain(a) !== "" && plain(a) === plain(b);
+}
+
 const isEmptyPrice = (price: QuotationPrice) =>
   (price.kind === "fixed" && price.amount === 0) ||
   (price.kind === "range" && price.low === 0 && price.high === 0);
@@ -275,8 +288,7 @@ function fillHospital(
     // What the hospital says now goes before what an earlier quotation said.
     const blank = { en: "", ar: "" };
     const isSameDoctor =
-      reply.doctor_name?.en.toLowerCase().replace(/\W/g, "") ===
-      hospital.doctor.name.en.toLowerCase().replace(/\W/g, "");
+      reply.doctor_name && isSameName(reply.doctor_name.en, hospital.doctor.name.en);
     if (reply.doctor_name && !isSameDoctor) {
       hospital.doctor = {
         name: blank,
@@ -302,10 +314,15 @@ function fillHospital(
     hasFiles: read.hasFiles,
   };
   const { doctor } = hospital;
+  const doctorName = fill(doctor.name, reply.doctor_name);
+  const photoPath =
+    doctor.photoPath ??
+    read.doctorPhotos.find((photo) => isSameName(photo.name, doctorName.en))?.path;
   const next: DraftHospital = {
     ...hospital,
     doctor: {
-      name: fill(doctor.name, reply.doctor_name),
+      ...(photoPath ? { photoPath } : {}),
+      name: doctorName,
       specialty: fill(doctor.specialty, reply.doctor_specialty),
       yearsOfExperience:
         doctor.yearsOfExperience || Math.min(80, Math.floor(reply.doctor_experience_years ?? 0)),

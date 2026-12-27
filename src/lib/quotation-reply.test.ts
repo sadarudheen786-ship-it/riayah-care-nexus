@@ -59,6 +59,7 @@ const read = (part: Partial<ReadReply> = {}, all: Partial<ReadReplies> = {}): Re
     {
       profile: PROFILE,
       earlier: null,
+      doctorPhotos: [],
       reply: reply(),
       rates: { ...FIXED_USD_RATES, INR: 0.0108 },
       notes: [],
@@ -163,6 +164,15 @@ describe("filling a quotation from a hospital's reply", () => {
     const kept = applyReplies(start(), read({ earlier, reply: reply({ doctor_name: null }) }));
     assert.equal(kept.hospitals[0].doctor.name.en, "Dr. Earlier");
     assert.ok(kept.review.notes.some((n) => n.includes("last quotation")));
+  });
+
+  it("uses the photo of the same doctor from an earlier quotation, never another's", () => {
+    const path = `${PROFILE.id}/doctor-${PROFILE.id}.jpg`;
+    const photo = (name: string) =>
+      applyReplies(start(), read({ doctorPhotos: [{ name, path }] })).hospitals[0].doctor.photoPath;
+    assert.equal(photo("dr sample"), path);
+    assert.equal(photo("Dr. Other"), undefined);
+    assert.equal(photo(""), undefined);
   });
 
   it("keeps commissions, links and phone numbers out of patient texts", () => {

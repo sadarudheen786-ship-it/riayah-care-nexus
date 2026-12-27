@@ -298,6 +298,27 @@
   border-top: 0.2mm solid var(--qd-line);
 }
 
+.qd-doctor {
+  display: flex;
+  align-items: flex-start;
+  gap: 4mm;
+}
+
+.qd-doctor > .qd-form {
+  flex: 1;
+  min-width: 0;
+}
+
+.qd-doctor > img {
+  flex: none;
+  width: 24mm;
+  height: 28mm;
+  object-fit: cover;
+  object-position: top;
+  border: 0.3mm solid var(--qd-gold);
+  padding: 0.7mm;
+}
+
 /* Label and value in the leading language, then value and label in the other. */
 .qd-row {
   display: grid;

@@ -10,6 +10,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { indiaToday, quotationDraftSchema } from "./quotation-draft";
 import { loadQuotationHospital } from "./quotation-hospital";
 import { loadPhotos } from "./quotation-photos";
+import type { Translations } from "./quotation-translate";
 import { textsNeedingArabic, type ReadReplies, type ReadReply } from "./quotation-reply";
 
 const MAX_HOSPITALS = 3;
@@ -73,6 +74,7 @@ export const readQuotationReplies = createServerFn({ method: "POST" })
       loadPhotos(
         db,
         chosen.map((s) => s.hospitalId),
+        known.flatMap((k) => k.doctorPhotos.map((photo) => photo.path)),
       ),
     ]);
 
@@ -98,4 +100,40 @@ export const readQuotationReplies = createServerFn({ method: "POST" })
       exchangeRate: usdPerUnit > 0 ? { usdPerUnit, asOf: indiaToday() } : null,
       problems,
     };
+  });
+
+/** The other language for texts typed in the form; staff check them there. */
+export const translateQuotationTexts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => {
+    const texts = z.array(z.string().trim().min(1).max(1500)).max(200);
+    return z.object({ id: z.string().uuid(), toArabic: texts, toEnglish: texts }).parse(input);
+  })
+  .handler(async ({ data, context }): Promise<Translations> => {
+    // Only for people who may see this quotation.
+    const db = context.supabase as unknown as SupabaseClient;
+    const { data: found, error } = await db
+      .from("patient_quotations")
+      .select("id")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (error) throw error;
+    if (!found) throw new Error("Quotation not found.");
+    const { aiAvailable, retryLaterReason } = await import("./intake/ai.server");
+    if (!aiAvailable()) throw new Error("The AI is not available here. Type both languages.");
+    const { arabicFor, englishFor } = await import("./quotation-reply.server");
+    try {
+      const [arabic, english] = await Promise.all([
+        arabicFor(data.toArabic),
+        englishFor(data.toEnglish),
+      ]);
+      return { arabic, english };
+    } catch (e) {
+      console.error("[quotation-reply] a translation failed.");
+      throw new Error(
+        retryLaterReason(e)
+          ? "The AI is busy or today's free limit is used up. Try again later, or type it."
+          : "Could not write the other language. Try again, or type it.",
+      );
+    }
   });

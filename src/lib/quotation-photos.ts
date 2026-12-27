@@ -4,12 +4,21 @@ import type { HospitalPhotos } from "./quotation-draft";
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
 
-/** Short-lived links to the hospitals' own photos. The client decides who may read them. */
+/** Short-lived links to hospitals' and doctors' photos. The client decides who may read them. */
 export async function loadPhotos(
   db: SupabaseClient,
   hospitalIds: string[],
+  doctorPaths: string[] = [],
 ): Promise<HospitalPhotos> {
   const photos: HospitalPhotos = {};
+  await Promise.all(
+    [...new Set(doctorPaths)].map(async (path) => {
+      const { data } = await db.storage
+        .from(HOSPITAL_PHOTO_BUCKET)
+        .createSignedUrl(path, 4 * 60 * 60);
+      if (data?.signedUrl) photos[path] = { url: data.signedUrl, credit: null };
+    }),
+  );
   if (!hospitalIds.length) return photos;
   const { data, error } = await db.from("hospitals").select("*").in("id", hospitalIds);
   if (error) throw error;

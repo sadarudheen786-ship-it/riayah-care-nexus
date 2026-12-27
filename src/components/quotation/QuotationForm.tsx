@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Plus, Trash2 } from "lucide-react";
@@ -22,6 +22,7 @@ import {
   type QuotationDraft,
 } from "@/lib/quotation-draft";
 import { getQuotationHospital } from "@/lib/quotations.functions";
+import { DoctorPhotoField } from "./DoctorPhotoField";
 import {
   BilingualField,
   BilingualList,
@@ -34,11 +35,15 @@ import {
 const MAX_HOSPITALS = 3;
 
 export function QuotationForm({
+  quotationId,
   draft,
+  photos,
   onChange,
   onPhotos,
 }: {
+  quotationId: string;
   draft: QuotationDraft;
+  photos: HospitalPhotos;
   /** Takes an updater, so a hospital that arrives late does not undo newer typing. */
   onChange: (update: (draft: QuotationDraft) => QuotationDraft) => void;
   onPhotos: (photos: HospitalPhotos) => void;
@@ -48,6 +53,14 @@ export function QuotationForm({
     onChange((old) => ({ ...old, patient: { ...old.patient, ...part } }));
   const patchRate = (part: Partial<QuotationDraft["exchangeRate"]>) =>
     onChange((old) => ({ ...old, exchangeRate: { ...old.exchangeRate, ...part } }));
+  // The latest draft, because an upload can finish after newer typing.
+  const patchDoctorPhoto = (index: number, photoPath: string | undefined) =>
+    onChange((old) => ({
+      ...old,
+      hospitals: old.hospitals.map((h, i) =>
+        i === index ? { ...h, doctor: { ...h.doctor, photoPath } } : h,
+      ),
+    }));
 
   return (
     <div className="space-y-6">
@@ -156,6 +169,18 @@ export function QuotationForm({
           number={index + 1}
           hospital={hospital}
           currency={draft.currency}
+          doctorPhoto={
+            <DoctorPhotoField
+              quotationId={quotationId}
+              hospitalId={hospital.id}
+              url={hospital.doctor.photoPath && photos[hospital.doctor.photoPath]?.url}
+              onUploaded={({ path, url }) => {
+                onPhotos({ [path]: { url, credit: null } });
+                patchDoctorPhoto(index, path);
+              }}
+              onRemove={() => patchDoctorPhoto(index, undefined)}
+            />
+          }
           onChange={(part) =>
             onChange((old) => ({
               ...old,
@@ -266,12 +291,14 @@ function HospitalSection({
   number,
   hospital,
   currency,
+  doctorPhoto,
   onChange,
   onRemove,
 }: {
   number: number;
   hospital: DraftHospital;
   currency: QuotationCurrency;
+  doctorPhoto: ReactNode;
   onChange: (part: Partial<DraftHospital>) => void;
   onRemove: () => void;
 }) {
@@ -337,6 +364,7 @@ function HospitalSection({
       />
 
       <h3 className="border-t border-border pt-4 text-sm font-semibold">Doctor</h3>
+      {doctorPhoto}
       <BilingualField label="Name" value={doctor.name} onChange={(name) => patchDoctor({ name })} />
       <BilingualField
         label="Specialty"

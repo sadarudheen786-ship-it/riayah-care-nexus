@@ -12,7 +12,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PRINT_PATH } from "./auth-access";
 import type { Quotation } from "./quotation";
-import { missingItems, quotationDraftSchema, toQuotation } from "./quotation-draft";
+import {
+  doctorPhotoPaths,
+  missingItems,
+  quotationDraftSchema,
+  toQuotation,
+} from "./quotation-draft";
 import { loadPhotos } from "./quotation-photos";
 
 type Row = Record<string, unknown>;
@@ -91,6 +96,10 @@ export const getPrintQuotation = createServerFn({ method: "POST" })
     if (error || !found) return null;
     const row = found as Row;
     const draft = quotationDraftSchema.parse(row.document);
-    const photos = await loadPhotos(db, [...new Set(draft.hospitals.map((h) => h.id))]);
+    const photos = await loadPhotos(
+      db,
+      [...new Set(draft.hospitals.map((h) => h.id))],
+      doctorPhotoPaths(draft),
+    );
     return toQuotation(draft, row.quotation_number as string, photos);
   });

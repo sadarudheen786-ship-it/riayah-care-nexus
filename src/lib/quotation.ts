@@ -27,6 +27,8 @@ export type QuotationPrice =
 export type DayRange = { low: number; high?: number };
 
 export type QuotationDoctor = {
+  /** Leave out to show the text alone. */
+  photoUrl?: string;
   name: Bilingual;
   specialty: Bilingual;
   yearsOfExperience: number;

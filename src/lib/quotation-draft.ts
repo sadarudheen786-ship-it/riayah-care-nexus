@@ -58,6 +58,10 @@ export function parseHospitalWording(value: unknown): HospitalWording {
   return parsed.success ? parsed.data : hospitalWordingSchema.parse({});
 }
 
+/** "<hospital id>/doctor-<random id>.jpg" */
+export const DOCTOR_PHOTO_PATH = /^[0-9a-f-]{36}\/doctor-[0-9a-f-]{36}\.(jpg|png|webp)$/;
+export type DoctorPhoto = { name: string; path: string };
+
 const draftHospital = z.object({
   id: z.string().uuid(),
   name: bilingual,
@@ -67,6 +71,8 @@ const draftHospital = z.object({
   centresOfExcellence: z.array(bilingual).max(12),
   pageUrl: z.string().max(500).optional(),
   doctor: z.object({
+    /** In the private hospital-photos bucket. Only a doctor's photo can be named here. */
+    photoPath: z.string().max(200).regex(DOCTOR_PHOTO_PATH).optional(),
     name: bilingual,
     specialty: bilingual,
     yearsOfExperience: z.number().int().min(0).max(80),
@@ -148,6 +154,14 @@ export function addDays(iso: string, count: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+/** A lead's own text in its own box: Arabic names go to the Arabic side. */
+function inItsLanguage(value: string | null): Bilingual {
+  const text = (value ?? "").slice(0, 300);
+  return /[\u0600-\u06FF]/.test(text) && !/[A-Za-z]/.test(text)
+    ? { en: "", ar: text }
+    : { en: text, ar: "" };
+}
+
 export function newDraft(
   patient: { name: string | null; country: string | null; condition: string | null },
   today = indiaToday(),
@@ -162,9 +176,9 @@ export function newDraft(
     issuedOn: today,
     validUntil: addDays(today, 30),
     patient: {
-      name: { en: (patient.name ?? "").slice(0, 300), ar: "" },
+      name: inItsLanguage(patient.name),
       country: { en: country.slice(0, 300), ar: known?.ar ?? "" },
-      condition: { en: (patient.condition ?? "").slice(0, 300), ar: "" },
+      condition: inItsLanguage(patient.condition),
     },
     currency,
     exchangeRate: { usdPerUnit: USD_PER_UNIT[currency], asOf: today },
@@ -289,7 +303,13 @@ export function missingItems(draft: QuotationDraft): string[] {
   return gaps;
 }
 
+/** Hospitals' photos by hospital id, and doctors' photos by their path. */
 export type HospitalPhotos = Record<string, { url: string; credit: string | null }>;
+
+/** The doctors' photos a draft uses, for loadPhotos. */
+export function doctorPhotoPaths(draft: QuotationDraft): string[] {
+  return draft.hospitals.flatMap((h) => (h.doctor.photoPath ? [h.doctor.photoPath] : []));
+}
 
 /** The stored draft with everything QuotationDocument needs. */
 export function toQuotation(
@@ -305,9 +325,13 @@ export function toQuotation(
     contact: COMPANY_CONTACT,
     hospitals: draft.hospitals.map((hospital) => {
       const photo = photos[hospital.id];
-      return photo
-        ? { ...hospital, photoUrl: photo.url, photoCredit: photo.credit ?? undefined }
-        : hospital;
+      const { photoPath, ...doctor } = hospital.doctor;
+      const doctorPhoto = photoPath ? photos[photoPath] : undefined;
+      return {
+        ...hospital,
+        doctor: doctorPhoto ? { ...doctor, photoUrl: doctorPhoto.url } : doctor,
+        ...(photo ? { photoUrl: photo.url, photoCredit: photo.credit ?? undefined } : {}),
+      };
     }),
   };
 }
