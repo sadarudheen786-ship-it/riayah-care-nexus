@@ -32,12 +32,17 @@ function cleaned(value: string, max: number): string {
     .slice(0, max);
 }
 
+/** "MEDICAL MANAGEMENT" as "medical management"; a short word like "CABG" stays. */
+function withoutCapitals(text: string): string {
+  return /[a-z]/.test(text) || !/[A-Z]{6}/.test(text) ? text : text.toLowerCase();
+}
+
 const both = (max: number) =>
   z
     .object({ en: z.string().nullable(), ar: z.string().nullable() })
     .nullable()
     .transform((value): Bilingual | null => {
-      const text = cleaned(value?.en ?? "", max);
+      const text = withoutCapitals(cleaned(value?.en ?? "", max));
       if (!text || INTERNAL.test(text)) return null;
       const en = text.charAt(0).toUpperCase() + text.slice(1);
       return { en, ar: cleaned(value?.ar ?? "", max) };
@@ -113,7 +118,7 @@ const costJson = object({
   currency: orNull({ type: "string" }),
 });
 
-export const hospitalReplyJsonSchema = object({
+const replyJsonProperties: Record<keyof HospitalReply, unknown> = {
   has_quotation: { type: "boolean" },
   treatment_plan: pairOrNull,
   doctor_name: pairOrNull,
@@ -132,7 +137,68 @@ export const hospitalReplyJsonSchema = object({
   deposit_and_payment: pairOrNull,
   notes_for_patient: pairsJson,
   notes_for_staff: { type: "array", items: { type: "string" } },
-});
+};
+
+/**
+ * The reply is read in three parts at the same time: one long answer in two
+ * languages takes the AI more than a minute.
+ */
+const REPLY_PARTS = {
+  basics: {
+    has_quotation: true,
+    treatment_plan: true,
+    hospital_stay_days: true,
+    india_stay_days: true,
+    evaluation_cost: true,
+    treatment_cost: true,
+    cost_only_after_evaluation: true,
+    extra_stay: true,
+    deposit_and_payment: true,
+    notes_for_staff: true,
+  },
+  doctor: {
+    doctor_name: true,
+    doctor_specialty: true,
+    doctor_experience_years: true,
+    doctor_languages: true,
+    doctor_bio: true,
+  },
+  lists: { included: true, not_included: true, notes_for_patient: true },
+} as const;
+
+const partJson = (part: object) =>
+  object(
+    Object.fromEntries(
+      Object.entries(replyJsonProperties).filter(([property]) => property in part),
+    ),
+  );
+export const replyParts = {
+  basics: {
+    schema: hospitalReplySchema.pick(REPLY_PARTS.basics),
+    jsonSchema: partJson(REPLY_PARTS.basics),
+  },
+  doctor: {
+    schema: hospitalReplySchema.pick(REPLY_PARTS.doctor),
+    jsonSchema: partJson(REPLY_PARTS.doctor),
+  },
+  lists: {
+    schema: hospitalReplySchema.pick(REPLY_PARTS.lists),
+    jsonSchema: partJson(REPLY_PARTS.lists),
+  },
+};
+
+export const NO_DOCTOR: Pick<HospitalReply, keyof typeof REPLY_PARTS.doctor> = {
+  doctor_name: null,
+  doctor_specialty: null,
+  doctor_experience_years: null,
+  doctor_languages: null,
+  doctor_bio: null,
+};
+export const NO_LISTS: Pick<HospitalReply, keyof typeof REPLY_PARTS.lists> = {
+  included: [],
+  not_included: [],
+  notes_for_patient: [],
+};
 
 export const textListSchema = z.object({ texts: z.array(z.string()) });
 export const textListJsonSchema = object({
@@ -231,6 +297,8 @@ export type ReadReply = Source & {
   earlier: DraftHospital | null;
   /** Photos of this hospital's doctors in earlier quotations. */
   doctorPhotos: DoctorPhoto[];
+  /** A doctor's photo from the hospital's files, as base64. Not stored yet. */
+  foundPhoto: string | null;
   reply: HospitalReply;
   rates: UsdRates;
   notes: string[];
@@ -259,6 +327,14 @@ function readDays(
   const high = whole(read.high ?? read.low);
   if (now.low > 0 || !low || !high) return now;
   return low === high ? { low } : { low: Math.min(low, high), high: Math.max(low, high) };
+}
+
+/** True when the doctor's photo is not known yet, but the hospital sent one. */
+export function hasNewPhoto(read: ReadReply): boolean {
+  const name = read.reply.doctor_name?.en ?? "";
+  return Boolean(
+    read.foundPhoto && name && !read.doctorPhotos.some((photo) => isSameName(photo.name, name)),
+  );
 }
 
 /** "Dr. Arun Nair" and "dr arun nair" are the same doctor; an empty name is nobody. */

@@ -146,6 +146,8 @@ export async function workersJson<T>(params: {
   schema: z.ZodType<T, z.ZodTypeDef, unknown>;
   jsonSchema?: Record<string, unknown>;
   maxTokens?: number;
+  /** Try the schema in the prompt first: long texts then follow the instructions better. */
+  schemaInPromptFirst?: boolean;
 }): Promise<{ data: T; model: string } | null> {
   const ai = workersAiBinding();
   if (!ai) return null;
@@ -160,7 +162,7 @@ export async function workersJson<T>(params: {
       text: input.text,
       images,
       jsonSchema: params.jsonSchema,
-      strictSchema: attempt === 1,
+      strictSchema: (attempt === 1) !== Boolean(params.schemaInPromptFirst),
       maxTokens: params.maxTokens,
     });
     try {

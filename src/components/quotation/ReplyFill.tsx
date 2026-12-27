@@ -5,8 +5,9 @@ import { CheckCircle2, LoaderCircle, MailOpen } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { QuotationDraft } from "@/lib/quotation-draft";
-import type { ReadReplies } from "@/lib/quotation-reply";
+import { hasNewPhoto, type ReadReplies } from "@/lib/quotation-reply";
 import { readQuotationReplies } from "@/lib/quotation-reply.functions";
+import { uploadDoctorPhoto } from "@/lib/quotations.functions";
 import { FormSection } from "./form-fields";
 
 /** Fills the form from the hospitals' replies, then asks staff to check it. */
@@ -30,8 +31,35 @@ export function ReplyFill({
   onChecked: () => void;
 }) {
   const readReplies = useServerFn(readQuotationReplies);
+  const uploadPhoto = useServerFn(uploadDoctorPhoto);
   const read = useMutation({
-    mutationFn: () => readReplies({ data: { id: quotationId } }),
+    mutationFn: async () => {
+      const result = await readReplies({ data: { id: quotationId } });
+      const photos = { ...result.photos };
+      const replies = await Promise.all(
+        result.replies.map(async (reply) => {
+          if (!hasNewPhoto(reply) || !reply.foundPhoto || !reply.reply.doctor_name) return reply;
+          const name = reply.reply.doctor_name.en;
+          try {
+            const { path, url } = await uploadPhoto({
+              data: { quotationId, hospitalId: reply.profile.id, base64: reply.foundPhoto },
+            });
+            photos[path] = { url, credit: null };
+            return {
+              ...reply,
+              doctorPhotos: [...reply.doctorPhotos, { name, path }],
+              notes: [...reply.notes, `Photo from the hospital's file: check that it is ${name}.`],
+            };
+          } catch {
+            return {
+              ...reply,
+              notes: [...reply.notes, "The doctor's photo could not be stored. Add it yourself."],
+            };
+          }
+        }),
+      );
+      return { ...result, replies, photos };
+    },
     onSuccess: (result) => {
       if (result.replies.length || Object.keys(result.arabic).length) onRead(result);
       else toast.info(result.problems.join(" ") || "Nothing new was found to fill in.");

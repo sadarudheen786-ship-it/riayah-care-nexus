@@ -119,6 +119,8 @@ type AiJsonParams<T> = {
   schema: z.ZodType<T, z.ZodTypeDef, unknown>;
   jsonSchema?: Record<string, unknown>;
   maxTokens?: number;
+  /** Workers AI only; see workersJson. */
+  schemaInPromptFirst?: boolean;
 };
 
 /**

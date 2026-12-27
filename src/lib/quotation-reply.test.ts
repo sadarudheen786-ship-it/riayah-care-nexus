@@ -13,8 +13,10 @@ import {
   applyReplies,
   currencyCode,
   FIXED_USD_RATES,
+  hasNewPhoto,
   hospitalReplySchema,
   mentionsNumber,
+  replyParts,
   textsNeedingArabic,
   type HospitalReply,
   type ReadReplies,
@@ -60,6 +62,7 @@ const read = (part: Partial<ReadReply> = {}, all: Partial<ReadReplies> = {}): Re
       profile: PROFILE,
       earlier: null,
       doctorPhotos: [],
+      foundPhoto: null,
       reply: reply(),
       rates: { ...FIXED_USD_RATES, INR: 0.0108 },
       notes: [],
@@ -175,6 +178,14 @@ describe("filling a quotation from a hospital's reply", () => {
     assert.equal(photo(""), undefined);
   });
 
+  it("stores a photo from the hospital's file only for a doctor without one", () => {
+    const [found] = read({ foundPhoto: "abcd" }).replies;
+    assert.equal(hasNewPhoto(found), true);
+    assert.equal(hasNewPhoto({ ...found, doctorPhotos: [{ name: "Sample", path: "p" }] }), false);
+    assert.equal(hasNewPhoto({ ...found, reply: reply({ doctor_name: null }) }), false);
+    assert.equal(hasNewPhoto({ ...found, foundPhoto: null }), false);
+  });
+
   it("keeps commissions, links and phone numbers out of patient texts", () => {
     const parsed = reply({
       included: [both("Surgery"), both("10% referral fee for RiayahCare"), both("Commission")],
@@ -182,6 +193,18 @@ describe("filling a quotation from a hospital's reply", () => {
     });
     assert.deepEqual(parsed.included, [both("Surgery")]);
     assert.equal(parsed.deposit_and_payment?.en, "Pay 30% at or");
+  });
+
+  it("writes text in capitals normally, but keeps abbreviations", () => {
+    const plan = (en: string) => reply({ treatment_plan: both(en) }).treatment_plan?.en;
+    assert.equal(plan("MEDICAL MANAGEMENT"), "Medical management");
+    assert.equal(plan("CABG"), "CABG");
+    assert.equal(plan("Bypass surgery (CABG)"), "Bypass surgery (CABG)");
+  });
+
+  it("reads the reply in parts that together have every field once", () => {
+    const fields = Object.values(replyParts).flatMap((part) => part.jsonSchema.required);
+    assert.deepEqual([...fields].sort(), Object.keys(hospitalReplySchema.shape).sort());
   });
 
   it("splits items written on one line, when both languages have as many", () => {
