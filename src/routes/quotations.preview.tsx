@@ -33,7 +33,7 @@ export const Route = createFileRoute("/quotations/preview")({
     links: [
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Lora:wght@600&family=Noto+Naskh+Arabic:wght@700&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Lora:wght@400;500;600&family=Noto+Naskh+Arabic:wght@400;500;600;700&display=swap",
       },
     ],
   }),
@@ -60,7 +60,7 @@ function QuotationPreviewPage() {
   return (
     <div>
       <PageHeader
-        className="print:hidden"
+        className="grid-cols-1 print:hidden"
         eyebrow="Design preview"
         title="Patient quotation"
         subtitle="Made-up patient, hospitals and prices. Nothing here is saved or sent."

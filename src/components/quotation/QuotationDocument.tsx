@@ -1,20 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import {
-  BedDouble,
-  CalendarCheck,
-  Check,
-  FileText,
-  Globe,
-  HeartHandshake,
-  Languages,
-  Mail,
-  MessageCircle,
-  Minus,
-  PlaneLanding,
-  Stethoscope,
-  type LucideIcon,
-} from "lucide-react";
-import {
   formatDays,
   formatPrice,
   formatQuotationDate,
@@ -29,13 +14,14 @@ import {
   DOCUMENTS_TO_BRING,
   LABELS,
   NEXT_STEPS,
+  OPTIONS,
   PAYMENT_NOTE,
   SERVICES,
-  type ServiceIcon,
 } from "./quotation-text";
 import "./quotation.css";
 
-const LOGO_URL = "/brand/riayahcare-logo-horizontal.svg";
+const LOGO = { src: "/brand/riayahcare-logo-horizontal.svg", width: 1000, height: 250 };
+const COVER_LOGO = { src: "/brand/riayahcare-logo-stacked.svg", width: 600, height: 620 };
 
 /** Pixels kept free on each page: text heights differ slightly when zoomed or printed. */
 const ROUNDING_ALLOWANCE = 10;
@@ -46,7 +32,8 @@ type Block = { key: string; content: ReactNode };
 type Section = { key: string; blocks: Block[] };
 
 /**
- * The patient quotation as A4 pages: cover with comparison, one section per
+ * The patient quotation as A4 pages in the style of an official document:
+ * English on the left, Arabic on the right. Cover with the options, one section per
  * hospital, and RiayahCare's services. Everything shown comes from `quotation`;
  * the fixed wording is in quotation-text.ts. Print the page to get the PDF.
  *
@@ -63,14 +50,14 @@ export function QuotationDocument({ quotation }: { quotation: Quotation }) {
     const root = measureRef.current;
     if (!root) return;
     const measure = () => {
-      const body = root.querySelector<HTMLElement>("[data-page-body]");
-      if (!body) return;
-      const pageHeight = body.clientHeight - ROUNDING_ALLOWANCE;
+      const [coverBody, body] = root.querySelectorAll<HTMLElement>("[data-page-body]");
+      if (!coverBody || !body) return;
       const gap = parseFloat(getComputedStyle(body).rowGap) || 0;
-      const next = [...root.querySelectorAll<HTMLElement>("[data-section]")].map((section) =>
+      const next = [...root.querySelectorAll<HTMLElement>("[data-section]")].map((section, index) =>
         packIntoPages(
           [...section.children].map((block) => block.getBoundingClientRect().height),
-          pageHeight,
+          // The larger logo leaves less room on the cover.
+          (index === 0 ? coverBody : body).clientHeight - ROUNDING_ALLOWANCE,
           gap,
         ),
       );
@@ -95,7 +82,8 @@ export function QuotationDocument({ quotation }: { quotation: Quotation }) {
       {/* Here and not in quotation.css, so other pages keep their own print margins. */}
       <style>{"@page { size: A4; margin: 0; }"}</style>
       <div className="qd-measure" ref={measureRef} aria-hidden inert>
-        <Page quotation={quotation} number={1} total={1} />
+        <Page quotation={quotation} number={1} total={2} />
+        <Page quotation={quotation} number={2} total={2} />
         {sections.map((section) => (
           <div key={section.key} data-section className="qd-measure-section">
             {section.blocks.map((block) => (
@@ -122,9 +110,11 @@ function buildSections(quotation: Quotation): Section[] {
     {
       key: "cover",
       blocks: [
-        { key: "title", content: <CoverTitle quotation={quotation} /> },
-        { key: "patient", content: <PatientStrip quotation={quotation} /> },
-        { key: "comparison", content: <Comparison quotation={quotation} /> },
+        { key: "details", content: <CoverDetails quotation={quotation} /> },
+        ...quotation.hospitals.map((hospital, index) => ({
+          key: hospital.id,
+          content: <HospitalOption hospital={hospital} index={index} quotation={quotation} />,
+        })),
       ],
     },
     ...quotation.hospitals.map((hospital) => ({
@@ -157,16 +147,20 @@ function Page({
   total: number;
   children?: ReactNode;
 }) {
+  const isCover = number === 1;
   return (
     <section className="qd-page" aria-label={`Page ${number} of ${total}`}>
-      <header className="qd-page-head">
-        <img src={LOGO_URL} alt="RiayahCare رعاية" width={1000} height={250} />
+      <header className="qd-page-head" data-cover={isCover || undefined}>
+        <span className="qd-number">
+          {isCover ? <span>{LABELS.quotationNumber.en}</span> : null}
+          {quotation.number}
+        </span>
+        <img {...(isCover ? COVER_LOGO : LOGO)} alt="RiayahCare رعاية" />
         {quotation.isSample ? (
           <span className="qd-sample">
             {LABELS.sample.en} · <Ar>{LABELS.sample.ar}</Ar>
           </span>
         ) : null}
-        <span className="qd-number">{quotation.number}</span>
       </header>
       <div className="qd-page-body" data-page-body>
         {children}
@@ -227,142 +221,150 @@ function Heading({ text }: { text: Bilingual }) {
   );
 }
 
-/* ---------- cover ---------- */
-
-function CoverTitle({ quotation }: { quotation: Quotation }) {
-  const facts: [Bilingual, ReactNode][] = [
-    [LABELS.quotationNumber, quotation.number],
-    [LABELS.date, <DateText key="date" iso={quotation.issuedOn} />],
-    [LABELS.validUntil, <DateText key="until" iso={quotation.validUntil} />],
-  ];
+/** A form row: English label and value, then the Arabic value and label. */
+function Row({ label, value }: { label: Bilingual; value: { en: ReactNode; ar: ReactNode } }) {
   return (
-    <div className="qd-cover-title">
-      <h1>
-        <SideBySide text={LABELS.title} />
-      </h1>
-      <dl className="qd-facts">
-        {facts.map(([label, value]) => (
-          <div key={label.en}>
-            <dt>
-              <InlineLabel text={label} />
-            </dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
+    <tr>
+      <th scope="row">{label.en}</th>
+      <td>{value.en}</td>
+      <td>
+        <Ar>{value.ar}</Ar>
+      </td>
+      <th scope="row">
+        <Ar>{label.ar}</Ar>
+      </th>
+    </tr>
   );
 }
 
-function InlineLabel({ text }: { text: Bilingual }) {
+function FormTable({ children }: { children: ReactNode }) {
   return (
-    <span className="qd-inline-label">
+    <table className="qd-form">
+      <colgroup>
+        <col className="qd-label-col" />
+        <col />
+        <col />
+        <col className="qd-label-col" />
+      </colgroup>
+      <tbody>{children}</tbody>
+    </table>
+  );
+}
+
+/* ---------- cover ---------- */
+
+function CoverDetails({ quotation }: { quotation: Quotation }) {
+  const { patient, currency, exchangeRate } = quotation;
+  const rate = <bdi dir="ltr">{`1 ${currency} = ${exchangeRate.usdPerUnit.toFixed(2)} USD`}</bdi>;
+  const rateDate = formatQuotationDate(exchangeRate.asOf);
+  return (
+    <>
+      <h1 className="qd-title">
+        <span>{LABELS.title.en}</span>
+        <Ar>{LABELS.title.ar}</Ar>
+      </h1>
+      <FormTable>
+        <Row label={LABELS.patient} value={patient.name} />
+        <Row label={LABELS.country} value={patient.country} />
+        <Row label={LABELS.condition} value={patient.condition} />
+        <Row label={LABELS.date} value={formatQuotationDate(quotation.issuedOn)} />
+        <Row label={LABELS.validUntil} value={formatQuotationDate(quotation.validUntil)} />
+        <Row
+          label={LABELS.exchangeRate}
+          value={{
+            en: (
+              <>
+                {rate}
+                <span className="qd-second-line">{rateDate.en}</span>
+              </>
+            ),
+            ar: (
+              <>
+                {rate}
+                <span className="qd-second-line">{rateDate.ar}</span>
+              </>
+            ),
+          }}
+        />
+      </FormTable>
+    </>
+  );
+}
+
+function HospitalOption({
+  hospital,
+  index,
+  quotation,
+}: {
+  hospital: QuotationHospital;
+  index: number;
+  quotation: Quotation;
+}) {
+  const option = OPTIONS[index];
+  return (
+    <>
+      <h2 className="qd-option">
+        <span>
+          {option ? <span className="qd-option-number">{option.en}</span> : null} {hospital.name.en}
+        </span>
+        <Ar>
+          {option ? <span className="qd-option-number">{option.ar}</span> : null} {hospital.name.ar}
+        </Ar>
+      </h2>
+      <FormTable>
+        <Row label={LABELS.doctor} value={hospital.doctor.name} />
+        <Row label={LABELS.treatmentPlan} value={hospital.treatmentPlan} />
+        <Row label={LABELS.stayInHospital} value={formatDays(hospital.stayInHospital)} />
+        <Row label={LABELS.stayInIndia} value={formatDays(hospital.stayInIndia)} />
+        <PriceRow
+          label={LABELS.evaluationCost}
+          price={hospital.evaluationCost}
+          quotation={quotation}
+        />
+        <PriceRow
+          label={LABELS.treatmentCost}
+          price={hospital.treatmentCost}
+          quotation={quotation}
+          isTotal
+        />
+      </FormTable>
+    </>
+  );
+}
+
+function PriceRow({
+  label,
+  price,
+  quotation,
+  isTotal = false,
+}: {
+  label: Bilingual;
+  price: QuotationPrice;
+  quotation: Quotation;
+  isTotal?: boolean;
+}) {
+  return (
+    <tr className={isTotal ? "qd-price-row qd-total" : "qd-price-row"}>
+      <th scope="row">{label.en}</th>
+      <td colSpan={2}>
+        <Price price={price} quotation={quotation} />
+        {isTotal && price.kind === "fixed" ? (
+          <InlineLabel text={LABELS.fixedPackage} className="qd-fixed" />
+        ) : null}
+      </td>
+      <th scope="row">
+        <Ar>{label.ar}</Ar>
+      </th>
+    </tr>
+  );
+}
+
+function InlineLabel({ text, className = "" }: { text: Bilingual; className?: string }) {
+  return (
+    <span className={`qd-inline-label ${className}`}>
       <span>{text.en}</span>
       <Ar>{text.ar}</Ar>
     </span>
-  );
-}
-
-function DateText({ iso }: { iso: string }) {
-  return <Stacked text={formatQuotationDate(iso)} />;
-}
-
-function PatientStrip({ quotation: { patient } }: { quotation: Quotation }) {
-  const facts: [Bilingual, Bilingual][] = [
-    [LABELS.patient, patient.name],
-    [LABELS.country, patient.country],
-    [LABELS.condition, patient.condition],
-  ];
-  return (
-    <dl className="qd-patient">
-      {facts.map(([label, value]) => (
-        <div key={label.en}>
-          <dt>
-            <InlineLabel text={label} />
-          </dt>
-          <dd>
-            <Stacked text={value} />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function Comparison({ quotation }: { quotation: Quotation }) {
-  const { hospitals } = quotation;
-  const rows: { label: Bilingual; cell: (hospital: QuotationHospital) => ReactNode }[] = [
-    {
-      label: LABELS.doctor,
-      cell: ({ doctor }) => (
-        <>
-          <Stacked text={doctor.name} className="qd-strong" />
-          <Stacked text={doctor.specialty} className="qd-muted" />
-        </>
-      ),
-    },
-    { label: LABELS.treatmentPlan, cell: (h) => <Stacked text={h.treatmentPlan} /> },
-    {
-      label: LABELS.stayInHospital,
-      cell: (h) => <SideBySide text={formatDays(h.stayInHospital)} />,
-    },
-    { label: LABELS.stayInIndia, cell: (h) => <SideBySide text={formatDays(h.stayInIndia)} /> },
-    {
-      label: LABELS.evaluationCost,
-      cell: (h) => <Price price={h.evaluationCost} quotation={quotation} />,
-    },
-  ];
-
-  return (
-    <div>
-      <table className="qd-compare" data-hospitals={hospitals.length}>
-        <colgroup>
-          <col className="qd-label-col" />
-          {hospitals.map((hospital) => (
-            <col key={hospital.id} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr>
-            <td />
-            {hospitals.map((hospital) => (
-              <th key={hospital.id} scope="col">
-                <HospitalPhoto hospital={hospital} />
-                <Stacked text={hospital.name} className="qd-hospital-name" />
-                <Stacked text={hospital.city} className="qd-muted" />
-                <Accreditations items={hospital.accreditations} />
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.label.en}>
-              <th scope="row">
-                <Stacked text={row.label} />
-              </th>
-              {hospitals.map((hospital) => (
-                <td key={hospital.id}>{row.cell(hospital)}</td>
-              ))}
-            </tr>
-          ))}
-          <tr className="qd-total">
-            <th scope="row">
-              <Stacked text={LABELS.treatmentCost} />
-            </th>
-            {hospitals.map((hospital) => (
-              <td key={hospital.id}>
-                <Price price={hospital.treatmentCost} quotation={quotation} />
-                {hospital.treatmentCost.kind === "fixed" ? (
-                  <InlineLabel text={LABELS.fixedPackage} />
-                ) : null}
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
-      <ExchangeRate quotation={quotation} />
-    </div>
   );
 }
 
@@ -383,7 +385,7 @@ function Accreditations({ items }: { items: string[] }) {
 
 function Price({ price, quotation }: { price: QuotationPrice; quotation: Quotation }) {
   const shown = formatPrice(price, quotation.currency, quotation.exchangeRate.usdPerUnit);
-  if (!shown) return <Stacked text={LABELS.afterEvaluation} className="qd-after-evaluation" />;
+  if (!shown) return <InlineLabel text={LABELS.afterEvaluation} className="qd-after-evaluation" />;
   return (
     <span className="qd-price">
       <bdi dir="ltr" className="qd-price-local">
@@ -393,21 +395,6 @@ function Price({ price, quotation }: { price: QuotationPrice; quotation: Quotati
         {shown.usd}
       </bdi>
     </span>
-  );
-}
-
-function ExchangeRate({ quotation: { currency, exchangeRate } }: { quotation: Quotation }) {
-  const date = formatQuotationDate(exchangeRate.asOf);
-  const rate = `1 ${currency} = ${exchangeRate.usdPerUnit.toFixed(2)} USD`;
-  return (
-    <p className="qd-rate qd-sides">
-      <span>
-        Exchange rate on {date.en}: {rate}
-      </span>
-      <Ar>
-        سعر الصرف بتاريخ {date.ar}: <bdi dir="ltr">{rate}</bdi>
-      </Ar>
-    </p>
   );
 }
 
@@ -425,7 +412,7 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
             <h2>
               <Stacked text={hospital.name} />
             </h2>
-            <Stacked text={hospital.city} className="qd-muted" />
+            <SideBySide text={hospital.city} className="qd-muted" />
             <Accreditations items={hospital.accreditations} />
           </div>
         </div>
@@ -448,7 +435,7 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
           <ul className="qd-centres">
             {hospital.centresOfExcellence.map((centre) => (
               <li key={centre.en}>
-                <Stacked text={centre} />
+                <SideBySide text={centre} />
               </li>
             ))}
           </ul>
@@ -460,34 +447,24 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
       content: (
         <>
           <Heading text={LABELS.yourDoctor} />
-          <div className="qd-doctor">
-            <SideBySide text={doctor.name} className="qd-doctor-name" />
-            <SideBySide text={doctor.specialty} className="qd-muted" />
-            <dl className="qd-doctor-facts">
-              <div>
-                <dt>
-                  <InlineLabel text={LABELS.experience} />
-                </dt>
-                <dd>
-                  <SideBySide
-                    text={{
-                      en: `${doctor.yearsOfExperience} years`,
-                      ar: arabicYears(doctor.yearsOfExperience),
-                    }}
-                  />
-                </dd>
-              </div>
-              <div>
-                <dt>
-                  <InlineLabel text={LABELS.languages} />
-                </dt>
-                <dd>
-                  <SideBySide text={doctor.languages} />
-                </dd>
-              </div>
-            </dl>
-            <SideBySide text={doctor.bio} className="qd-prose" />
-          </div>
+          <FormTable>
+            <Row
+              label={LABELS.doctor}
+              value={{
+                en: <NameAndSpecialty name={doctor.name.en} specialty={doctor.specialty.en} />,
+                ar: <NameAndSpecialty name={doctor.name.ar} specialty={doctor.specialty.ar} />,
+              }}
+            />
+            <Row
+              label={LABELS.experience}
+              value={{
+                en: `${doctor.yearsOfExperience} years`,
+                ar: arabicYears(doctor.yearsOfExperience),
+              }}
+            />
+            <Row label={LABELS.languages} value={doctor.languages} />
+          </FormTable>
+          <SideBySide text={doctor.bio} className="qd-prose qd-bio" />
         </>
       ),
     },
@@ -495,8 +472,8 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
       key: "coverage",
       content: (
         <div className="qd-coverage">
-          <CoverageList title={LABELS.included} items={hospital.inclusions} icon={Check} />
-          <CoverageList title={LABELS.notIncluded} items={hospital.exclusions} icon={Minus} />
+          <CoverageList title={LABELS.included} items={hospital.inclusions} />
+          <CoverageList title={LABELS.notIncluded} items={hospital.exclusions} />
         </div>
       ),
     },
@@ -522,28 +499,28 @@ function hospitalBlocks(hospital: QuotationHospital): Block[] {
   ];
 }
 
+function NameAndSpecialty({ name, specialty }: { name: string; specialty: string }) {
+  return (
+    <>
+      <strong>{name}</strong>
+      <span className="qd-second-line">{specialty}</span>
+    </>
+  );
+}
+
 function arabicYears(years: number): string {
   if (years === 1) return "سنة واحدة";
   if (years === 2) return "سنتان";
   return years <= 10 ? `${years} سنوات` : `${years} سنة`;
 }
 
-function CoverageList({
-  title,
-  items,
-  icon: Icon,
-}: {
-  title: Bilingual;
-  items: Bilingual[];
-  icon: LucideIcon;
-}) {
+function CoverageList({ title, items }: { title: Bilingual; items: Bilingual[] }) {
   return (
     <div>
       <Heading text={title} />
-      <ul>
+      <ul className="qd-lines">
         {items.map((item) => (
           <li key={item.en}>
-            <Icon aria-hidden />
             <Stacked text={item} />
           </li>
         ))}
@@ -591,34 +568,27 @@ function HospitalPhoto({ hospital }: { hospital: QuotationHospital }) {
 
 /* ---------- RiayahCare services ---------- */
 
-const SERVICE_ICONS: Record<ServiceIcon, LucideIcon> = {
-  coordinator: HeartHandshake,
-  appointments: CalendarCheck,
-  airport: PlaneLanding,
-  visa: FileText,
-  accommodation: BedDouble,
-  interpreter: Languages,
-  followUp: Stethoscope,
-};
-
 function Services() {
   return (
     <>
-      <h2 className="qd-page-title">
-        <SideBySide text={LABELS.services} />
+      <h2 className="qd-title">
+        <span>{LABELS.services.en}</span>
+        <Ar>{LABELS.services.ar}</Ar>
       </h2>
-      <ul className="qd-services">
-        {SERVICES.map((service) => {
-          const Icon = SERVICE_ICONS[service.icon];
-          return (
-            <li key={service.icon}>
-              <Icon aria-hidden />
-              <SideBySide text={service.title} />
-            </li>
-          );
-        })}
-      </ul>
+      <Lines items={SERVICES} />
     </>
+  );
+}
+
+function Lines({ items }: { items: Bilingual[] }) {
+  return (
+    <ul className="qd-lines">
+      {items.map((item) => (
+        <li key={item.en}>
+          <SideBySide text={item} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -626,11 +596,12 @@ function NextSteps() {
   return (
     <>
       <Heading text={LABELS.nextSteps} />
-      <ol className="qd-steps">
+      <ol className="qd-lines">
         {NEXT_STEPS.map((step, index) => (
-          <li key={step.en}>
-            <span className="qd-step-number">{index + 1}</span>
-            <Stacked text={step} />
+          <li key={step.en} className="qd-step">
+            <b>{index + 1}</b>
+            <SideBySide text={step} />
+            <b aria-hidden>{index + 1}</b>
           </li>
         ))}
       </ol>
@@ -642,55 +613,44 @@ function DocumentsToBring() {
   return (
     <>
       <Heading text={LABELS.documentsToBring} />
-      <ul className="qd-documents">
-        {DOCUMENTS_TO_BRING.map((item) => (
-          <li key={item.en}>
-            <SideBySide text={item} />
-          </li>
-        ))}
-      </ul>
+      <Lines items={DOCUMENTS_TO_BRING} />
     </>
   );
 }
 
 function PaymentNote() {
   return (
-    <div className="qd-payment">
+    <>
       <Heading text={LABELS.payment} />
       <SideBySide text={PAYMENT_NOTE} className="qd-prose" />
-    </div>
+    </>
   );
 }
 
 function Contact({ quotation: { contact } }: { quotation: Quotation }) {
-  const ways: { label: Bilingual; value: string; href: string; icon: LucideIcon }[] = [
+  const ways: { label: Bilingual; value: string; href: string }[] = [
     {
       label: LABELS.whatsapp,
       value: contact.whatsapp,
       href: `https://wa.me/${contact.whatsapp.replace(/\D/g, "")}`,
-      icon: MessageCircle,
     },
-    { label: LABELS.email, value: contact.email, href: `mailto:${contact.email}`, icon: Mail },
+    { label: LABELS.email, value: contact.email, href: `mailto:${contact.email}` },
     {
       label: LABELS.website,
       value: contact.website,
       href: `https://${contact.website}`,
-      icon: Globe,
     },
   ];
   return (
     <>
       <Heading text={LABELS.contact} />
       <ul className="qd-contact">
-        {ways.map(({ label, value, href, icon: Icon }) => (
+        {ways.map(({ label, value, href }) => (
           <li key={label.en}>
-            <Icon aria-hidden />
-            <span>
-              <InlineLabel text={label} />
-              <a href={href} dir="ltr">
-                {value}
-              </a>
-            </span>
+            <InlineLabel text={label} />
+            <a href={href} dir="ltr">
+              {value}
+            </a>
           </li>
         ))}
       </ul>

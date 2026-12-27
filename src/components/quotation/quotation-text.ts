@@ -8,6 +8,7 @@ export const LABELS = {
   quotationNumber: { en: "Quotation no.", ar: "رقم العرض" },
   date: { en: "Date", ar: "التاريخ" },
   validUntil: { en: "Valid until", ar: "صالح حتى" },
+  exchangeRate: { en: "Exchange rate", ar: "سعر الصرف" },
   patient: { en: "Patient", ar: "المريض" },
   country: { en: "Country", ar: "البلد" },
   condition: { en: "Condition", ar: "الحالة" },
@@ -43,23 +44,21 @@ export const DISCLAIMER: Bilingual = {
   ar: "التقديرات مقدمة من المستشفى وقد تتغير بعد التقييم السريري.",
 };
 
-export type ServiceIcon =
-  | "coordinator"
-  | "appointments"
-  | "airport"
-  | "visa"
-  | "accommodation"
-  | "interpreter"
-  | "followUp";
+export const SERVICES: Bilingual[] = [
+  { en: "Arabic-speaking coordinator", ar: "منسق يتحدث العربية" },
+  { en: "Hospital appointments", ar: "حجز مواعيد المستشفى" },
+  { en: "Airport pickup", ar: "الاستقبال من المطار" },
+  { en: "Visa invitation letter", ar: "خطاب دعوة للتأشيرة" },
+  { en: "Accommodation help", ar: "المساعدة في ترتيب السكن" },
+  { en: "Interpreter", ar: "مترجم" },
+  { en: "Follow-up after return", ar: "المتابعة بعد العودة" },
+];
 
-export const SERVICES: { icon: ServiceIcon; title: Bilingual }[] = [
-  { icon: "coordinator", title: { en: "Arabic-speaking coordinator", ar: "منسق يتحدث العربية" } },
-  { icon: "appointments", title: { en: "Hospital appointments", ar: "حجز مواعيد المستشفى" } },
-  { icon: "airport", title: { en: "Airport pickup", ar: "الاستقبال من المطار" } },
-  { icon: "visa", title: { en: "Visa invitation letter", ar: "خطاب دعوة للتأشيرة" } },
-  { icon: "accommodation", title: { en: "Accommodation help", ar: "المساعدة في ترتيب السكن" } },
-  { icon: "interpreter", title: { en: "Interpreter", ar: "مترجم" } },
-  { icon: "followUp", title: { en: "Follow-up after return", ar: "المتابعة بعد العودة" } },
+/** Titles of the hospitals on the cover, in order. */
+export const OPTIONS: Bilingual[] = [
+  { en: "Option 1", ar: "الخيار الأول" },
+  { en: "Option 2", ar: "الخيار الثاني" },
+  { en: "Option 3", ar: "الخيار الثالث" },
 ];
 
 export const NEXT_STEPS: Bilingual[] = [

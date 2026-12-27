@@ -1,31 +1,32 @@
 /*
- * The patient quotation. Sizes are in mm and pt because it is an A4 document:
- * the screen shows the same pages that are printed. Its colours are fixed (no
- * dark mode) and come from the RiayahCare logo.
+ * The patient quotation, styled as an official document: gold double frame,
+ * English on the left and Arabic on the right. Sizes are in mm and pt because it
+ * is an A4 document: the screen shows the same pages that are printed. Its
+ * colours are fixed (no dark mode) and come from the RiayahCare logo.
  */
 .qd {
-  --qd-green: #0e5f56;
   --qd-deep: #0a4640;
-  --qd-gold: #c9a45c;
-  --qd-tint: #f1f7f5;
-  --qd-line: #d5e3df;
-  --qd-ink: #1d2f2c;
-  --qd-muted: #526662;
-  --qd-serif: "Lora", Georgia, serif;
-  --qd-sans: "IBM Plex Sans", "Segoe UI", sans-serif;
-  --qd-arabic: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
-  --qd-arabic-serif: "Noto Naskh Arabic", "IBM Plex Sans Arabic", Tahoma, serif;
+  --qd-gold: #b8924a;
+  --qd-gold-text: #7c5f25;
+  --qd-cream: #f8f4ea;
+  --qd-line: #d9cfb8;
+  --qd-ink: #17302c;
+  --qd-muted: #4c6660;
   position: relative;
   color: var(--qd-ink);
-  font: 400 9pt/1.45 var(--qd-sans);
+  font:
+    400 9.6pt/1.4 "Lora",
+    Georgia,
+    serif;
   font-variant-numeric: lining-nums;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
 }
 
 .qd-ar {
-  font-family: var(--qd-arabic);
-  line-height: 1.6;
+  font-family: "Noto Naskh Arabic", Tahoma, serif;
+  font-size: 1.05em;
+  line-height: 1.55;
 }
 
 /* ---------- pages ---------- */
@@ -38,16 +39,32 @@
 }
 
 .qd-page {
+  position: relative;
   box-sizing: border-box;
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: 210mm;
   height: 297mm;
-  padding: 10mm 14mm 8mm;
+  padding: 13mm 18mm 11.5mm;
   background: #fff;
   box-shadow:
     0 1px 3px rgb(10 70 64 / 12%),
     0 10px 30px rgb(10 70 64 / 8%);
+}
+
+/* The double frame. */
+.qd-page::before,
+.qd-page::after {
+  position: absolute;
+  border: 0.5mm solid var(--qd-gold);
+  content: "";
+  pointer-events: none;
+  inset: 7mm;
+}
+
+.qd-page::after {
+  border-width: 0.2mm;
+  inset: 8.5mm;
 }
 
 /* A single block taller than the page may grow it; nothing is ever clipped. */
@@ -57,56 +74,66 @@
 }
 
 .qd-page-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 4mm;
-  padding-bottom: 4mm;
-  border-bottom: 0.4mm solid var(--qd-gold);
+  padding-bottom: 2mm;
+  border-bottom: 0.3mm solid var(--qd-gold);
 }
 
 .qd-page-head img {
-  width: 50mm;
-  height: auto;
-  margin-left: -3mm;
+  width: auto;
+  height: 14mm;
+}
+
+.qd-page-head[data-cover] img {
+  height: 25mm;
 }
 
 .qd-number {
-  margin-left: auto;
   color: var(--qd-muted);
-  font-size: 8.5pt;
+  font-size: 8.8pt;
+}
+
+.qd-number > span {
+  display: block;
+}
+
+.qd-page-head[data-cover] .qd-number {
+  font-weight: 600;
+}
+
+.qd-page-head[data-cover] .qd-number > span {
+  font-weight: 400;
 }
 
 .qd-sample {
-  padding: 0.3mm 2.5mm;
+  justify-self: end;
+  padding: 0.2mm 3mm;
   border: 0.25mm solid var(--qd-gold);
-  border-radius: 1mm;
-  color: #76561a;
+  color: var(--qd-gold-text);
   font-size: 8pt;
 }
 
 .qd-page-body {
   display: flex;
   flex-direction: column;
-  gap: 5mm;
+  gap: 3.5mm;
   min-height: 0;
-  margin: 6mm 0 4mm;
+  margin: 3.5mm 0 2mm;
 }
 
 .qd-page-foot {
-  padding-top: 2.5mm;
-  border-top: 0.25mm solid var(--qd-line);
+  padding-top: 1.5mm;
+  border-top: 0.25mm solid var(--qd-gold);
   color: var(--qd-muted);
-  font-size: 7.5pt;
+  font-size: 7.6pt;
 }
 
 .qd-page-foot p {
   display: flex;
   justify-content: space-between;
   gap: 6mm;
-}
-
-.qd-page-foot strong {
-  color: var(--qd-green);
 }
 
 /* The hidden copy the block heights are read from. */
@@ -120,7 +147,7 @@
 }
 
 .qd-measure-section {
-  width: 182mm;
+  width: 174mm;
 }
 
 /* ---------- bilingual text ---------- */
@@ -130,7 +157,7 @@
   display: block;
 }
 
-/* Arabic always starts at the right edge of its box, also inside the table. */
+/* Arabic always starts at the right edge of its box. */
 .qd-stacked > .qd-ar {
   text-align: right;
 }
@@ -138,99 +165,72 @@
 .qd-sides {
   display: flex;
   justify-content: space-between;
-  gap: 8mm;
+  gap: 9mm;
 }
 
 .qd-prose > span {
   flex: 1 1 0;
 }
 
-.qd-inline-label {
-  display: flex;
-  justify-content: space-between;
-  gap: 3mm;
-  color: var(--qd-muted);
-  font-size: 8pt;
-  font-weight: 400;
-}
-
-.qd-strong {
-  font-weight: 600;
-}
-
 .qd-muted {
   color: var(--qd-muted);
 }
 
-.qd-heading {
-  margin-bottom: 2mm;
-  color: var(--qd-green);
-  font-family: var(--qd-sans);
-  font-size: 11pt;
-  font-weight: 600;
-}
-
 .qd h1,
-.qd h2 {
+.qd h2,
+.qd h3 {
   color: var(--qd-deep);
-  font-family: var(--qd-serif);
+  font-family: inherit;
   font-weight: 600;
 }
 
-.qd h1 .qd-ar,
-.qd h2 .qd-ar {
-  font-family: var(--qd-arabic-serif);
+.qd :is(h1, h2, h3) .qd-ar {
   font-weight: 700;
 }
 
-/* ---------- cover ---------- */
-
-.qd h1 {
-  font-size: 23pt;
+.qd-title {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 2.5mm;
+  font-size: 18pt;
   line-height: 1.3;
 }
 
-.qd-facts,
-.qd-patient {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 6mm;
+.qd-title > .qd-ar {
+  margin-left: 6mm;
+  padding-left: 6mm;
+  border-left: 0.3mm solid var(--qd-gold);
+  line-height: 1.3;
 }
 
-.qd-facts {
-  margin-top: 3mm;
+.qd-heading {
+  margin-bottom: 0.8mm;
+  font-size: 11.5pt;
 }
 
-.qd-facts dd,
-.qd-patient dd {
-  font-weight: 600;
+/* A gold line joins the English and the Arabic heading. */
+.qd-heading .qd-sides {
+  align-items: center;
+  gap: 5mm;
 }
 
-.qd-facts .qd-stacked,
-.qd-patient dd .qd-stacked {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  column-gap: 3mm;
+.qd-heading .qd-sides::before {
+  flex: 1;
+  order: 1;
+  border-top: 0.25mm solid var(--qd-gold);
+  content: "";
 }
 
-/* Also when a long value pushes the Arabic to the next line. */
-.qd-facts .qd-stacked > .qd-ar,
-.qd-patient dd .qd-ar {
-  margin-left: auto;
+.qd-heading .qd-ar {
+  order: 2;
 }
 
-.qd-patient {
-  grid-template-columns: 1fr 0.8fr 1.7fr;
-  padding: 3mm 4mm;
-  border-radius: 2mm;
-  background: var(--qd-tint);
-}
+/* ---------- form rows ---------- */
 
-.qd-compare {
+.qd-form {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
+  border-collapse: collapse;
   table-layout: fixed;
 }
 
@@ -238,85 +238,149 @@
   width: 31mm;
 }
 
-.qd-compare th,
-.qd-compare td {
-  padding: 1.7mm 3mm;
-  border-bottom: 0.25mm solid var(--qd-line);
+.qd-form :is(th, td) {
+  padding: 0.85mm 2mm;
+  border-bottom: 0.2mm solid var(--qd-line);
   text-align: left;
-  vertical-align: top;
+  vertical-align: baseline;
 }
 
-.qd-compare thead th {
-  padding-top: 0;
-  padding-bottom: 3mm;
+.qd-form th {
+  color: var(--qd-gold-text);
+  font-size: 9pt;
   font-weight: 400;
 }
 
-.qd-compare tbody th {
-  padding-left: 0;
-  color: var(--qd-green);
+.qd-form td {
+  font-weight: 500;
+}
+
+.qd-form td:nth-child(3),
+.qd-form th:last-child {
+  text-align: right;
+}
+
+.qd-title + .qd-form {
+  border-top: 0.2mm solid var(--qd-line);
+}
+
+.qd-form strong,
+.qd-second-line {
+  display: block;
   font-weight: 600;
 }
 
-.qd-hospital-name {
-  margin-top: 2.5mm;
+.qd-second-line {
+  color: var(--qd-muted);
+  font-weight: 400;
+}
+
+/* ---------- cover ---------- */
+
+.qd-option {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6mm;
+  padding: 1mm 2mm;
+  background: var(--qd-deep);
+  font-size: 11.5pt;
+}
+
+.qd h2.qd-option {
+  color: #fff;
+}
+
+.qd-option > .qd-ar {
+  text-align: right;
+}
+
+.qd-option-number {
+  margin-inline-end: 2mm;
+  color: #e2c17c;
+}
+
+/* ---------- prices ---------- */
+
+.qd-form .qd-price-row :is(th, td) {
+  vertical-align: middle;
+}
+
+.qd-form .qd-price-row td {
+  text-align: center;
+}
+
+.qd-price-local {
   color: var(--qd-deep);
-  font: 600 11.5pt/1.3 var(--qd-serif);
+  font-size: 12pt;
+  font-weight: 600;
 }
 
-.qd-hospital-name .qd-ar {
-  font-family: var(--qd-arabic-serif);
-  font-weight: 700;
+.qd-price-usd {
+  margin-left: 3mm;
+  color: var(--qd-muted);
+  font-size: 9pt;
+  font-weight: 400;
 }
 
-.qd-total th,
-.qd-total td {
-  padding-top: 3mm;
-  padding-bottom: 3mm;
-  border-bottom: 0;
-  background: var(--qd-tint);
+.qd-form .qd-total :is(th, td) {
+  padding-block: 1.4mm;
+  border-block: 0.3mm solid var(--qd-gold);
+  background: var(--qd-cream);
 }
 
-.qd-compare .qd-total th {
-  padding-left: 3mm;
-  border-radius: 2mm 0 0 2mm;
+.qd-form .qd-total th {
+  color: var(--qd-deep);
+  font-weight: 600;
 }
 
-.qd-total td:last-child {
-  border-radius: 0 2mm 2mm 0;
+.qd-total .qd-price-local {
+  font-size: 15pt;
 }
 
-.qd-compare[data-hospitals="3"] {
-  font-size: 8.5pt;
+.qd-inline-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3mm;
 }
 
-.qd-compare[data-hospitals="3"] .qd-label-col {
-  width: 31mm;
+.qd-fixed {
+  margin-left: 5mm;
+  color: var(--qd-gold-text);
+  font-size: 9pt;
 }
 
-.qd-compare[data-hospitals="3"] .qd-photo {
-  height: 25mm;
+.qd-after-evaluation {
+  gap: 5mm;
+  color: var(--qd-deep);
+  font-size: 11pt;
+  font-weight: 600;
 }
 
-.qd-compare[data-hospitals="3"] :is(th, td) {
-  padding-inline: 2mm;
+/* ---------- hospital ---------- */
+
+.qd-hospital-intro {
+  display: grid;
+  grid-template-columns: 62mm 1fr;
+  gap: 7mm;
+  align-items: center;
 }
 
-.qd-compare[data-hospitals="3"] .qd-hospital-name {
-  font-size: 10pt;
+.qd-hospital-intro h2 {
+  font-size: 14.5pt;
+  line-height: 1.3;
+}
+
+.qd-hospital-intro h2 .qd-ar {
+  line-height: 1.45;
 }
 
 .qd-photo {
   position: relative;
   display: block;
   height: 30mm;
-  overflow: hidden;
-  border-radius: 2mm;
-  background: var(--qd-tint);
-}
-
-.qd-compare[data-hospitals="1"] .qd-photo {
-  height: 44mm;
+  padding: 1mm;
+  border: 0.3mm solid var(--qd-gold);
 }
 
 .qd-photo > img,
@@ -329,11 +393,10 @@
 
 .qd-photo small {
   position: absolute;
-  right: 1.5mm;
-  bottom: 1.5mm;
+  right: 2mm;
+  bottom: 2mm;
   padding: 0 1.5mm;
-  border-radius: 1mm;
-  background: rgb(255 255 255 / 90%);
+  background: rgb(255 255 255 / 92%);
   color: var(--qd-muted);
   font-size: 7pt;
 }
@@ -342,227 +405,81 @@
   display: flex;
   flex-wrap: wrap;
   gap: 1.5mm;
-  margin-top: 1.5mm;
+  margin-top: 1mm;
 }
 
 .qd-chip {
-  padding: 0.2mm 2mm;
-  border: 0.25mm solid var(--qd-green);
-  border-radius: 1mm;
-  color: var(--qd-green);
+  padding: 0 2mm;
+  border: 0.25mm solid var(--qd-gold-text);
+  color: var(--qd-gold-text);
   font-size: 8pt;
   font-weight: 600;
 }
 
-/* ---------- prices ---------- */
-
-.qd-price > bdi {
-  display: block;
-}
-
-.qd-price-local {
-  color: var(--qd-deep);
-  font-size: 11pt;
-  font-weight: 600;
-}
-
-.qd-price-usd {
-  color: var(--qd-muted);
-  font-size: 8.5pt;
-}
-
-.qd-total .qd-price-local {
-  font-size: 14pt;
-}
-
-.qd-compare[data-hospitals="3"] .qd-total .qd-price-local {
-  font-size: 12pt;
-}
-
-.qd-after-evaluation {
-  color: var(--qd-deep);
-  font-weight: 600;
-}
-
-.qd-rate {
-  margin-top: 2mm;
-  color: var(--qd-muted);
-  font-size: 7.5pt;
-}
-
-/* ---------- hospital ---------- */
-
-.qd-hospital-intro {
-  display: grid;
-  grid-template-columns: 74mm 1fr;
-  gap: 6mm;
-  align-items: center;
-}
-
-.qd-hospital-intro .qd-photo {
-  height: 35mm;
-}
-
-.qd h2 {
-  font-size: 16pt;
-  line-height: 1.3;
-}
-
 .qd-centres {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 3mm;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 9mm;
 }
 
-.qd-centres li {
-  padding: 1.8mm 3mm;
-  border-radius: 1.5mm;
-  background: var(--qd-tint);
+.qd-centres li,
+.qd-lines li {
+  padding: 0.6mm 0;
+  border-bottom: 0.2mm solid var(--qd-line);
 }
 
-.qd-doctor-name {
-  font-size: 10.5pt;
-  font-weight: 600;
-}
-
-.qd-doctor-facts {
-  display: grid;
-  grid-template-columns: 1fr 2fr;
-  gap: 8mm;
-  margin: 1.5mm 0;
+.qd-bio {
+  margin-top: 1.2mm;
 }
 
 .qd-coverage {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8mm;
+  gap: 9mm;
 }
 
 .qd-coverage li {
-  display: grid;
-  grid-template-columns: 4mm 1fr;
-  gap: 2mm;
-  padding: 0.7mm 0;
+  font-size: 9pt;
+  line-height: 1.3;
 }
 
-.qd-coverage li + li {
-  border-top: 0.25mm solid var(--qd-line);
-}
-
-.qd-coverage svg {
-  width: 3.6mm;
-  height: 3.6mm;
-  margin-top: 0.6mm;
-  color: var(--qd-green);
-}
-
-.qd-notes {
-  padding-top: 3mm;
-  border-top: 0.25mm solid var(--qd-gold);
-}
-
-.qd-notes li + li {
-  margin-top: 1mm;
+.qd-coverage li .qd-ar {
+  line-height: 1.4;
 }
 
 /* ---------- services ---------- */
 
-.qd-page-title {
-  margin-bottom: 4mm;
-}
-
-.qd-services {
+.qd-step {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 8mm;
+  grid-template-columns: 7mm 1fr 7mm;
 }
 
-.qd-services li,
-.qd-contact li {
-  display: flex;
-  align-items: center;
-  gap: 3.5mm;
-}
-
-.qd-services li {
-  padding: 2mm 0;
-  border-bottom: 0.25mm solid var(--qd-line);
-}
-
-.qd-services li > span {
-  flex: 1;
-  font-weight: 500;
-}
-
-.qd-services svg {
-  flex: none;
-  width: 7mm;
-  height: 7mm;
-  color: var(--qd-green);
-  stroke-width: 1.5;
-}
-
-.qd-steps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5mm;
-}
-
-.qd-steps li {
-  display: flex;
-  gap: 3mm;
-  font-weight: 500;
-}
-
-.qd-steps li > .qd-stacked {
-  flex: 1;
-}
-
-.qd-step-number {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 7mm;
-  height: 7mm;
-  border-radius: 50%;
-  background: var(--qd-green);
-  color: #fff;
+.qd-step > b {
+  color: var(--qd-gold-text);
   font-weight: 600;
 }
 
-.qd-documents li {
-  padding: 1mm 0;
-}
-
-.qd-documents li + li {
-  border-top: 0.25mm solid var(--qd-line);
-}
-
-.qd-payment {
-  padding: 3mm 4mm;
-  border-radius: 2mm;
-  background: var(--qd-tint);
+.qd-step > b:last-child {
+  text-align: right;
 }
 
 .qd-contact {
-  display: grid;
-  grid-template-columns: 1fr 1.45fr 1fr;
+  display: flex;
+  justify-content: space-between;
   gap: 6mm;
 }
 
-.qd-contact li > span {
-  flex: 1;
-  min-width: 0;
+.qd-contact li {
+  text-align: center;
 }
 
-.qd-contact svg {
-  flex: none;
-  width: 5.5mm;
-  height: 5.5mm;
-  color: var(--qd-green);
+.qd-contact .qd-inline-label {
+  color: var(--qd-gold-text);
+  font-size: 8.8pt;
 }
 
 .qd-contact a {
+  display: block;
   font-weight: 600;
   white-space: nowrap;
 }
