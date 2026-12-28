@@ -38,7 +38,9 @@ export async function leadForStaff(context: { supabase: unknown; userId: string 
     db.from("users").select("id").eq("auth_user_id", context.userId).maybeSingle(),
     db
       .from("cases")
-      .select("id, person_id, persons!cases_person_id_fkey ( primary_phone, whatsapp_number )")
+      .select(
+        "id, person_id, persons!cases_person_id_fkey ( primary_phone, whatsapp_number, email )",
+      )
       .eq("id", caseId)
       .is("deleted_at", null)
       .maybeSingle(),
@@ -60,7 +62,7 @@ export async function leadForStaff(context: { supabase: unknown; userId: string 
 
 /**
  * Sends a text that a staff member wrote or approved, within 24 hours of the patient's
- * last message, and saves it in the conversation. The only way out to a patient.
+ * last message, and saves it in the conversation.
  */
 export async function sendPatientWhatsApp(
   admin: SupabaseClient,
@@ -128,6 +130,40 @@ export async function sendPatientWhatsApp(
     return "Sent, but it could not be saved in the conversation. Do not send it again.";
   }
   return "Sent.";
+}
+
+/** Emails a text that a staff member approved to the patient, and saves it in the conversation. */
+export async function sendPatientEmail(
+  admin: SupabaseClient,
+  params: Parameters<typeof sendPatientWhatsApp>[1],
+): Promise<string> {
+  const { PATIENT_EMAIL_PROVIDER, buildPatientEmail, patientEmail } =
+    await import("./email/patient-email");
+  const { sendEmail, senderMailbox } = await import("./email/resend.server");
+  const to = patientEmail(params.person?.email);
+  if (!to) throw new Error("This patient has no email address.");
+  const email = buildPatientEmail(params.text);
+  const sent = await sendEmail({ to: [to], ...email });
+  if (!sent.ok) throw new Error(sent.message);
+  const { error } = await admin.from("communications").insert({
+    case_id: params.caseId,
+    person_id: params.personId,
+    channel: "email",
+    direction: "outgoing",
+    subject: email.subject,
+    body: params.text,
+    provider: PATIENT_EMAIL_PROVIDER,
+    external_message_id: sent.id,
+    from_identifier: senderMailbox(),
+    to_identifier: to,
+    created_by: params.staffId,
+    occurred_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.error("[email] a sent message could not be saved.");
+    return "Email sent, but it could not be saved in the conversation. Do not send it again.";
+  }
+  return "Email sent.";
 }
 
 /** A table that may not be there yet counts as empty. */

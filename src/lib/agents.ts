@@ -99,16 +99,35 @@ export type FollowUpRecord = {
 
 export type FollowUpStep = { kind: "follow_up" | "decision"; day: number };
 
+/**
+ * WhatsApp lets RiayahOS write, free of charge, for 24 hours after the patient's last
+ * message. The day 1 follow-up is therefore ready after 20, so staff can still press
+ * Send; but never sooner than 8 hours after a quotation.
+ */
+export const EARLY_AFTER_HOURS = 20;
+export const QUOTATION_REST_HOURS = 8;
+
+function isEarlyDue(now: Date, since: string, lastWhatsApp: string | null): boolean {
+  if (!lastWhatsApp) return false;
+  const hoursSince = (iso: string) => (now.getTime() - time(iso)) / HOUR_MS;
+  const age = hoursSince(lastWhatsApp);
+  return age >= EARLY_AFTER_HOURS && age < 24 && hoursSince(since) >= QUOTATION_REST_HOURS;
+}
+
 /** What to prepare now for a silent patient, or null. */
 export function nextFollowUp(input: {
   now: Date;
   days: readonly number[];
   since: string;
   records: readonly FollowUpRecord[];
+  /** The patient's last WhatsApp message, when there is one. */
+  lastWhatsApp?: string | null;
 }): FollowUpStep | null {
   const { now, days, since } = input;
   const silentDays = (now.getTime() - time(since)) / DAY_MS;
-  const due = days.filter((d) => d <= silentDays).at(-1);
+  const due =
+    days.filter((d) => d <= silentDays).at(-1) ??
+    (days[0] === 1 && isEarlyDue(now, since, input.lastWhatsApp ?? null) ? 1 : undefined);
   if (due === undefined) return null;
 
   // Only this silence counts: a new message or a new quotation starts again at day one.

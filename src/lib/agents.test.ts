@@ -82,6 +82,26 @@ describe("Follow-up agent: when", () => {
     assert.deepEqual(next(30), { kind: "follow_up", day: 7 });
   });
 
+  it("has the first message ready while WhatsApp still allows a free reply", () => {
+    const hours = (n: number) => new Date(new Date(since).getTime() + n * 3_600_000);
+    const at = (n: number, lastWhatsApp: string | null, over = {}) =>
+      nextFollowUp({ now: hours(n), days: DAYS, since, records: [], lastWhatsApp, ...over });
+    const first = { kind: "follow_up", day: 1 };
+    assert.equal(at(19.9, since), null);
+    assert.deepEqual(at(20, since), first);
+    // Once is enough, and nothing is early without a WhatsApp message or a day 1 follow-up.
+    assert.equal(at(21, since, { records: [record(1)] }), null);
+    assert.equal(at(24.5, since, { records: [record(1)] }), null);
+    assert.equal(at(20, null), null);
+    assert.equal(at(20, since, { days: [2, 4] }), null);
+    // The quotation went out after the message: it gets 8 hours first.
+    const wrote = (before: number) => hours(-before).toISOString();
+    assert.equal(at(7, wrote(14)), null);
+    assert.deepEqual(at(8, wrote(14)), first);
+    // The 24 hours are over: the usual first day counts.
+    assert.equal(at(8, wrote(16)), null);
+  });
+
   it("asks for a decision after the last day, once, and then stays silent", () => {
     const done = [record(1), record(3), record(7)];
     assert.equal(next(7.5, done), null);

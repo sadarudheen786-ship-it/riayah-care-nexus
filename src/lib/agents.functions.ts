@@ -64,6 +64,7 @@ export const decideAgentDraft = createServerFn({ method: "POST" })
         id: uuid,
         decision: z.discriminatedUnion("kind", [
           z.object({ kind: z.literal("send"), text: messageText }),
+          z.object({ kind: z.literal("email"), text: messageText }),
           z.object({ kind: z.literal("sent_by_phone"), text: messageText }),
           z.object({ kind: z.literal("skip") }),
           z.object({ kind: z.literal("done") }),

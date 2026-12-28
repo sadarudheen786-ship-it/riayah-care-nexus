@@ -30,6 +30,7 @@ import {
 import { replyWindowEnd } from "./case-journey";
 import { isMissingSchemaError } from "./hospital-profile";
 import { leadDisplayId } from "./phone-country";
+import { WITH_PATIENT, patientEmail } from "./email/patient-email";
 import { tidyPatientName } from "./email/hospital-email";
 
 type Row = Record<string, unknown>;
@@ -105,7 +106,7 @@ export async function loadChats(
         db
           .from("communications")
           .select("case_id, direction, body, occurred_at")
-          .eq("channel", "whatsapp")
+          .or(WITH_PATIENT)
           .in("case_id", ids)
           .is("deleted_at", null)
           .order("occurred_at", { ascending: false })
@@ -391,6 +392,7 @@ export async function runFollowUpAgent(
       now,
       days,
       since,
+      lastWhatsApp: lastPatientMessage(chat, "whatsapp"),
       records: own.map((r): FollowUpRecord => ({
         id: r.id as string,
         kind: r.kind as AgentDraftKind,
@@ -428,7 +430,7 @@ export async function runFollowUpAgent(
           question: null,
         };
       }
-      content = await writeFollowUp(admin, { now, lead, send, days, step, open });
+      content = await writeFollowUp(admin, { now, since, lead, send, days, step, open });
     }
 
     const { data: added, error: failed } = await admin
@@ -474,6 +476,7 @@ async function writeFollowUp(
   admin: SupabaseClient,
   input: {
     now: Date;
+    since: string;
     lead: Lead;
     send: Row | undefined;
     days: readonly number[];
@@ -481,7 +484,7 @@ async function writeFollowUp(
     open: FollowUpContent;
   },
 ): Promise<{ kind: AgentDraftKind; reason: string } & Row> {
-  const { now, lead, send, days, step, open } = input;
+  const { now, since, lead, send, days, step, open } = input;
   if (open.kind === "task") return { kind: "task", reason: open.reason, question: open.question };
 
   const quotations = admin
@@ -523,6 +526,8 @@ async function writeFollowUp(
       question: open.question,
     };
   }
+  const hours = Math.floor((now.getTime() - time(since)) / 3_600_000);
+  const silence = hours < 24 ? `${hours} hours` : `${step.day} ${step.day === 1 ? "day" : "days"}`;
   const opened =
     isOpened === null
       ? "The quotation went out"
@@ -531,7 +536,7 @@ async function writeFollowUp(
         : "The patient has not opened the quotation link";
   return {
     kind: "message",
-    reason: `No message from the patient for ${step.day} ${step.day === 1 ? "day" : "days"}. ${opened}.`,
+    reason: `No message from the patient for ${silence}. ${opened}.`,
     question: open.question,
     text_ar: message.ar,
     text_en: message.en,
@@ -555,11 +560,12 @@ export type AgentItem = {
   /** Until when WhatsApp allows a message from here; null when it does not. */
   replyUntil: string | null;
   whatsapp: string | null;
+  email: string | null;
 };
 
 const ITEM_COLUMNS = `id, agent, kind, case_id, step_day, reason, question, text_ar, text_en, round_at, created_at,
   cases!inner ( id, person_id, case_number, status, workflow_stage,
-    persons!cases_person_id_fkey ( first_name, last_name, whatsapp_number, primary_phone ) )`;
+    persons!cases_person_id_fkey ( first_name, last_name, whatsapp_number, primary_phone, email ) )`;
 
 /** What waits for staff, oldest first; null until migration 0020 is applied. */
 export async function loadAgentItems(
@@ -609,6 +615,7 @@ export async function loadAgentItems(
           ? replyWindowEnd([{ kind: "whatsapp", direction: "incoming", occurredAt: last }], now)
           : null,
         whatsapp: text(person?.whatsapp_number) ?? text(person?.primary_phone),
+        email: patientEmail(person?.email),
       },
     ];
   });
@@ -618,6 +625,7 @@ export async function loadAgentItems(
 
 export type AgentDecision =
   | { kind: "send"; text: string }
+  | { kind: "email"; text: string }
   | { kind: "sent_by_phone"; text: string }
   | { kind: "skip" }
   | { kind: "done" }
@@ -629,6 +637,7 @@ const DECISIONS: Record<
   { for: AgentDraftKind; status: AgentDraftStatus; event: AgentEvent; message: string }
 > = {
   send: { for: "message", status: "sent", event: "sent", message: "Sent." },
+  email: { for: "message", status: "sent", event: "sent_by_email", message: "Email sent." },
   sent_by_phone: {
     for: "message",
     status: "sent",
@@ -662,7 +671,8 @@ export async function decideAgentItem(
   const isEdited = words !== null && words !== text(item.text_ar);
   if (isEdited) change.final_text = words;
 
-  if (decision.kind === "send") {
+  const isSending = decision.kind === "send" || decision.kind === "email";
+  if (isSending) {
     const chat = (await loadChats(admin, [caseId])).get(caseId);
     const stop = stopReason(
       { roundAt: item.round_at as string },
@@ -683,10 +693,11 @@ export async function decideAgentItem(
   if (!taken?.length) throw new Error("Somebody has already done this one.");
 
   let message = rule.message;
-  if (decision.kind === "send") {
-    const { sendPatientWhatsApp } = await import("./case-journey.server");
+  if (isSending) {
     try {
-      message = await sendPatientWhatsApp(admin, { caseId, ...staff, text: words! });
+      const { sendPatientEmail, sendPatientWhatsApp } = await import("./case-journey.server");
+      const sendIt = decision.kind === "email" ? sendPatientEmail : sendPatientWhatsApp;
+      message = await sendIt(admin, { caseId, ...staff, text: words! });
     } catch (e) {
       // Not sent: it waits for a decision again.
       await admin

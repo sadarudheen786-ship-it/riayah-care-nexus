@@ -9,6 +9,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AGENT_ACTION } from "@/lib/agent-timeline";
 import { tidyPatientName } from "@/lib/email/hospital-email";
+import { WITH_PATIENT } from "@/lib/email/patient-email";
 import { isMissingSchemaError } from "@/lib/hospital-profile";
 import { leadDisplayId } from "@/lib/phone-country";
 import { buildTimelineEvents, type TimelineEvent } from "@/lib/case-workspace";
@@ -112,7 +113,7 @@ export async function loadCommandCenter(
         const { data, error: e } = await db
           .from("communications")
           .select("case_id, direction, occurred_at")
-          .eq("channel", "whatsapp")
+          .or(WITH_PATIENT)
           .in("case_id", ids)
           .is("deleted_at", null)
           .order("occurred_at", { ascending: false })

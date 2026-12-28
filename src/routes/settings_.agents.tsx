@@ -96,7 +96,7 @@ const ABOUT: Record<AgentName, string> = {
   hospital_chaser:
     "Emails a hospital one polite reminder when it has not replied for 24 hours, in the same email thread and never between 21:00 and 08:00 India time. After 48 hours the hospital is on the Command Center and in the daily brief, and nothing more is sent by itself.",
   follow_up:
-    "Drafts a short Arabic message when a patient with a quotation is silent. After the last day it asks you: mark lost, or keep waiting. It stops when the patient writes or the lead moves on.",
+    "Drafts a short Arabic message when a patient with a quotation is silent. The day 1 message is ready after 20 hours, while WhatsApp still allows a free reply from here. After the last day it asks you: mark lost, or keep waiting. It stops when the patient writes or the lead moves on.",
 };
 
 function Switches({ settings }: { settings: AgentSettings }) {

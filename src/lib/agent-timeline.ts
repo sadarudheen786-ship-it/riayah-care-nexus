@@ -15,6 +15,7 @@ export type AgentEvent =
   | "suggested"
   | "sent"
   | "sent_by_phone"
+  | "sent_by_email"
   | "skipped"
   | "task_done"
   | "kept_waiting"
@@ -58,10 +59,12 @@ export function agentEventText(
       return prepared(`${agent} suggests: mark lost or keep waiting`, str(change.reason));
     case "sent":
     case "sent_by_phone":
+    case "sent_by_email":
       return done(
         `${agent}: ${day}message approved and sent`,
         details(
           change.event === "sent_by_phone" ? "Sent from WhatsApp by hand" : null,
+          change.event === "sent_by_email" ? "Sent by email" : null,
           change.edited === true ? "Text changed before sending" : null,
           text,
         ),

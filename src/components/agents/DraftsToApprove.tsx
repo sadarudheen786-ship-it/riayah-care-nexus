@@ -8,6 +8,7 @@ import {
   CheckCheck,
   Hourglass,
   Loader2,
+  Mail,
   MessageCircle,
   Pencil,
   Send,
@@ -26,6 +27,14 @@ import type { AgentDecision, AgentItem } from "@/lib/agents.server";
 import { whatsappChatUrl } from "@/lib/case-workspace";
 import { markLeadLost } from "@/lib/leads.functions";
 import { cn } from "@/lib/utils";
+
+const untilText = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 const PAGE = 4;
 const KIND: Record<AgentItem["kind"], { label: string; tone: string }> = {
@@ -172,7 +181,11 @@ function MessageItem({ item }: { item: AgentItem }) {
         </summary>
         <p className="whitespace-pre-line px-1 text-muted-foreground">{item.textEn}</p>
       </details>
-      {item.replyUntil ? null : (
+      {item.replyUntil ? (
+        <p className="mt-3 text-[13px] text-muted-foreground">
+          Free to send from here until {untilText(item.replyUntil)}.
+        </p>
+      ) : (
         <p className="mt-3 text-[13px] text-muted-foreground">
           The patient last wrote more than 24 hours ago, so WhatsApp does not let RiayahOS send
           this.
@@ -181,6 +194,11 @@ function MessageItem({ item }: { item: AgentItem }) {
             : " This lead has no full WhatsApp number."}
         </p>
       )}
+      {item.email ? (
+        <p className="mt-1 break-words text-[13px] text-muted-foreground">
+          Email: <bdi>{item.email}</bdi>. A reply by email comes to your mailbox, not to RiayahOS.
+        </p>
+      ) : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {item.replyUntil ? (
           <DecideButton
@@ -214,6 +232,16 @@ function MessageItem({ item }: { item: AgentItem }) {
             />
           </>
         )}
+        {item.email ? (
+          <DecideButton
+            icon={Mail}
+            label="Send by email"
+            variant="outline"
+            disabled={isEmpty}
+            pending={decision.isPending}
+            onClick={() => decision.mutate({ kind: "email", text })}
+          />
+        ) : null}
         <Button variant="outline" onClick={() => setIsEditing((on) => !on)}>
           {isEditing ? <Check /> : <Pencil />} {isEditing ? "Done editing" : "Edit"}
         </Button>
