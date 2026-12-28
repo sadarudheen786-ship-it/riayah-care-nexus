@@ -14,6 +14,7 @@ import type { Database, Json } from "@/integrations/supabase/types";
 import { runAfterResponse } from "@/lib/after-response.server";
 import { ingestIntakeEvent } from "@/lib/intake/pipeline.server";
 import { verifyMetaSignature } from "@/lib/intake/security.server";
+import { wantsCall } from "@/lib/first-reply";
 import { parseWhatsAppWebhook, type ParsedWhatsAppStatus } from "@/lib/whatsapp/payload";
 
 const PROVIDER = "meta_whatsapp";
@@ -96,7 +97,7 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
           await import("@/lib/whatsapp/process.server");
         const backgroundJobs: Array<() => Promise<unknown>> = [];
         const wroteNow = new Set<string>();
-        const { bookFromReply } = await import("@/lib/calls.server");
+        const { bookFromReply, prepareWishedCall } = await import("@/lib/calls.server");
         const booked = new Set<string>();
         let processedMessages = 0;
 
@@ -147,12 +148,19 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
             );
             if (call === "booked") booked.add(caseId);
             else booked.delete(caseId);
+            if (call === "none" && wantsCall(text, buttonId)) {
+              // Times to offer are prepared for staff; nothing is sent by itself.
+              await prepareWishedCall(admin, caseId).catch(() =>
+                console.error("[whatsapp] call times could not be prepared."),
+              );
+            }
             await processInboundWhatsAppMessage({
               caseId,
               intakeEventId: intake.intakeEventId ?? null,
               communicationId: intake.communicationId ?? null,
               message,
               attachment,
+              isAnswered: call === "booked",
             });
           });
         }

@@ -54,6 +54,7 @@ async function runInternalJob(): Promise<Response> {
   let followUps: unknown = null;
   let coach: unknown = null;
   let calls: unknown = null;
+  let doctorCalls: unknown = null;
   let funnel: unknown = null;
   let insights: unknown = null;
   let isAiFree = false;
@@ -66,6 +67,14 @@ async function runInternalJob(): Promise<Response> {
   } catch {
     ok = false;
     console.error("[cron] the calls job failed.");
+  }
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runDoctorCallsJob } = await import("./lib/doctor-calls.server");
+    doctorCalls = await runDoctorCallsJob(supabaseAdmin as never);
+  } catch {
+    ok = false;
+    console.error("[cron] the doctor calls job failed.");
   }
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
@@ -142,7 +151,19 @@ async function runInternalJob(): Promise<Response> {
     }
   }
   return Response.json(
-    { ok, hospitalReply, ai, reminders, dailyBrief, followUps, coach, calls, funnel, insights },
+    {
+      ok,
+      hospitalReply,
+      ai,
+      reminders,
+      dailyBrief,
+      followUps,
+      coach,
+      calls,
+      doctorCalls,
+      funnel,
+      insights,
+    },
     { status: ok ? 200 : 500 },
   );
 }

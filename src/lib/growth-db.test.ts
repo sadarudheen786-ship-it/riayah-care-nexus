@@ -1,5 +1,6 @@
 /**
- * The rules of migration 0022 in the database (ads, insights, calls), tested on a small
+ * The rules of migrations 0022 (ads, insights, calls) and 0023 (first reply, doctor calls,
+ * trust packs) in the database, tested on a small
  * local database with every real migration applied. Made-up data only.
  */
 import assert from "node:assert/strict";
@@ -30,7 +31,7 @@ const sqlFiles = (folder: string) =>
   readdirSync(folder)
     .filter((name) => name.endsWith(".sql"))
     .sort()
-    .map((name) => readFileSync(`${folder}/${name}`, "utf8"));
+    .map((name) => ({ name, sql: readFileSync(`${folder}/${name}`, "utf8") }));
 
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [ADMIN, STAFF, VIEWER] = [uid(1), uid(2), uid(3)];
@@ -65,12 +66,14 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migration 0022", () => {
+describe("migrations 0022 and 0023", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
-    const last = files.pop() as string;
-    for (const sql of files) await db.exec(sql.replaceAll("--> statement-breakpoint", ""));
+    const from = files.findIndex(({ name }) => name.startsWith("0022"));
+    const run = ({ sql }: { sql: string }) =>
+      db.exec(sql.replaceAll("--> statement-breakpoint", ""));
+    for (const file of files.slice(0, from)) await run(file);
     await db.exec(`
       INSERT INTO auth.users (id) VALUES ('${ADMIN}'), ('${STAFF}'), ('${VIEWER}');
       INSERT INTO user_roles (user_id, role) VALUES
@@ -83,8 +86,10 @@ describe("migration 0022", () => {
         '{"referral":{"source_type":"ad","source_id":"ad-9","headline":"Knee","ctwa_clid":"c"}}');
       INSERT INTO lead_attribution (channel, case_id, intake_event_id) VALUES ('whatsapp', '${uid(40)}', '${uid(41)}');`);
     // An earlier lead is there before the migration, which has to be safe to run twice.
-    await db.exec(last);
-    await db.exec(last);
+    for (const file of files.slice(from)) {
+      await run(file);
+      await run(file);
+    }
   });
 
   it("fills in the ad of earlier leads", async () => {
@@ -151,5 +156,64 @@ describe("migration 0022", () => {
       ),
       /check/,
     );
+  });
+
+  const doctorCall = (requestId: string, caseId: string, status: string, startsAt: string | null) =>
+    as(
+      "server",
+      `INSERT INTO doctor_calls (case_id, request_id, hospital_name, slots, time_zone, email_text, status, starts_at, meeting_url)
+       VALUES ($1, $2, 'H', ARRAY[now(), now(), now()], 'Asia/Muscat', 'x', $3, $4::timestamptz,
+         CASE WHEN $4::timestamptz IS NULL THEN NULL ELSE 'https://zoom.us/j/1' END) RETURNING id`,
+      [caseId, requestId, status, startsAt],
+    );
+
+  it("keeps one open doctor call for each request, with a time before the patient is told", async () => {
+    const caseId = await newCase();
+    const [request] = await as(
+      "server",
+      "INSERT INTO hospital_case_emails (case_id, hospital_name, to_email, subject) VALUES ($1, 'H', 'h@example.com', 's') RETURNING id",
+      [caseId],
+    );
+    const id = request.id as string;
+    await assert.rejects(doctorCall(id, caseId, "confirmed", null), /check/);
+    const [first] = await doctorCall(id, caseId, "confirmed", "2027-01-04T10:00Z");
+    await assert.rejects(doctorCall(id, caseId, "draft", null), /doctor_calls_one_open/);
+    await as("server", "UPDATE doctor_calls SET status = 'done' WHERE id = $1", [first.id]);
+    await doctorCall(id, caseId, "draft", null);
+    assert.equal((await as("staff", "SELECT id FROM doctor_calls")).length, 2);
+    assert.equal((await as("viewer", "SELECT id FROM doctor_calls")).length, 0);
+    await assert.rejects(as("admin", "DELETE FROM doctor_calls"), /permission denied/);
+  });
+
+  it("keeps a review only when the patient agreed", async () => {
+    const [feedback] = await as(
+      "server",
+      "INSERT INTO case_feedback (case_id, feedback) VALUES ($1, 'good') RETURNING id",
+      [await newCase()],
+    );
+    const review = (hasAgreed: boolean) =>
+      as(
+        "server",
+        "INSERT INTO patient_reviews (feedback_id, treatment, text_ar, patient_agreed) VALUES ($1, 'knee', 'ممتاز', $2)",
+        [feedback.id, hasAgreed],
+      );
+    await assert.rejects(review(false), /check/);
+    await review(true);
+    await assert.rejects(as("staff", "DELETE FROM patient_reviews"), /permission denied/);
+  });
+
+  it("keeps one trust pack draft for each lead, and two extra photos of a hospital", async () => {
+    const caseId = await newCase();
+    const draft = () =>
+      as("server", "INSERT INTO trust_packs (case_id, text_ar) VALUES ($1, 'x')", [caseId]);
+    await draft();
+    await assert.rejects(draft(), /trust_packs_one_draft/);
+    await as("server", "UPDATE trust_packs SET status = 'sent'");
+    await draft();
+    await assert.rejects(
+      as("server", "INSERT INTO hospitals (name, extra_photos) VALUES ('H', '{a,b,c}')"),
+      /hospitals_extra_photos_check/,
+    );
+    await as("server", `INSERT INTO app_settings (key, value) VALUES ('first_reply', '{}')`);
   });
 });

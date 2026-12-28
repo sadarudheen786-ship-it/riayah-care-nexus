@@ -17,6 +17,7 @@ import {
   stripQuotedReply,
   type HospitalRequestCandidate,
 } from "@/lib/email/inbound";
+import { captureDoctorCallReply } from "@/lib/doctor-calls.server";
 import { queueReply } from "@/lib/hospital-reply-jobs.server";
 import { senderMailbox } from "@/lib/email/resend.server";
 
@@ -204,8 +205,19 @@ export async function handleReceivedEmail(admin: Admin, emailId: string): Promis
     .select("id")
     .single();
   if (error) throw error;
+  const isAboutCall = await captureDoctorCallReply(db, {
+    caseId: caseRow.id,
+    requestId: match?.id ?? null,
+    senders: senderAddresses(email),
+    text: bodyText,
+    html: email.html ?? "",
+    hasFiles: attachmentNames.length > 0,
+  }).catch(() => {
+    console.error("[inbound-email] a reply could not be noted on the doctor call.");
+    return false;
+  });
   // The timed job reads it and prepares the quotation within about 15 minutes.
-  await queueReply(db, saved.id, caseRow.id);
+  await queueReply(db, saved.id, caseRow.id, !isAboutCall);
 
   if (match && match.status === "sent") {
     await db

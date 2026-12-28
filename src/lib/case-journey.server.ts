@@ -74,6 +74,8 @@ export async function sendPatientWhatsApp(
     staffId: string | null;
     text: string;
     buttons?: readonly { id: string; title: string }[];
+    /** Photos after the text. Without a link, a photo could not be read. */
+    images?: readonly { url: string | null; label: string }[];
   },
 ): Promise<string> {
   const [comms, others] = await Promise.all([
@@ -112,25 +114,38 @@ export async function sendPatientWhatsApp(
     whatsappNumber(text(params.person?.whatsapp_number), text(params.person?.primary_phone));
   if (!to) throw new Error("This lead has no full WhatsApp number.");
 
-  const { sendWhatsAppText } = await import("./whatsapp/send.server");
+  const { sendWhatsAppImage, sendWhatsAppText } = await import("./whatsapp/send.server");
   const sent = await sendWhatsAppText(to, params.text, params.buttons);
   if (!sent.ok) throw new Error(`Not sent: ${sent.message}`);
-  const { error } = await admin.from("communications").insert({
-    case_id: params.caseId,
-    person_id: params.personId,
-    channel: "whatsapp",
-    direction: "outgoing",
-    body: params.text,
-    // As the phone's own replies are saved, so one message is never saved twice.
-    provider: "meta_whatsapp",
-    external_message_id: sent.messageId,
-    to_identifier: to,
-    created_by: params.staffId,
-    occurred_at: new Date().toISOString(),
-  });
+  const save = (body: string, messageId: string | null) =>
+    admin.from("communications").insert({
+      case_id: params.caseId,
+      person_id: params.personId,
+      channel: "whatsapp",
+      direction: "outgoing",
+      body,
+      // As the phone's own replies are saved, so one message is never saved twice.
+      provider: "meta_whatsapp",
+      external_message_id: messageId,
+      to_identifier: to,
+      created_by: params.staffId,
+      occurred_at: new Date().toISOString(),
+    });
+  const { error } = await save(params.text, sent.messageId);
+  const images = params.images ?? [];
+  let arrived = 0;
+  for (const image of images) {
+    const photo = image.url ? await sendWhatsAppImage(to, image.url, image.label) : null;
+    if (!photo?.ok) continue;
+    arrived += 1;
+    await save(`Photo: ${image.label}`, photo.messageId);
+  }
   if (error) {
     console.error("[whatsapp] a sent reply could not be saved.");
     return "Sent, but it could not be saved in the conversation. Do not send it again.";
+  }
+  if (arrived < images.length) {
+    return `Sent, but only ${arrived} of ${images.length} photos went out. Send the others from your phone.`;
   }
   return "Sent.";
 }

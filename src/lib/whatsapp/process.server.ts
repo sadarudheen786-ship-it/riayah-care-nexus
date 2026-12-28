@@ -415,6 +415,8 @@ export type InboundJob = {
   communicationId: string | null;
   message: ParsedWhatsAppMessage;
   attachment: WhatsAppAttachmentRow | null;
+  /** The patient just got a message about a call: no second automatic one. */
+  isAnswered?: boolean;
 };
 
 /** Everything that happens after Meta's 200 for a first-time WhatsApp message. */
@@ -423,7 +425,7 @@ export async function processInboundWhatsAppMessage(job: InboundJob): Promise<vo
 
   // Fixed automatic replies first (quick, and independent of downloads or AI).
   try {
-    await runAutoReplies(admin, { caseId: job.caseId, message: job.message });
+    if (!job.isAnswered) await runAutoReplies(admin, { caseId: job.caseId, message: job.message });
   } catch {
     console.error("[whatsapp] automatic reply step failed.");
   }

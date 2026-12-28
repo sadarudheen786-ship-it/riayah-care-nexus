@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Bot, CircleHelp, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { FirstReplySettings } from "@/components/agents/FirstReplySettings";
+import { PatientReviews } from "@/components/agents/PatientReviews";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,7 +67,7 @@ function AgentSettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Agents"
-        subtitle="Agents prepare work for you. Patients get a message only after a person approves it."
+        subtitle="Agents prepare work for you. Patients get a message only after a person approves it; only the first reply goes out by itself, with your fixed texts."
         actions={
           <Button asChild variant="outline" size="sm">
             <Link to="/settings">
@@ -84,8 +86,10 @@ function AgentSettingsPage() {
         <p className="surface-card p-5 text-sm text-muted-foreground">{NEEDS_AGENTS_MIGRATION}</p>
       ) : (
         <>
+          <FirstReplySettings />
           <Switches settings={settings.data} />
           <Answers faq={settings.data.faq} />
+          <PatientReviews />
         </>
       )}
     </div>

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildFunnel, countryName, dropOf, stepReached, type FunnelLead } from "./funnel";
+import {
+  buildFunnel,
+  countryName,
+  dropOf,
+  stepReached,
+  trustLine,
+  type FunnelLead,
+} from "./funnel";
 import { indiaDate, isMondayFrom, weekStart } from "./india-week";
 import { leadOrigin } from "./lead-origin";
 import { LOST_REASONS, lostNoteMissing } from "./lead-stages";
@@ -26,6 +33,20 @@ const spend = [
   { date: "2026-12-23", target: "campaign" as const, key: "Winter", amount: 40 },
   { date: "2026-11-01", target: "ad" as const, key: "ad-1", amount: 999 },
 ];
+
+describe("the trust pack in the funnel", () => {
+  it("compares the quotations with and without a pack", () => {
+    const leads = [
+      lead(4, { hasTrustPack: true }),
+      lead(3, { hasTrustPack: true }),
+      lead(3),
+      lead(0),
+    ];
+    const { trust } = buildFunnel({ leads, spend: [], ads, filter });
+    assert.deepEqual(trust, { quoted: 3, sent: 2, yesWith: 1, yesWithout: 0 });
+    assert.match(trustLine(trust), /2 of 3 patients.*1 of 2 with it, 0 of 1 without/);
+  });
+});
 
 describe("the ad tracker", () => {
   it("knows the source from the first message, unless staff set it", () => {

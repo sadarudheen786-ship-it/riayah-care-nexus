@@ -2,7 +2,14 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CircleDollarSign, Loader2, Mail, Megaphone, TrendingDown } from "lucide-react";
+import {
+  CircleDollarSign,
+  Loader2,
+  Mail,
+  Megaphone,
+  ShieldCheck,
+  TrendingDown,
+} from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PageState } from "@/components/common/PageState";
 import { StatCard } from "@/components/common/StatCard";
@@ -30,6 +37,7 @@ import {
   ENOUGH_LEADS,
   FUNNEL_STEPS,
   money,
+  trustLine,
   type AdCurrency,
   type Funnel,
   type FunnelRow,
@@ -322,6 +330,10 @@ function Steps({ funnel }: { funnel: Funnel }) {
           The biggest drop is shown once a step has at least {ENOUGH_LEADS} leads.
         </p>
       ) : null}
+      <p className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-sm">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+        {trustLine(funnel.trust)}
+      </p>
     </Widget>
   );
 }

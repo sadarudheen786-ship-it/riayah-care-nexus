@@ -9,6 +9,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AGENT_ACTION } from "@/lib/agent-timeline";
 import { CALL_ACTION } from "@/lib/calls";
+import { DOCTOR_CALL_ACTION } from "@/lib/doctor-calls";
+import { TRUST_PACK_ACTION } from "@/lib/trust-pack";
 import { tidyPatientName } from "@/lib/email/hospital-email";
 import { WITH_PATIENT } from "@/lib/email/patient-email";
 import { isMissingSchemaError } from "@/lib/hospital-profile";
@@ -180,6 +182,8 @@ export async function loadCommandCenter(
             "coordinator_assigned",
             AGENT_ACTION,
             CALL_ACTION,
+            DOCTOR_CALL_ACTION,
+            TRUST_PACK_ACTION,
           ])
           .not("changed_by", "is", null)
           .gte("created_at", todayRange.start)

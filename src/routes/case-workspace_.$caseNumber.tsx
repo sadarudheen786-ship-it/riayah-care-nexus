@@ -20,6 +20,8 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { TrustPackCard } from "@/components/agents/TrustPackCard";
+import { DoctorCallCard } from "@/components/calls/DoctorCallCard";
 import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
 import { CallCard } from "@/components/calls/CallCard";
 import { CountryFlag } from "@/components/common/CountryFlag";
@@ -225,6 +227,11 @@ function CaseWorkspacePage() {
   }
   const ws = workspace.data;
   const isEditing = tab === "quotation" && quotation !== null;
+  const contact = {
+    phone: ws.patient.phone ?? ws.patient.whatsapp,
+    whatsapp: ws.patient.whatsapp ?? ws.patient.phone,
+    replyUntil: ws.replyUntil,
+  };
   const place = [
     ws.patient.country,
     ws.patient.nationality && ws.patient.nationality !== ws.patient.country
@@ -277,18 +284,13 @@ function CaseWorkspacePage() {
         >
           <div className="min-w-0 space-y-4 print:hidden">
             <DraftsToApprove caseId={ws.caseId} />
-            <CallCard
-              caseId={ws.caseId}
-              contact={{
-                phone: ws.patient.phone ?? ws.patient.whatsapp,
-                whatsapp: ws.patient.whatsapp,
-                replyUntil: ws.replyUntil,
-              }}
-            />
+            <CallCard caseId={ws.caseId} contact={contact} />
             <CurrentStepCard
               ws={ws}
               actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}
             />
+            <DoctorCallCard ws={ws} contact={contact} />
+            <TrustPackCard ws={ws} contact={contact} />
             <HospitalIds ws={ws} />
           </div>
           <section

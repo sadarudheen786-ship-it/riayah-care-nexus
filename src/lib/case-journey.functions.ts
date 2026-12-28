@@ -247,6 +247,13 @@ export const recordQuotationSent = createServerFn({ method: "POST" })
       { p_quotation_id: data.quotationId, p_method: data.method },
     );
     if (error && !isMissingSchemaError(error)) fail(error);
+    if (!error) {
+      // The quotation is sent; the draft of a trust pack must not turn that into an error.
+      const { draftAfterQuotation } = await import("./trust-pack.server");
+      await draftAfterQuotation(await admin(), { quotationId: data.quotationId }).catch((e) => {
+        if (!isMissingSchemaError(e)) console.error("[trust-pack] a draft could not be made.");
+      });
+    }
     return { saved: !error };
   });
 

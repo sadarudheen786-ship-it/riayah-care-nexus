@@ -29,6 +29,7 @@ import {
 } from "./calls";
 import { sendPatientEmail, sendPatientWhatsApp } from "./case-journey.server";
 import { appUrl, dailyBriefRecipients } from "./daily-brief.server";
+import { DOCTOR_CALL_MINUTES } from "./doctor-calls";
 import { escapeHtml, tidyPatientName } from "./email/hospital-email";
 import { patientEmail } from "./email/patient-email";
 import { busyTimes, removeEvent, saveEvent } from "./google-calendar.server";
@@ -71,7 +72,7 @@ async function logCall(
 
 /** Times that are taken: booked calls, and times that another patient may still choose. */
 async function takenTimes(admin: SupabaseClient, caseId: string, now: Date): Promise<Busy[]> {
-  const [calls, offers] = await Promise.all([
+  const [calls, offers, withDoctors] = await Promise.all([
     rows(
       admin
         .from("calls")
@@ -87,9 +88,19 @@ async function takenTimes(admin: SupabaseClient, caseId: string, now: Date): Pro
         .neq("case_id", caseId)
         .gte("created_at", iso(now.getTime() - 24 * HOUR_MS)),
     ),
+    // The table comes with migration 0023; until then there are none.
+    admin
+      .from("doctor_calls")
+      .select("starts_at")
+      .eq("status", "confirmed")
+      .gte("starts_at", now.toISOString()),
   ]);
   return [
     ...calls.map((c) => ({ from: c.starts_at as string, to: c.ends_at as string })),
+    ...((withDoctors.data ?? []) as Row[]).map((c) => ({
+      from: c.starts_at as string,
+      to: iso(Date.parse(c.starts_at as string) + DOCTOR_CALL_MINUTES * MINUTE_MS),
+    })),
     ...offers.flatMap((o) =>
       (o.slots as string[]).map((at) => ({
         from: at,
@@ -104,7 +115,7 @@ type Person = Row | null | undefined;
 /** Prepares three free times for staff to approve. It takes the place of an earlier offer. */
 export async function draftOffer(
   admin: SupabaseClient,
-  input: { caseId: string; person: Person; staffId: string; now?: Date },
+  input: { caseId: string; person: Person; staffId: string | null; now?: Date },
 ): Promise<string> {
   const now = input.now ?? new Date();
   const settings = await loadCallSettings(admin);
@@ -161,6 +172,27 @@ export async function draftOffer(
   }
   if (error) throw error;
   return "Three times are ready. Check the message, then approve it.";
+}
+
+/**
+ * A patient asked for a call: times are prepared, and staff approve them as always.
+ * Nothing is sent here. An offer that is open already stays as it is.
+ */
+export async function prepareWishedCall(admin: SupabaseClient, caseId: string): Promise<void> {
+  const { data, error } = await admin
+    .from("call_offers")
+    .select("id")
+    .eq("case_id", caseId)
+    .in("status", ["draft", "sending", "sent", "booking"])
+    .limit(1);
+  if (error) {
+    if (isMissingSchemaError(error)) return;
+    throw error;
+  }
+  await logCall(admin, caseId, { event: "asked" });
+  if (data?.length) return;
+  const { person } = await loadLead(admin, caseId);
+  await draftOffer(admin, { caseId, person, staffId: null });
 }
 
 type Staff = { personId: string; person: Person; staffId: string };
@@ -238,7 +270,7 @@ export async function sendOffer(
 
 /* ---------- the patient answers ---------- */
 
-type Lead = {
+export type CallLead = {
   caseId: string;
   leadId: string;
   personId: string;
@@ -247,10 +279,10 @@ type Lead = {
   phone: string | null;
 };
 
-const LEAD_COLUMNS =
+export const LEAD_COLUMNS =
   "id, case_number, person_id, persons!cases_person_id_fkey ( first_name, last_name, whatsapp_number, primary_phone, email )";
 
-function readLead(row: Row): Lead {
+export function readLead(row: Row): CallLead {
   const person = one(row.persons);
   const phone = whatsappNumber(text(person?.whatsapp_number), text(person?.primary_phone));
   return {
@@ -266,7 +298,7 @@ function readLead(row: Row): Lead {
   };
 }
 
-async function loadLead(admin: SupabaseClient, caseId: string): Promise<Lead> {
+export async function loadLead(admin: SupabaseClient, caseId: string): Promise<CallLead> {
   const [row] = await rows(admin.from("cases").select(LEAD_COLUMNS).eq("id", caseId));
   if (!row) throw new Error("Lead not found.");
   return readLead(row);
@@ -274,7 +306,7 @@ async function loadLead(admin: SupabaseClient, caseId: string): Promise<Lead> {
 
 const caseLink = (leadId: string) => `${appUrl()}/case-workspace/${encodeURIComponent(leadId)}`;
 
-async function saveCalendar(admin: SupabaseClient, callId: string, call: Row, lead: Lead) {
+async function saveCalendar(admin: SupabaseClient, callId: string, call: Row, lead: CallLead) {
   const isSaved = await saveEvent(admin, {
     callId,
     title: `Call ${lead.leadId}: ${lead.name}`,
@@ -399,11 +431,16 @@ export async function bookFromReply(
 
 /* ---------- reminders, and what was left undone ---------- */
 
-async function emailOwner(
-  lead: Lead,
+const NOT_REMINDED =
+  "The patient was not reminded: WhatsApp allows no message from RiayahOS more than 24 hours after the patient's last one. Remind them from your phone.";
+
+export async function emailOwner(
+  lead: CallLead,
   call: Row,
   kind: "booked" | "soon",
   extra: string | null = null,
+  /** Of a video call with a doctor. */
+  video: { lines: string[]; remind: string } | null = null,
 ): Promise<void> {
   const { emailSendingConfigured, sendEmail } = await import("./email/resend.server");
   const to = dailyBriefRecipients();
@@ -414,10 +451,11 @@ async function emailOwner(
     `${slotLabel(at, INDIA).en}, India time (patient: ${slotLabel(at, place.zone).en}, ${place.en})`,
     `${lead.leadId}, ${lead.name}`,
     `Phone: ${formatPhoneInternational(lead.phone) ?? "not known"}`,
+    ...(video?.lines ?? []),
     ...(extra ? [extra] : []),
   ];
   const link = caseLink(lead.leadId);
-  const remind = reminderText(at, place).ar;
+  const remind = video?.remind ?? reminderText(at, place).ar;
   const whatsapp =
     extra && lead.phone ? `https://wa.me/${lead.phone}?text=${encodeURIComponent(remind)}` : null;
   const button = (href: string, label: string) =>
@@ -427,7 +465,7 @@ async function emailOwner(
     subject:
       kind === "booked"
         ? `Call booked: ${lead.leadId}, ${slotLabel(at, INDIA).en}`
-        : `Call soon: ${lead.leadId}, ${slotLabel(at, INDIA).en}`,
+        : `${video ? "Doctor video call" : "Call"} soon: ${lead.leadId}, ${slotLabel(at, INDIA).en}`,
     text: [
       ...lines,
       "",
@@ -444,35 +482,47 @@ async function emailOwner(
 }
 
 /** The job runs every 15 minutes, so a reminder goes out 50 to 65 minutes before. */
-const REMIND_MS = 65 * MINUTE_MS;
+export const REMIND_MS = 65 * MINUTE_MS;
 const STUCK_MS = 5 * MINUTE_MS;
 
-async function remind(admin: SupabaseClient, call: Row, now: Date): Promise<void> {
+/** The reminders of one call, each at most once: first the patient, then the owner. */
+export async function remindOfCall(
+  admin: SupabaseClient,
+  input: {
+    table: "calls" | "doctor_calls";
+    /** The status of a call that is still going to happen. */
+    status: string;
+    call: Row;
+    text: string;
+    now: Date;
+    log: (event: "reminded" | "not_reminded", note: string | null) => Promise<void>;
+    video?: { lines: string[]; remind: string };
+    /** Why the patient is not reminded for now; only the owner is told. */
+    hold?: string | null;
+  },
+): Promise<void> {
+  const { table, call, now } = input;
   const callId = call.id as string;
-  const at = call.starts_at as string;
   const lead = readLead(one(call.cases) as Row);
   let how = text(call.patient_reminder);
-  if (!how) {
-    const mark = (value: string) =>
-      rows(admin.from("calls").update({ patient_reminder: value }).eq("id", callId).select("id"));
+  if (!how && !input.hold) {
     // Claimed first, so that a patient is never reminded twice.
     const claimed = await rows(
       admin
-        .from("calls")
+        .from(table)
         .update({ patient_reminder: "sent" })
         .eq("id", callId)
-        .eq("status", "booked")
+        .eq("status", input.status)
         .is("patient_reminder", null)
         .select("id"),
     );
     if (!claimed.length) return;
-    const words = reminderText(at, placeOfZone(call.time_zone as string)).ar;
     const params = {
       caseId: lead.caseId,
       personId: lead.personId,
       person: lead.person,
       staffId: null,
-      text: words,
+      text: input.text,
     };
     how = "sent";
     try {
@@ -485,18 +535,17 @@ async function remind(admin: SupabaseClient, call: Row, now: Date): Promise<void
           () => "not_possible",
         );
       }
-      await mark(how);
+      await admin.from(table).update({ patient_reminder: how }).eq("id", callId);
     }
-    await logCall(admin, lead.caseId, {
-      event: how === "not_possible" ? "not_reminded" : "reminded",
-      at,
-      note: how === "email" ? "By email" : null,
-    });
+    await input.log(
+      how === "not_possible" ? "not_reminded" : "reminded",
+      how === "email" ? "By email" : null,
+    );
   }
   if (call.owner_reminded_at) return;
   const owner = await rows(
     admin
-      .from("calls")
+      .from(table)
       .update({ owner_reminded_at: now.toISOString() })
       .eq("id", callId)
       .is("owner_reminded_at", null)
@@ -507,12 +556,11 @@ async function remind(admin: SupabaseClient, call: Row, now: Date): Promise<void
     lead,
     call,
     "soon",
-    how === "not_possible"
-      ? "The patient was not reminded: WhatsApp allows no message from RiayahOS more than 24 hours after the patient's last one. Remind them from your phone."
-      : null,
+    input.hold ?? (how === "not_possible" ? NOT_REMINDED : null),
+    input.video ?? null,
   ).catch(async () => {
     // Tried again at the next run, while the call is still ahead.
-    await admin.from("calls").update({ owner_reminded_at: null }).eq("id", callId);
+    await admin.from(table).update({ owner_reminded_at: null }).eq("id", callId);
   });
 }
 
@@ -524,7 +572,7 @@ export async function runCallsJob(
   const { data, error } = await admin
     .from("calls")
     .select(
-      `id, starts_at, ends_at, time_zone, calendar, patient_reminder, owner_reminded_at, cases!calls_case_id_fkey ( ${LEAD_COLUMNS} )`,
+      `id, case_id, starts_at, ends_at, time_zone, calendar, patient_reminder, owner_reminded_at, cases!calls_case_id_fkey ( ${LEAD_COLUMNS} )`,
     )
     .eq("status", "booked")
     .gte("starts_at", nowIso)
@@ -541,7 +589,15 @@ export async function runCallsJob(
   for (const call of soon) {
     if (call.patient_reminder && call.owner_reminded_at) continue;
     try {
-      await remind(admin, call, now);
+      const at = call.starts_at as string;
+      await remindOfCall(admin, {
+        table: "calls",
+        status: "booked",
+        call,
+        text: reminderText(at, placeOfZone(call.time_zone as string)).ar,
+        now,
+        log: (event, note) => logCall(admin, call.case_id as string, { event, at, note }),
+      });
       reminded += 1;
     } catch {
       console.error("[calls] a reminder failed.");

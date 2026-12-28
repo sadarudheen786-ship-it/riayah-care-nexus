@@ -5,6 +5,8 @@
  */
 
 import { CALL_ACTION, callEventText } from "./calls";
+import { DOCTOR_CALL_ACTION, doctorCallEventText } from "./doctor-calls";
+import { TRUST_PACK_ACTION, trustPackEventText } from "./trust-pack";
 import { SOURCE_LABELS, isLeadSource } from "./lead-origin";
 import { COACH_ACTION, coachEventText } from "./reply-coach";
 import { AGENT_ACTION, agentEventText } from "./agent-timeline";
@@ -441,6 +443,10 @@ export function auditEventText(
       };
     case CALL_ACTION:
       return callEventText(change);
+    case DOCTOR_CALL_ACTION:
+      return doctorCallEventText(change);
+    case TRUST_PACK_ACTION:
+      return trustPackEventText(change);
     case "source_set":
       return {
         title: isLeadSource(change.source)

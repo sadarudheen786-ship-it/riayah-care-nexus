@@ -225,7 +225,9 @@ export function reminderText(at: string, place: Place): TwoLanguages {
 
 /** One of the fixed messages above. They teach nothing about how staff answer. */
 export const isCallText = (text: string | null | undefined): boolean =>
-  /الأوقات المتاحة بتوقيت|تم تأكيد المكالمة:|تذكير: موعد مكالمتنا/.test(text ?? "");
+  /الأوقات المتاحة بتوقيت|تم تأكيد المكالمة:|تذكير: موعد مكالمتنا|رتبنا لكم مكالمة فيديو|تذكير: مكالمة الفيديو|هذي نبذة عن المستشفى والطبيب/.test(
+    text ?? "",
+  );
 
 /** WhatsApp allows 20 characters on a button. */
 export function offerButtons(offerId: string, slots: readonly string[], place: Place) {
@@ -243,12 +245,9 @@ const CHOICE_WORDS: [RegExp, number][] = [
   [/^(?:3|three|third|the third(?: one)?|(?:ال)?(?:ثالث|ثلاثه))$/, 3],
 ];
 
-/**
- * The number a patient sent, only when the message says nothing else: "2", "٢", "رقم 2",
- * "الثاني". "2 days?" is a question and goes to a person, and so does "الاثنين" (Monday).
- */
-export function readChoice(text: string | null | undefined, count: number): number | null {
-  const said = (text ?? "")
+/** A short message without signs, numbers in one way, and one spelling of the letters. */
+export function readChoiceText(text: string | null | undefined): string {
+  return (text ?? "")
     .normalize("NFKC")
     .toLowerCase()
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
@@ -257,7 +256,15 @@ export function readChoice(text: string | null | undefined, count: number): numb
     .replace(/\p{M}|[\u200e\u200f]/gu, "")
     .replace(/[.،,!)(:\-*#]/g, " ")
     .replace(/\s+/g, " ")
-    .trim()
+    .trim();
+}
+
+/**
+ * The number a patient sent, only when the message says nothing else: "2", "٢", "رقم 2",
+ * "الثاني". "2 days?" is a question and goes to a person, and so does "الاثنين" (Monday).
+ */
+export function readChoice(text: string | null | undefined, count: number): number | null {
+  const said = readChoiceText(text)
     .replace(/^(?:number|no|option|time|slot|رقم|الرقم|الخيار|خيار|الموعد|الوقت) /, "")
     .replace(/ (?:please|pls|thanks|thank you|لو سمحت|لو سمحتوا|من فضلك|شكرا)$/, "");
   const choice = CHOICE_WORDS.find(([pattern]) => pattern.test(said))?.[1] ?? null;
@@ -280,7 +287,14 @@ export const CALL_OUTCOMES = {
 } as const;
 export type CallOutcome = keyof typeof CALL_OUTCOMES;
 export type CallEvent =
-  "offered" | "booked" | "problem" | "cancelled" | "reminded" | "not_reminded" | "outcome";
+  | "asked"
+  | "offered"
+  | "booked"
+  | "problem"
+  | "cancelled"
+  | "reminded"
+  | "not_reminded"
+  | "outcome";
 
 export function callEventText(change: Record<string, unknown>): {
   title: string;
@@ -292,6 +306,7 @@ export function callEventText(change: Record<string, unknown>): {
     typeof change.at === "string" ? `${slotLabel(change.at, INDIA.zone).en}, India time` : null;
   const outcome = CALL_OUTCOMES[change.outcome as CallOutcome];
   const titles: Record<CallEvent, string> = {
+    asked: "The patient asked for a call",
     offered: "Call times offered to the patient",
     booked: "The patient booked a call",
     problem: "A call could not be booked",

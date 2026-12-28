@@ -52,8 +52,23 @@ describe("automatic reply decisions", () => {
     assert.equal(decision.language, "ar");
   });
 
-  it("acknowledges the first report once, after the welcome", () => {
+  it("does not send a second message right after the welcome", () => {
     const welcomed = store(null, decideAutoReplies(null, text("مرحبا"), NOW));
+    assert.deepEqual(decideAutoReplies(welcomed, report(), NOW).replies, []);
+  });
+
+  it("does not welcome somebody we know, and says which reply is the first", () => {
+    assert.equal(decideAutoReplies(null, text("مرحبا"), NOW).isFirst, true);
+    assert.deepEqual(decideAutoReplies(null, { ...text("مرحبا"), isKnown: true }, NOW).replies, []);
+  });
+
+  it("writes Arabic when the first message has no words", () => {
+    assert.equal(decideAutoReplies(null, report(), NOW).language, "ar");
+  });
+
+  it("acknowledges the first report once, after the welcome", () => {
+    const earlier = new Date(NOW.getTime() - 10 * 60_000);
+    const welcomed = store(null, decideAutoReplies(null, text("مرحبا", minutesAgo(11)), earlier));
     const firstReport = decideAutoReplies(welcomed, report(), NOW);
     assert.deepEqual(firstReport.replies, ["report_received"]);
     assert.equal(firstReport.language, "ar", "keeps the language the patient used");

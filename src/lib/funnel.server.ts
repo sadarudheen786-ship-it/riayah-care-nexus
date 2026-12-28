@@ -47,7 +47,7 @@ export async function loadFunnelLeads(
       .select(`${columns}, cases!inner ( id )`)
       .gte("cases.created_at", start)
       .lt("cases.created_at", end);
-  const [cases, sources, asked, quoted, yes, lost, set] = await Promise.all([
+  const [cases, sources, asked, quoted, yes, lost, set, trust] = await Promise.all([
     allRows((from, to) =>
       db
         .from("cases")
@@ -92,10 +92,14 @@ export async function loadFunnelLeads(
         .order("id")
         .range(from, to),
     ),
+    optional((from, to) =>
+      ofLeads("trust_packs", "case_id").eq("status", "sent").order("id").range(from, to),
+    ),
   ]);
   const firstTouch = new Map(sources.map((s) => [s.case_id, s]));
   const has = (found: Row[]) => new Set(found.map((r) => r.case_id));
   const [atHospital, withQuotation, withYes] = [has(asked), has(quoted), has(yes)];
+  const withTrustPack = has(trust);
   // The newest comes last, so it stays.
   const reasons = new Map(lost.map((l) => [l.case_id, text((l.human_change as Row)?.reason)]));
   const bySet = new Map(set.map((s) => [s.id, s.source_set]));
@@ -115,6 +119,7 @@ export async function loadFunnelLeads(
         hasQuotation: withQuotation.has(c.id),
         hasYes: withYes.has(c.id),
       }),
+      hasTrustPack: withTrustPack.has(c.id),
       source: origin.source,
       adId: origin.adId,
       adName: origin.adName,

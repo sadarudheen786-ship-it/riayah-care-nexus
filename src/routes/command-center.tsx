@@ -22,6 +22,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
+import { TrustPacksList } from "@/components/agents/TrustPackCard";
+import { DoctorCallsList } from "@/components/calls/DoctorCallCard";
+import { FirstReplyCard } from "@/components/agents/FirstReplyCard";
 import { CallsList } from "@/components/calls/CallCard";
 import { ON_HERO } from "@/components/common/on-hero";
 import { JourneyProgress } from "@/components/common/JourneyProgress";
@@ -200,7 +203,9 @@ function CommandCenterPage() {
       ) : (
         <>
           <DraftsToApprove />
+          <TrustPacksList />
           <CallsList />
+          <DoctorCallsList />
           <div className="grid items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-4">
             {ACTION_LANES.map((lane, i) => (
               <Lane
@@ -215,6 +220,7 @@ function CommandCenterPage() {
 
           <div className="grid items-start gap-6 xl:grid-cols-2">
             <div className="space-y-6">
+              <FirstReplyCard />
               <details className="surface-card group">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-[inherit] px-5 py-4 [&::-webkit-details-marker]:hidden">
                   <Newspaper className="h-4 w-4 shrink-0 text-primary" aria-hidden />

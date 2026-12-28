@@ -13,6 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { hasAdminRole } from "./auth-access";
+import { NEEDS_SALES_MIGRATION } from "./first-reply";
 import {
   CONTACT_PURPOSES,
   HOSPITAL_PHOTO_TYPES,
@@ -31,6 +32,7 @@ import {
 } from "./quotation-draft";
 
 export const HOSPITAL_PHOTO_BUCKET = "hospital-photos";
+export const MAX_EXTRA_PHOTOS = 2;
 const NEEDS_MIGRATION = "Apply migration 0014 (hospital profiles) in Supabase first.";
 
 type Context = { supabase: SupabaseClient<Database>; userId: string };
@@ -78,6 +80,8 @@ export type HospitalProfile = {
   isActive: boolean;
   photoPath: string | null;
   photoUrl: string | null;
+  /** Up to two more photos, for the trust pack. Null before migration 0023. */
+  extraPhotos: { path: string; url: string | null }[] | null;
   photoCredit: string | null;
   photoSourceUrl: string | null;
   profileCheckedAt: string | null;
@@ -102,6 +106,7 @@ function toProfile(
   row: Row,
   contacts: HospitalEmailContact[],
   photoUrl: string | null,
+  extraPhotos: HospitalProfile["extraPhotos"],
 ): HospitalProfile {
   return {
     id: row.id as string,
@@ -123,6 +128,7 @@ function toProfile(
     isActive: Boolean(row.is_active),
     photoPath: text(row.photo_path),
     photoUrl,
+    extraPhotos,
     photoCredit: text(row.photo_credit),
     photoSourceUrl: text(row.photo_source_url),
     profileCheckedAt: text(row.profile_checked_at),
@@ -169,7 +175,18 @@ export const getHospitalProfile = createServerFn({ method: "GET" })
         .createSignedUrl(photoPath, 60 * 60);
       photoUrl = signed?.signedUrl ?? null;
     }
-    return toProfile(row as Row, contacts, photoUrl);
+    const extraPhotos =
+      "extra_photos" in row
+        ? await Promise.all(
+            list((row as Row).extra_photos).map(async (path) => {
+              const { data: signed } = await context.supabase.storage
+                .from(HOSPITAL_PHOTO_BUCKET)
+                .createSignedUrl(path, 60 * 60);
+              return { path, url: signed?.signedUrl ?? null };
+            }),
+          )
+        : null;
+    return toProfile(row as Row, contacts, photoUrl, extraPhotos);
   });
 
 export type HospitalSummary = {
@@ -326,6 +343,8 @@ export const uploadHospitalPhoto = createServerFn({ method: "POST" })
           .string()
           .min(10)
           .max(Math.ceil((MAX_HOSPITAL_PHOTO_BYTES * 4) / 3) + 8),
+        /** One more photo, next to the main one. */
+        isExtra: z.boolean().default(false),
       })
       .parse(input),
   )
@@ -348,6 +367,12 @@ export const uploadHospitalPhoto = createServerFn({ method: "POST" })
     if (readError) throw readError;
     if (!row) throw new Error("Hospital not found.");
     if (!("photo_path" in row)) throw new Error(NEEDS_MIGRATION);
+    const extra = list((row as Row).extra_photos);
+    if (data.isExtra) {
+      if (!("extra_photos" in row)) throw new Error(NEEDS_SALES_MIGRATION);
+      if (extra.length >= MAX_EXTRA_PHOTOS) throw new Error("Remove one of these photos first.");
+      if (mimeType === "image/webp") throw new Error("WhatsApp needs a JPEG or PNG photo.");
+    }
 
     const path = hospitalPhotoPath(data.hospitalId, mimeType);
     const { error: uploadError } = await db.storage
@@ -359,17 +384,42 @@ export const uploadHospitalPhoto = createServerFn({ method: "POST" })
     }
     const { error: updateError } = await db
       .from("hospitals")
-      .update({ photo_path: path })
+      .update(data.isExtra ? { extra_photos: [...extra, path] } : { photo_path: path })
       .eq("id", data.hospitalId);
     if (updateError) {
       await db.storage.from(HOSPITAL_PHOTO_BUCKET).remove([path]);
       throw updateError;
     }
     const previous = text((row as Row).photo_path);
-    if (previous && previous !== path) {
+    if (!data.isExtra && previous && previous !== path) {
       await db.storage.from(HOSPITAL_PHOTO_BUCKET).remove([previous]);
     }
     return { message: "Photo uploaded." };
+  });
+
+export const removeExtraPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ hospitalId: z.string().uuid(), path: z.string().max(200) }).parse(input),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdmin(context);
+    const db = await adminDb();
+    const { data: row, error } = await db
+      .from("hospitals")
+      .select("*")
+      .eq("id", data.hospitalId)
+      .maybeSingle();
+    if (error) throw error;
+    const extra = list((row as Row | null)?.extra_photos);
+    if (!extra.includes(data.path)) return { message: "This photo is gone already." };
+    const { error: updateError } = await db
+      .from("hospitals")
+      .update({ extra_photos: extra.filter((path) => path !== data.path) })
+      .eq("id", data.hospitalId);
+    if (updateError) throw updateError;
+    await db.storage.from(HOSPITAL_PHOTO_BUCKET).remove([data.path]);
+    return { message: "Photo removed." };
   });
 
 export const removeHospitalPhoto = createServerFn({ method: "POST" })

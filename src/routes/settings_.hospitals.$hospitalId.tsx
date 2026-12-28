@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { NEEDS_SALES_MIGRATION } from "@/lib/first-reply";
 import { getMyProfile } from "@/lib/me.functions";
 import {
   CONTACT_PURPOSES,
@@ -38,6 +39,8 @@ import {
   addHospitalEmailContact,
   deleteHospitalEmailContact,
   getHospitalProfile,
+  MAX_EXTRA_PHOTOS,
+  removeExtraPhoto,
   removeHospitalPhoto,
   saveHospitalProfile,
   setDefaultHospitalContact,
@@ -113,6 +116,7 @@ function EditHospitalPage() {
           ) : null}
           <ProfileForm key={hospital.data.id} hospital={hospital.data} />
           <PhotoSection hospital={hospital.data} />
+          <ExtraPhotos hospital={hospital.data} />
           <HospitalWordingForm key={`wording-${hospital.data.id}`} hospital={hospital.data} />
           <ContactsSection hospital={hospital.data} />
         </>
@@ -444,6 +448,94 @@ function PhotoSection({ hospital }: { hospital: HospitalProfile }) {
           </Button>
         ) : null}
       </div>
+    </Section>
+  );
+}
+
+const EXTRA_TYPES = ["image/jpeg", "image/png"];
+
+/** Up to two more photos: a trust pack sends them to the patient with the main one. */
+function ExtraPhotos({ hospital }: { hospital: HospitalProfile }) {
+  const upload = useServerFn(uploadHospitalPhoto);
+  const remove = useServerFn(removeExtraPhoto);
+  const refresh = useRefreshHospital(hospital.id);
+  const done = {
+    onSuccess: (r: { message: string }) => {
+      toast.success(r.message);
+      refresh();
+    },
+    onError: (e: unknown) => toast.error(errorMessage(e)),
+  };
+  const adding = useMutation({
+    mutationFn: async (file: File) => {
+      if (!EXTRA_TYPES.includes(file.type)) throw new Error("Use a JPEG or PNG photo.");
+      if (file.size > MAX_HOSPITAL_PHOTO_BYTES) throw new Error("The photo is over 5 MB.");
+      const base64 = await readAsBase64(file);
+      return upload({ data: { hospitalId: hospital.id, base64, isExtra: true } });
+    },
+    ...done,
+  });
+  const removing = useMutation({
+    mutationFn: (path: string) => remove({ data: { hospitalId: hospital.id, path } }),
+    ...done,
+  });
+  const photos = hospital.extraPhotos;
+  return (
+    <Section
+      title="More photos for the trust pack"
+      hint="Up to two, JPEG or PNG, up to 5 MB. Patients get them on WhatsApp after you approve a trust pack."
+    >
+      {photos === null ? (
+        <p className="text-sm text-muted-foreground">{NEEDS_SALES_MIGRATION}</p>
+      ) : (
+        <>
+          {photos.length ? (
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {photos.map((photo, i) => (
+                <li key={photo.path} className="space-y-2">
+                  {photo.url ? (
+                    <img
+                      src={photo.url}
+                      alt={`${hospital.name}, extra photo ${i + 1}`}
+                      className="aspect-[16/9] w-full rounded-md border border-border object-cover"
+                    />
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={removing.isPending}
+                    onClick={() => {
+                      if (window.confirm("Remove this photo?")) removing.mutate(photo.path);
+                    }}
+                  >
+                    <Trash2 className="mr-1 h-4 w-4" /> Remove photo {i + 1}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {photos.length < MAX_EXTRA_PHOTOS ? (
+            <Button asChild variant="outline" size="sm" disabled={adding.isPending}>
+              <label className="cursor-pointer">
+                <ImagePlus className="mr-1 h-4 w-4" />{" "}
+                {adding.isPending ? "Uploading…" : "Add photo"}
+                <input
+                  type="file"
+                  accept={EXTRA_TYPES.join(",")}
+                  className="sr-only"
+                  disabled={adding.isPending}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) adding.mutate(file);
+                  }}
+                />
+              </label>
+            </Button>
+          ) : null}
+        </>
+      )}
     </Section>
   );
 }

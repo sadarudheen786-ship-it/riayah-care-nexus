@@ -23,11 +23,15 @@ export type InboundForReply = {
   /** A PDF, photo or other document arrived (treated as a report). */
   hasReport: boolean;
   receivedAt: string;
+  /** A person of ours wrote to this patient in the last weeks: no welcome is needed. */
+  isKnown?: boolean;
 };
 
 export type ReplyDecision = {
   replies: AutoReplyKind[];
   language: ReplyLanguage;
+  /** The first automatic message of this conversation. */
+  isFirst: boolean;
   /** The state to store, or null when this message does not touch the conversation. */
   next: Omit<ConversationState, "version"> | null;
 };
@@ -35,6 +39,9 @@ export type ReplyDecision = {
 export const QUIET_DAYS_BEFORE_NEW_CONVERSATION = 30;
 /** Meta allows free-form replies for 24 hours after the patient's last message; keep a margin. */
 export const REPLY_WINDOW_HOURS = 23;
+
+/** Two automatic messages right after each other read like a machine. */
+export const MINUTES_BETWEEN_REPLIES = 2;
 
 /** Patient message types that count as a real message in the conversation. */
 const CONVERSATION_TYPES = new Set([
@@ -54,7 +61,9 @@ const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE
 
 export function detectLanguage(text: string | null | undefined): ReplyLanguage | null {
   if (!text?.trim()) return null;
-  return ARABIC_SCRIPT.test(text) ? "ar" : "en";
+  if (ARABIC_SCRIPT.test(text)) return "ar";
+  // "👍" or "1" says nothing about the language.
+  return /\p{L}/u.test(text) ? "en" : null;
 }
 
 const HOUR = 3_600_000;
@@ -64,8 +73,10 @@ export function decideAutoReplies(
   inbound: InboundForReply,
   now: Date,
 ): ReplyDecision {
-  const language = detectLanguage(inbound.text) ?? previous?.language ?? "en";
-  if (!CONVERSATION_TYPES.has(inbound.type)) return { replies: [], language, next: null };
+  const language = detectLanguage(inbound.text) ?? previous?.language ?? "ar";
+  if (!CONVERSATION_TYPES.has(inbound.type)) {
+    return { replies: [], language, isFirst: false, next: null };
+  }
 
   const receivedMs = new Date(inbound.receivedAt).getTime();
   const ageMs = now.getTime() - receivedMs;
@@ -90,9 +101,13 @@ export function decideAutoReplies(
   if (insideWindow) {
     if (inbound.hasReport && !current.report_ack_at) {
       // A report as the very first message gets the acknowledgement only:
-      // asking for the report they just sent would read oddly.
-      replies.push("report_received");
-    } else if (current.state === "new" && !current.welcomed_at) {
+      // asking for the report they just sent would read oddly. When the welcome went out a
+      // moment ago, nothing more is sent; staff see the report.
+      const welcomedMs = current.welcomed_at ? new Date(current.welcomed_at).getTime() : NaN;
+      if (!(now.getTime() - welcomedMs < MINUTES_BETWEEN_REPLIES * 60_000)) {
+        replies.push("report_received");
+      }
+    } else if (current.state === "new" && !current.welcomed_at && !inbound.isKnown) {
       replies.push("welcome");
     }
   }
@@ -106,6 +121,7 @@ export function decideAutoReplies(
   return {
     replies,
     language,
+    isFirst: !current.welcomed_at && !current.report_ack_at && !inbound.isKnown,
     next: {
       state: replies.includes("report_received")
         ? "report_received"

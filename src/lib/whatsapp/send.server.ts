@@ -7,7 +7,14 @@
 
 import { META_GRAPH_URL, graphErrorMessage } from "@/lib/meta-graph";
 
-export type SendResult = { ok: true; messageId: string | null } | { ok: false; message: string };
+export type SendResult =
+  | { ok: true; messageId: string | null }
+  | {
+      ok: false;
+      message: string;
+      /** WhatsApp said that it did not take the message now, so it can be tried again. */
+      isBusy?: boolean;
+    };
 
 export function whatsappSenderConfigured(): boolean {
   return Boolean(
@@ -36,6 +43,15 @@ export async function sendWhatsAppText(
     if (sent.ok || !sent.isRefused) return sent;
   }
   return postMessage(to, { type: "text", text: { preview_url: false, body } });
+}
+
+/** A photo that WhatsApp fetches from a short-lived link. JPEG or PNG, up to 5 MB. */
+export async function sendWhatsAppImage(
+  to: string,
+  link: string,
+  caption: string,
+): Promise<SendResult> {
+  return postMessage(to, { type: "image", image: { link, caption } });
 }
 
 async function postMessage(
@@ -71,6 +87,7 @@ async function postMessage(
         ok: false,
         message: graphErrorMessage(payload, `HTTP ${response.status}`),
         isRefused: response.status === 400,
+        isBusy: response.status === 429 || response.status === 503,
       };
     }
     return { ok: true, messageId: payload?.messages?.[0]?.id ?? null };
