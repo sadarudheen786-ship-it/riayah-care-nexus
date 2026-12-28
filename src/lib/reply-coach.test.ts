@@ -1,16 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { needsActionItems } from "./command-center";
+import { ACTION_LANES, needsActionItems } from "./command-center";
 import {
-  URGENT_REPLY,
+  AVOID,
+  URGENT_AVOID,
+  URGENT_REPLIES,
+  URGENT_SAY,
   applyCoachRules,
   coachEventText,
   coachProblem,
+  coachingToShow,
   quotationNumbers,
   withoutIds,
   type CoachReading,
 } from "./reply-coach";
-import { urgentEmail } from "./reply-coach.server";
+import { urgentEmail, urgentInLastTurn } from "./reply-coach.server";
 import { urgentWords } from "./urgent-words";
 
 describe("urgent words", () => {
@@ -127,8 +131,11 @@ describe("what the coach may say", () => {
       assert.equal(coachProblem(honest, prices), null, honest);
     assert.ok(coachProblem("The result is not a worry, we guarantee it", prices));
     assert.equal(coachProblem("نتمنى لكم الشفاء العاجل", prices), null);
-    assert.equal(coachProblem(URGENT_REPLY.ar, prices), null);
-    assert.equal(coachProblem(URGENT_REPLY.en, prices), null);
+    for (const reply of URGENT_REPLIES)
+      assert.deepEqual(
+        [coachProblem(reply.ar, prices), coachProblem(reply.en, prices)],
+        [null, null],
+      );
   });
 
   const reading: CoachReading = {
@@ -152,7 +159,7 @@ describe("what the coach may say", () => {
       ["warm"],
     );
     assert.deepEqual(result.say, ["The quotation has the price"]);
-    assert.equal(result.avoid.length, 1);
+    assert.ok(result.avoid.length > 0);
     assert.equal(result.callReason, null);
   });
 
@@ -165,7 +172,97 @@ describe("what the coach may say", () => {
   });
 });
 
+describe("an urgent medical message", () => {
+  const fromAi = {
+    wants: "Help for the father",
+    mood: "worried" as const,
+    readiness: "hot" as const,
+    reason: "Ready to travel",
+    say: ["The hospital will contact you"],
+    avoid: ["chest pain", "bleeding"],
+    replies: [
+      { style: "warm" as const, ar: "المستشفى بيتواصل معاكم", en: "The hospital will contact you" },
+    ],
+    callReason: null,
+  };
+
+  it("does not judge readiness and gives only the fixed emergency advice", () => {
+    const shown = coachingToShow(fromAi, true)!;
+    assert.deepEqual([shown.readiness, shown.mood, shown.isUrgent], [null, "urgent", true]);
+    assert.deepEqual([shown.say, shown.avoid], [URGENT_SAY, URGENT_AVOID]);
+    assert.deepEqual(shown.replies, URGENT_REPLIES);
+    assert.match(shown.say[0], /local emergency care now/);
+    assert.match(shown.say[1], /We will call you/);
+    assert.match(shown.say[2], /Where are you/);
+    // Nothing promises that a hospital gets in touch, and no symptom is under Avoid.
+    const offered = [...shown.say, ...shown.replies.flatMap((r) => [r.ar, r.en])].join(" ");
+    assert.doesNotMatch(offered, /hospital|مستشفى/i);
+    assert.deepEqual(shown.avoid.flatMap(urgentWords), []);
+  });
+
+  it("gives that advice also when the AI has not answered", () => {
+    assert.deepEqual(coachingToShow(null, true)?.say, URGENT_SAY);
+    assert.equal(coachingToShow(null, false), null);
+  });
+
+  it("looks at everything the patient wrote since our last message", () => {
+    const patient = (text: string) => ({ isFromPatient: true, text });
+    const us = { isFromPatient: false, text: "Hello" };
+    const urgent = patient("عنده ألم في الصدر");
+    assert.deepEqual(urgentInLastTurn([patient("please hurry"), urgent, us]), ["chest pain"]);
+    assert.deepEqual(urgentInLastTurn([patient("thank you"), us, urgent]), []);
+    assert.deepEqual(urgentInLastTurn([us, urgent]), ["chest pain"]);
+    assert.deepEqual(urgentInLastTurn([us]), []);
+  });
+
+  it("cleans old suggestions whose Avoid had the patient's words", () => {
+    const shown = coachingToShow({ ...fromAi, avoid: ["chest pain", AVOID.price] }, false)!;
+    assert.deepEqual(shown.avoid, [AVOID.price]);
+    const all = Object.values<string>(AVOID);
+    assert.ok(coachingToShow(fromAi, false)!.avoid.every((point) => all.includes(point)));
+  });
+});
+
 describe("the alert and the timeline", () => {
+  it("shows one card in Answer patients, the urgent one", () => {
+    const at = "2026-12-28T08:00:00Z";
+    const lead = (caseId: string, workflowStage: string) => ({
+      caseId,
+      leadId: `RC-${caseId}`,
+      name: "Test Patient",
+      condition: null,
+      workflowStage,
+      status: "new",
+      coordinatorId: null,
+      createdAt: at,
+      stageChangedAt: at,
+    });
+    const message = (caseId: string) => ({ caseId, direction: "incoming", occurredAt: at });
+    const ids = ["new", "waiting", "calm"];
+    const items = needsActionItems({
+      cases: [
+        lead("new", "lead_captured"),
+        lead("waiting", "reports_requested"),
+        lead("calm", "reports_requested"),
+      ] as never,
+      messages: ids.map(message) as never,
+      requests: [],
+      reports: [],
+      alerts: ["new", "waiting"].flatMap((caseId) => [
+        { caseId, words: ["bleeding"], messageAt: at },
+        { caseId, words: ["fainting"], messageAt: at },
+      ]),
+      now: new Date("2026-12-28T09:00:00Z"),
+    });
+    const lane = ACTION_LANES[0].reasons;
+    const cards = ids.map((id) =>
+      items.filter((i) => i.caseId === id && lane.includes(i.reason)).map((i) => i.reason),
+    );
+    assert.deepEqual(cards, [["urgent_words"], ["urgent_words"], ["patient_waiting"]]);
+    // Other jobs for the same patient stay in their own lists.
+    assert.equal(items.filter((i) => i.reason === "no_coordinator").length, 3);
+  });
+
   it("puts urgent words first, also for a closed lead", () => {
     const at = "2026-12-28T08:00:00Z";
     const lead = (caseId: string, workflowStage: string, status: string) => ({

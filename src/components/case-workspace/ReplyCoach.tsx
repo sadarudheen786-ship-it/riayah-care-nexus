@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import type { CaseWorkspace } from "@/lib/case-workspace.functions";
 import {
   STYLE_LABELS,
-  URGENT_REPLY,
   type Mood,
   type Readiness,
   type ReplyStyle,
@@ -123,8 +122,9 @@ export function ReplyCoach({
     void queryClient.invalidateQueries({ queryKey: ["reply-coach", ws.caseId] });
   }, [newestId, queryClient, ws.caseId]);
 
-  // Folded on a phone until asked for; the red banner always shows.
-  const [isOpen, setIsOpen] = useState(false);
+  // Folded on a phone until asked for, but open for an emergency.
+  const [isOpened, setIsOpened] = useState<boolean | null>(null);
+  const isOpen = isOpened ?? card?.coaching?.isUrgent ?? false;
   const [picked, setPicked] = useState<ReplyStyle | null>(null);
 
   if (!canManage || error || !card || (card.state === "none" && !card.alerts.length)) return null;
@@ -132,10 +132,8 @@ export function ReplyCoach({
   const { coaching, alerts } = card;
   const isWorking = asking.isPending || card.state === "working";
   const phone = (ws.patient.phone ?? ws.patient.whatsapp)?.replace(/[^\d+]/g, "") || null;
-  const replies: SuggestedReply[] = [
-    ...(alerts.length ? [URGENT_REPLY] : []),
-    ...(coaching?.replies ?? []),
-  ];
+  const replies = coaching?.replies ?? [];
+  const isDimmed = isWorking && !coaching?.isUrgent;
   const reply = replies.find((r) => r.style === picked) ?? replies[0];
   const canReplyHere = Boolean(ws.replyUntil);
   const use = async (suggestion: SuggestedReply) => {
@@ -209,7 +207,7 @@ export function ReplyCoach({
           className="h-11 w-11 md:hidden"
           aria-expanded={isOpen}
           aria-label={isOpen ? "Hide the suggestions" : "Show the suggestions"}
-          onClick={() => setIsOpen((open) => !open)}
+          onClick={() => setIsOpened(!isOpen)}
         >
           <ChevronDown className={cn("transition-transform", isOpen && "rotate-180")} />
         </Button>
@@ -235,23 +233,29 @@ export function ReplyCoach({
       </p>
 
       {coaching ? (
-        <div className={cn("space-y-1.5", isWorking && "opacity-60")}>
+        <div className={cn("space-y-1.5", isDimmed && "opacity-60")}>
           {card.isAnswered ? (
             <p className="flex items-center gap-1.5 text-[13px] text-success">
               <Check className="h-3.5 w-3.5" aria-hidden /> You already answered this message.
             </p>
           ) : null}
-          <p className="text-sm" dir="auto">
-            <span className="text-muted-foreground">Wants: </span>
-            {coaching.wants}
-          </p>
+          {coaching.wants ? (
+            <p className="text-sm" dir="auto">
+              <span className="text-muted-foreground">Wants: </span>
+              {coaching.wants}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-1.5 text-[13px] font-medium">
             {coaching.mood ? (
               <span className={cn("rounded-full px-2.5 py-0.5", MOOD_TONE[coaching.mood])}>
                 Mood: {MOOD_LABEL[coaching.mood]}
               </span>
             ) : null}
-            {coaching.readiness ? (
+            {coaching.isUrgent ? (
+              <span className="rounded-full bg-muted px-2.5 py-0.5">
+                Readiness: —, urgent medical message
+              </span>
+            ) : coaching.readiness ? (
               <span className="rounded-full bg-muted px-2.5 py-0.5">
                 Readiness: {READINESS_LABEL[coaching.readiness]}
               </span>
@@ -260,7 +264,7 @@ export function ReplyCoach({
         </div>
       ) : null}
 
-      <div className={cn("space-y-3", !isOpen && "hidden md:block", isWorking && "opacity-60")}>
+      <div className={cn("space-y-3", !isOpen && "hidden md:block", isDimmed && "opacity-60")}>
         {coaching ? (
           <>
             {coaching.reason ? (
@@ -317,7 +321,7 @@ export function ReplyCoach({
           </div>
         ) : null}
 
-        {coaching && card.id ? (
+        {card.state === "ready" && card.id ? (
           <div className="flex items-center gap-1 text-[13px] text-muted-foreground">
             <span className="flex-1">Written by AI. Check it before you send.</span>
             {(["up", "down"] as const).map((value) => {

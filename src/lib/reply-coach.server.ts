@@ -18,12 +18,15 @@ import { stageLabel } from "./lead-stages";
 import { leadDisplayId } from "./phone-country";
 import { formatPrice, type Quotation } from "./quotation";
 import {
+  AVOID_TOPICS,
   COACH_ACTION,
   MOODS,
   READINESS,
   applyCoachRules,
+  coachingToShow,
   quotationNumbers,
   withoutIds,
+  type AvoidTopic,
   type CoachEvent,
   type CoachReading,
   type Coaching,
@@ -135,6 +138,17 @@ async function loadLines(db: SupabaseClient, caseId: string, limit: number): Pro
     .slice(0, limit);
 }
 
+/** Urgent words in what the patient wrote since our last message, newest first. */
+export function urgentInLastTurn(
+  chat: ReadonlyArray<{ isFromPatient: boolean; text: string | null }>,
+): string[] {
+  const start = chat.findIndex((m) => m.isFromPatient);
+  if (start < 0) return [];
+  const end = chat.findIndex((m, i) => i > start && !m.isFromPatient);
+  const turn = chat.slice(start, end < 0 ? undefined : end);
+  return [...new Set(turn.flatMap((m) => urgentWords(m.text)))];
+}
+
 /* ---------- what the AI gets ---------- */
 
 const MESSAGES = 15;
@@ -162,7 +176,8 @@ Reply with JSON only:
   real questions about price, hospital or treatment. cold: only looking around or drawing back.
 - "reason": one short line in English: why this mood and readiness.
 - "say": 2 to 4 short points in English that the staff member should say, about this chat only.
-- "avoid": 1 to 3 short points in English that the staff member should not say to this patient now.
+- "avoid": 1 to 3 things that the staff member should not say to this patient now, only from this list:
+  price, discount, diagnosis, promise (about the result), pressure, date (not confirmed), blame.
 - "replies": three different replies to the patient's last message, ready to send on WhatsApp:
   "short" (one or two sentences), "warm" (starts with the patient's feeling, three or four sentences) and
   "detailed" (answers every question one by one, at most eight sentences). For each, "ar" is the reply
@@ -195,7 +210,9 @@ const readingSchema = z.object({
   readiness: z.enum(READINESS).nullable().catch(null),
   reason: line,
   say: lines,
-  avoid: lines,
+  avoid: lines.transform((topics) =>
+    topics.filter((t): t is AvoidTopic => (AVOID_TOPICS as string[]).includes(t)),
+  ),
   // One key per style, so that none is missing or there twice.
   replies: z
     .object({ short: draft, warm: draft, detailed: draft })
@@ -218,7 +235,7 @@ const readingJsonSchema = {
     readiness: { type: "string", enum: [...READINESS] },
     reason: { type: "string" },
     say: strings,
-    avoid: strings,
+    avoid: { type: "array", items: { type: "string", enum: AVOID_TOPICS } },
     replies: {
       type: "object",
       properties: { short: draftJson, warm: draftJson, detailed: draftJson },
@@ -335,7 +352,7 @@ async function buildInput(
       ? `Medical brief (internal, never repeat it to the patient): seriousness ${brief.seriousness as string}, ${text(brief.seriousness_reason) ?? ""} ${text(brief.summary) ?? ""}${list(brief.red_flags).length ? ` Red flags: ${list(brief.red_flags).join("; ")}.` : ""}${list(brief.missing_info).length ? ` Still missing: ${list(brief.missing_info).join("; ")}.` : ""}`
       : "No medical brief yet.",
     ...(urgent.length
-      ? [`URGENT WORDS in the last message: ${urgent.join(", ")}. Staff are told to call at once.`]
+      ? [`URGENT WORDS in the last messages: ${urgent.join(", ")}. Staff are told to call at once.`]
       : []),
     `\nQUOTATION\n${shown.length ? shown.join("\n") : "None was sent yet: do not mention any price."}`,
     `\nCHECKED ANSWERS\n${faq.map((f) => `- ${f.question_en as string} ${f.answer_en as string} (Arabic: ${f.answer_ar as string})`).join("\n") || "None."}`,
@@ -422,7 +439,7 @@ export async function runReplyCoach(
   };
   if (!aiAvailable()) return fail("The AI is not available here.", true);
   try {
-    const { content, prices } = await buildInput(admin, caseId, chat, urgentWords(newest.text));
+    const { content, prices } = await buildInput(admin, caseId, chat, urgentInLastTurn(chat));
     const answer = await aiJson({
       system: SYSTEM,
       content,
@@ -743,6 +760,9 @@ export async function loadCoachCard(
       at: a.message_at as string,
     })),
   };
+  // Also without an answer from the AI: the advice for an emergency is fixed.
+  const isUrgent = card.alerts.length > 0 || urgentInLastTurn(chat).length > 0;
+  card.coaching = coachingToShow(null, isUrgent);
   if (!newest) return card;
   const [row] = await rows(
     db
@@ -777,7 +797,7 @@ export async function loadCoachCard(
     state: isStale ? "missing" : (row.status as "working" | "ready" | "failed"),
     id: row.id as string,
     note: text(row.note),
-    coaching,
+    coaching: coachingToShow(coaching, isUrgent),
     readyAt: text(row.ready_at),
     feedback: (row.feedback as CoachCard["feedback"]) ?? null,
   };

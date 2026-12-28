@@ -22,6 +22,8 @@ export const STYLE_LABELS: Record<ReplyStyle, string> = {
 export type SuggestedReply = { style: ReplyStyle; ar: string; en: string };
 
 export type Coaching = {
+  /** Fixed emergency advice instead of the AI's. */
+  isUrgent?: boolean;
   wants: string;
   mood: Mood | null;
   readiness: Readiness | null;
@@ -35,7 +37,8 @@ export type Coaching = {
 };
 
 /** What the AI answered, before the rules below. */
-export type CoachReading = Omit<Coaching, "callReason"> & {
+export type CoachReading = Omit<Coaching, "callReason" | "avoid" | "isUrgent"> & {
+  avoid: AvoidTopic[];
   isUnsure: boolean;
   unsureReason: string;
 };
@@ -43,12 +46,70 @@ export type CoachReading = Omit<Coaching, "callReason"> & {
 export const NEEDS_COACH_MIGRATION =
   "The Reply coach starts once migration 0021 is applied in Supabase.";
 
-/** Fixed words, never the AI's: offered first when a message has urgent words. */
-export const URGENT_REPLY: SuggestedReply = {
-  style: "urgent",
-  ar: "سلامتكم أهم شي عندنا. إذا الوضع طارئ، لا تنتظرون ردنا: اتصلوا بالإسعاف أو توجهوا الحين لأقرب طوارئ. وإحنا بنتصل فيكم الحين.",
-  en: "Your safety matters most to us. If this is an emergency, do not wait for our reply: call an ambulance or go to the nearest emergency department now. We are calling you now.",
-};
+/**
+ * What staff should not say. The AI only picks from this list, so that it can never put
+ * a symptom or other words of the patient there.
+ */
+export const AVOID = {
+  price: "A price that is not in the quotation",
+  discount: "A discount or a cheaper price",
+  diagnosis: "A diagnosis or medical advice",
+  promise: "A promise about the result",
+  pressure: "Pressure to decide or pay quickly",
+  date: "A fixed date that nobody has confirmed yet",
+  blame: "Arguing, or blaming the patient",
+} as const;
+export type AvoidTopic = keyof typeof AVOID;
+export const AVOID_TOPICS = Object.keys(AVOID) as AvoidTopic[];
+const DEFAULT_AVOID: string[] = [AVOID.diagnosis, AVOID.price, AVOID.pressure];
+
+/** Fixed words, never the AI's, for a message with urgent medical words. */
+export const URGENT_SAY = [
+  "Get local emergency care now: call an ambulance or go to the nearest emergency department",
+  "We will call you now",
+  "Where are you right now?",
+];
+export const URGENT_AVOID = [
+  AVOID.diagnosis,
+  "Any price or quotation",
+  "That a hospital in India will contact them",
+];
+export const URGENT_REPLIES: SuggestedReply[] = [
+  {
+    style: "urgent",
+    ar: "سلامتكم أهم شي عندنا. إذا الوضع طارئ، لا تنتظرون ردنا: اتصلوا بالإسعاف عندكم أو توجهوا الحين لأقرب طوارئ. وإحنا بنتصل فيكم الحين. وين أنتم موجودين الحين؟",
+    en: "Your safety matters most to us. If this is an emergency, do not wait for our reply: call your local ambulance or go to the nearest emergency department now. We are calling you now. Where are you right now?",
+  },
+  {
+    style: "short",
+    ar: "اتصلوا بالإسعاف أو توجهوا لأقرب طوارئ الحين. بنتصل فيكم الحين. وين أنتم موجودين؟",
+    en: "Call an ambulance or go to the nearest emergency department now. We are calling you now. Where are you?",
+  },
+];
+
+/**
+ * What the card shows. For an urgent medical message only the line about what the patient
+ * wants is the AI's (null when it has not answered); readiness is not judged.
+ */
+export function coachingToShow(coaching: Coaching | null, isUrgent: boolean): Coaching | null {
+  if (isUrgent) {
+    return {
+      isUrgent: true,
+      wants: coaching?.wants ?? "",
+      mood: "urgent",
+      readiness: null,
+      reason: "",
+      say: URGENT_SAY,
+      avoid: URGENT_AVOID,
+      replies: URGENT_REPLIES,
+      callReason: null,
+    };
+  }
+  if (!coaching) return null;
+  // Suggestions saved before the fixed list can have other words here.
+  const known = coaching.avoid.filter((point) => Object.values<string>(AVOID).includes(point));
+  return { ...coaching, avoid: known.length ? known : DEFAULT_AVOID };
+}
 
 /* ---------- what the AI may see ---------- */
 
@@ -136,7 +197,6 @@ const clip = (text: string, max: number) => {
   const tidy = text.trim().replace(/[ \t]+/g, " ");
   return tidy.length > max ? `${tidy.slice(0, max - 1).trimEnd()}…` : tidy;
 };
-const DEFAULT_AVOID = "Medical advice, a new price, or a promise about the result.";
 
 /** The AI's answer after the rules: what breaks one is left out; with no reply left, call. */
 export function applyCoachRules(reading: CoachReading, prices: ReadonlySet<number>): Coaching {
@@ -160,7 +220,7 @@ export function applyCoachRules(reading: CoachReading, prices: ReadonlySet<numbe
   replies.sort((a, b) => REPLY_STYLES.indexOf(a.style) - REPLY_STYLES.indexOf(b.style));
   const points = (list: readonly string[], max: number) =>
     list.flatMap((point) => (point.trim() ? [clip(point, 200)] : [])).slice(0, max);
-  const avoid = points(reading.avoid, 3);
+  const avoid = [...new Set(reading.avoid)].slice(0, 3).map((topic) => AVOID[topic]);
   const callReason = reading.isUnsure
     ? clip(reading.unsureReason, 200) || "The AI is not sure what fits here."
     : replies.length
@@ -172,7 +232,7 @@ export function applyCoachRules(reading: CoachReading, prices: ReadonlySet<numbe
     readiness: reading.readiness,
     reason: clip(reading.reason, 240),
     say: points(reading.say, 6).filter(isFine).slice(0, 4),
-    avoid: avoid.length ? avoid : [DEFAULT_AVOID],
+    avoid: avoid.length ? avoid : DEFAULT_AVOID,
     replies: callReason ? [] : replies,
     callReason,
   };

@@ -182,9 +182,11 @@ export function needsActionItems(input: {
     }
     if (!isOpenLead(c.status, c.workflowStage)) continue;
 
-    // Messages: has the patient been answered?
+    // Messages: has the patient been answered? One card per patient: urgent words say it already.
     const { isContacted, waitingSince } = replyState(messagesByCase.get(c.caseId) ?? []);
-    if (c.workflowStage === "lead_captured" && !isContacted) {
+    if (alerts.length) {
+      // Nothing to add.
+    } else if (c.workflowStage === "lead_captured" && !isContacted) {
       add("new_lead_uncontacted", "New lead, no message sent yet", waitingSince ?? c.createdAt);
     } else if (waitingSince) {
       add("patient_waiting", "Patient waiting for a reply", waitingSince);
