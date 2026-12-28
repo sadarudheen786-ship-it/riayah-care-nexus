@@ -20,8 +20,10 @@ import { Route as DoctorsRouteImport } from './routes/doctors'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as FollowUpsRouteImport } from './routes/follow-ups'
+import { Route as FunnelRouteImport } from './routes/funnel'
 import { Route as HospitalOpinionsRouteImport } from './routes/hospital-opinions'
 import { Route as HospitalsRouteImport } from './routes/hospitals'
+import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as LeadsRouteImport } from './routes/leads'
 import { Route as LoginRouteImport } from './routes/login'
@@ -39,7 +41,9 @@ import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as QuotationsIndexRouteImport } from './routes/quotations.index'
 import { Route as QuotationsQuotationIdRouteImport } from './routes/quotations.$quotationId'
 import { Route as QuotationsPreviewRouteImport } from './routes/quotations.preview'
+import { Route as SettingsAdsRouteImport } from './routes/settings_.ads'
 import { Route as SettingsAgentsRouteImport } from './routes/settings_.agents'
+import { Route as SettingsCallsRouteImport } from './routes/settings_.calls'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
 import { Route as QuotationsPreviewMobileRouteImport } from './routes/quotations.preview_.mobile'
 import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
@@ -104,6 +108,11 @@ const FollowUpsRoute = FollowUpsRouteImport.update({
   path: '/follow-ups',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FunnelRoute = FunnelRouteImport.update({
+  id: '/funnel',
+  path: '/funnel',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const HospitalOpinionsRoute = HospitalOpinionsRouteImport.update({
   id: '/hospital-opinions',
   path: '/hospital-opinions',
@@ -112,6 +121,11 @@ const HospitalOpinionsRoute = HospitalOpinionsRouteImport.update({
 const HospitalsRoute = HospitalsRouteImport.update({
   id: '/hospitals',
   path: '/hospitals',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InsightsRoute = InsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
   getParentRoute: () => rootRouteImport,
 } as any)
 const IntegrationsRoute = IntegrationsRouteImport.update({
@@ -199,9 +213,19 @@ const QuotationsPreviewRoute = QuotationsPreviewRouteImport.update({
   path: '/quotations/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAdsRoute = SettingsAdsRouteImport.update({
+  id: '/settings_/ads',
+  path: '/settings/ads',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsAgentsRoute = SettingsAgentsRouteImport.update({
   id: '/settings_/agents',
   path: '/settings/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsCallsRoute = SettingsCallsRouteImport.update({
+  id: '/settings_/calls',
+  path: '/settings/calls',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIntakeLeadRoute = ApiIntakeLeadRouteImport.update({
@@ -259,8 +283,10 @@ export interface FileRoutesByFullPath {
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
   '/follow-ups': typeof FollowUpsRoute
+  '/funnel': typeof FunnelRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
+  '/insights': typeof InsightsRoute
   '/integrations': typeof IntegrationsRoute
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
@@ -277,7 +303,9 @@ export interface FileRoutesByFullPath {
   '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
+  '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
+  '/settings/calls': typeof SettingsCallsRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
@@ -300,8 +328,10 @@ export interface FileRoutesByTo {
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
   '/follow-ups': typeof FollowUpsRoute
+  '/funnel': typeof FunnelRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
+  '/insights': typeof InsightsRoute
   '/integrations': typeof IntegrationsRoute
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
@@ -318,7 +348,9 @@ export interface FileRoutesByTo {
   '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
+  '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
+  '/settings/calls': typeof SettingsCallsRoute
   '/quotations': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
@@ -342,8 +374,10 @@ export interface FileRoutesById {
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
   '/follow-ups': typeof FollowUpsRoute
+  '/funnel': typeof FunnelRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
+  '/insights': typeof InsightsRoute
   '/integrations': typeof IntegrationsRoute
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
@@ -360,7 +394,9 @@ export interface FileRoutesById {
   '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
+  '/settings_/ads': typeof SettingsAdsRoute
   '/settings_/agents': typeof SettingsAgentsRoute
+  '/settings_/calls': typeof SettingsCallsRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview_/mobile': typeof QuotationsPreviewMobileRoute
@@ -385,8 +421,10 @@ export interface FileRouteTypes {
     | '/documents'
     | '/finance'
     | '/follow-ups'
+    | '/funnel'
     | '/hospital-opinions'
     | '/hospitals'
+    | '/insights'
     | '/integrations'
     | '/leads'
     | '/login'
@@ -403,7 +441,9 @@ export interface FileRouteTypes {
     | '/q/$token'
     | '/quotations/$quotationId'
     | '/quotations/preview'
+    | '/settings/ads'
     | '/settings/agents'
+    | '/settings/calls'
     | '/quotations/'
     | '/api/intake/lead'
     | '/quotations/preview/mobile'
@@ -426,8 +466,10 @@ export interface FileRouteTypes {
     | '/documents'
     | '/finance'
     | '/follow-ups'
+    | '/funnel'
     | '/hospital-opinions'
     | '/hospitals'
+    | '/insights'
     | '/integrations'
     | '/leads'
     | '/login'
@@ -444,7 +486,9 @@ export interface FileRouteTypes {
     | '/q/$token'
     | '/quotations/$quotationId'
     | '/quotations/preview'
+    | '/settings/ads'
     | '/settings/agents'
+    | '/settings/calls'
     | '/quotations'
     | '/api/intake/lead'
     | '/quotations/preview/mobile'
@@ -467,8 +511,10 @@ export interface FileRouteTypes {
     | '/documents'
     | '/finance'
     | '/follow-ups'
+    | '/funnel'
     | '/hospital-opinions'
     | '/hospitals'
+    | '/insights'
     | '/integrations'
     | '/leads'
     | '/login'
@@ -485,7 +531,9 @@ export interface FileRouteTypes {
     | '/q/$token'
     | '/quotations/$quotationId'
     | '/quotations/preview'
+    | '/settings_/ads'
     | '/settings_/agents'
+    | '/settings_/calls'
     | '/quotations/'
     | '/api/intake/lead'
     | '/quotations/preview_/mobile'
@@ -509,8 +557,10 @@ export interface RootRouteChildren {
   DocumentsRoute: typeof DocumentsRoute
   FinanceRoute: typeof FinanceRoute
   FollowUpsRoute: typeof FollowUpsRoute
+  FunnelRoute: typeof FunnelRoute
   HospitalOpinionsRoute: typeof HospitalOpinionsRoute
   HospitalsRoute: typeof HospitalsRoute
+  InsightsRoute: typeof InsightsRoute
   IntegrationsRoute: typeof IntegrationsRoute
   LeadsRoute: typeof LeadsRoute
   LoginRoute: typeof LoginRoute
@@ -527,7 +577,9 @@ export interface RootRouteChildren {
   QTokenRoute: typeof QTokenRoute
   QuotationsQuotationIdRoute: typeof QuotationsQuotationIdRoute
   QuotationsPreviewRoute: typeof QuotationsPreviewRoute
+  SettingsAdsRoute: typeof SettingsAdsRoute
   SettingsAgentsRoute: typeof SettingsAgentsRoute
+  SettingsCallsRoute: typeof SettingsCallsRoute
   QuotationsIndexRoute: typeof QuotationsIndexRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
   QuotationsPreviewMobileRoute: typeof QuotationsPreviewMobileRoute
@@ -618,6 +670,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FollowUpsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/funnel': {
+      id: '/funnel'
+      path: '/funnel'
+      fullPath: '/funnel'
+      preLoaderRoute: typeof FunnelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/hospital-opinions': {
       id: '/hospital-opinions'
       path: '/hospital-opinions'
@@ -630,6 +689,13 @@ declare module '@tanstack/react-router' {
       path: '/hospitals'
       fullPath: '/hospitals'
       preLoaderRoute: typeof HospitalsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/insights': {
+      id: '/insights'
+      path: '/insights'
+      fullPath: '/insights'
+      preLoaderRoute: typeof InsightsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/integrations': {
@@ -751,11 +817,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuotationsPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/ads': {
+      id: '/settings_/ads'
+      path: '/settings/ads'
+      fullPath: '/settings/ads'
+      preLoaderRoute: typeof SettingsAdsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings_/agents': {
       id: '/settings_/agents'
       path: '/settings/agents'
       fullPath: '/settings/agents'
       preLoaderRoute: typeof SettingsAgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings_/calls': {
+      id: '/settings_/calls'
+      path: '/settings/calls'
+      fullPath: '/settings/calls'
+      preLoaderRoute: typeof SettingsCallsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/intake/lead': {
@@ -829,8 +909,10 @@ const rootRouteChildren: RootRouteChildren = {
   DocumentsRoute: DocumentsRoute,
   FinanceRoute: FinanceRoute,
   FollowUpsRoute: FollowUpsRoute,
+  FunnelRoute: FunnelRoute,
   HospitalOpinionsRoute: HospitalOpinionsRoute,
   HospitalsRoute: HospitalsRoute,
+  InsightsRoute: InsightsRoute,
   IntegrationsRoute: IntegrationsRoute,
   LeadsRoute: LeadsRoute,
   LoginRoute: LoginRoute,
@@ -847,7 +929,9 @@ const rootRouteChildren: RootRouteChildren = {
   QTokenRoute: QTokenRoute,
   QuotationsQuotationIdRoute: QuotationsQuotationIdRoute,
   QuotationsPreviewRoute: QuotationsPreviewRoute,
+  SettingsAdsRoute: SettingsAdsRoute,
   SettingsAgentsRoute: SettingsAgentsRoute,
+  SettingsCallsRoute: SettingsCallsRoute,
   QuotationsIndexRoute: QuotationsIndexRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
   QuotationsPreviewMobileRoute: QuotationsPreviewMobileRoute,

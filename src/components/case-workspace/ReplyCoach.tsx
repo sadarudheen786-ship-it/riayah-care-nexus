@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { OfferCallButton } from "@/components/calls/CallCard";
 import { useCanManageLeads, useLeadMutation } from "@/components/leads/lead-action-hooks";
 import { Button } from "@/components/ui/button";
 import type { CaseWorkspace } from "@/lib/case-workspace.functions";
@@ -320,6 +321,8 @@ export function ReplyCoach({
             </Button>
           </div>
         ) : null}
+
+        <OfferCallButton caseId={ws.caseId} className="w-full" />
 
         {card.state === "ready" && card.id ? (
           <div className="flex items-center gap-1 text-[13px] text-muted-foreground">

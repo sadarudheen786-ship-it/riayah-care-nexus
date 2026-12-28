@@ -28,11 +28,14 @@ import {
   listCoordinators,
   markLeadLost,
   reopenLead,
+  setLeadSource,
   updateLeadStage,
 } from "@/lib/leads.functions";
+import { LEAD_SOURCES, SOURCE_LABELS, type LeadOrigin, type LeadSource } from "@/lib/lead-origin";
 import {
   LOST_REASONS,
   STAGE_CHOICES,
+  lostNoteMissing,
   stageLabel,
   type LostReason,
   type WorkflowStage,
@@ -143,6 +146,35 @@ export function ReopenLeadButton({ caseId, className }: { caseId: string; classN
   );
 }
 
+/** Where the lead came from. Staff can correct it; "Automatic" is what RiayahOS worked out. */
+export function SourcePicker({ caseId, origin }: { caseId: string; origin: LeadOrigin }) {
+  const save = useServerFn(setLeadSource);
+  const mutation = useLeadMutation((source: LeadSource | null) =>
+    save({ data: { caseId, source } }),
+  );
+  return (
+    <Select
+      value={origin.isSetByStaff ? origin.source : "auto"}
+      disabled={mutation.isPending}
+      onValueChange={(value) => mutation.mutate(value === "auto" ? null : (value as LeadSource))}
+    >
+      <SelectTrigger className="h-11 w-52 text-sm sm:h-9" aria-label="Where the lead came from">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="auto">
+          {origin.isSetByStaff ? "Automatic" : `Automatic: ${SOURCE_LABELS[origin.source]}`}
+        </SelectItem>
+        {LEAD_SOURCES.map((source) => (
+          <SelectItem key={source} value={source}>
+            {SOURCE_LABELS[source]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 /** "Mark as lost / not a patient", at any stage, with a reason and an optional note. */
 export function MarkLost({ caseId }: { caseId: string }) {
   const markLost = useServerFn(markLeadLost);
@@ -160,7 +192,7 @@ export function MarkLost({ caseId }: { caseId: string }) {
     <div className="flex flex-wrap gap-2">
       <Select value={reason} onValueChange={setReason}>
         <SelectTrigger className="h-9 w-64 text-xs" aria-label="Mark as lost">
-          <SelectValue placeholder="Mark as lost / not a patient…" />
+          <SelectValue placeholder="Mark as lost: why?" />
         </SelectTrigger>
         <SelectContent>
           {LOST_REASONS.map((r) => (
@@ -174,7 +206,8 @@ export function MarkLost({ caseId }: { caseId: string }) {
         <Input
           className="h-9 w-64 text-xs"
           aria-label="Note about the lost lead"
-          placeholder="Note (optional)"
+          placeholder={reason === "other" ? "Why? (needed)" : "Note (optional)"}
+          maxLength={1000}
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
@@ -183,7 +216,7 @@ export function MarkLost({ caseId }: { caseId: string }) {
         size="sm"
         variant="outline"
         className="h-9"
-        disabled={!reason || mutation.isPending}
+        disabled={!reason || lostNoteMissing(reason, note) || mutation.isPending}
         onClick={() => mutation.mutate(undefined)}
       >
         {mutation.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}

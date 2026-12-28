@@ -2,7 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Bot, Building2, ChevronRight, Copy, UserPlus, Users } from "lucide-react";
+import {
+  Bot,
+  Building2,
+  ChevronRight,
+  Copy,
+  Megaphone,
+  Phone,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -50,6 +59,27 @@ function roleLabel(role: StaffRole | null) {
   return STAFF_ROLE_CHOICES.find((c) => c.value === role)?.label ?? "No role";
 }
 
+const SETTINGS_PAGES = [
+  {
+    to: "/settings/agents",
+    icon: Bot,
+    title: "Agents and answers (FAQ)",
+    about: "Switch the agents on or off, set the follow-up days, and check the answers they use.",
+  },
+  {
+    to: "/settings/calls",
+    icon: Phone,
+    title: "Calls and Google Calendar",
+    about: "The hours when patients can have a call with you, and your calendar.",
+  },
+  {
+    to: "/settings/ads",
+    icon: Megaphone,
+    title: "Ad costs",
+    about: "What each ad or campaign costs a day, for the Funnel.",
+  },
+] as const;
+
 function SettingsPage() {
   const fetchProfile = useServerFn(getMyProfile);
   const profile = useQuery({
@@ -65,19 +95,20 @@ function SettingsPage() {
         <p className="text-sm text-muted-foreground">Loading…</p>
       ) : profile.data?.isAdmin ? (
         <>
-          <Link
-            to="/settings/agents"
-            className="surface-card flex min-h-11 items-center gap-3 px-5 py-4 hover:text-primary"
-          >
-            <Bot className="h-4 w-4 shrink-0 text-primary" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block font-medium">Agents and answers (FAQ)</span>
-              <span className="block text-[13px] text-muted-foreground">
-                Switch the agents on or off, set the follow-up days, and check the answers they use.
+          {SETTINGS_PAGES.map(({ to, icon: Icon, title, about }) => (
+            <Link
+              key={to}
+              to={to}
+              className="surface-card flex min-h-11 items-center gap-3 px-5 py-4 hover:text-primary"
+            >
+              <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block font-medium">{title}</span>
+                <span className="block text-[13px] text-muted-foreground">{about}</span>
               </span>
-            </span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          </Link>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            </Link>
+          ))}
           <StaffSection />
           <HospitalsSection />
         </>

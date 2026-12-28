@@ -7,6 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { LEAD_SOURCES, NEEDS_GROWTH_MIGRATION } from "./lead-origin";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { hasAdminRole } from "./auth-access";
@@ -24,6 +25,7 @@ import {
 } from "./lead-filters";
 import {
   LOST_REASONS,
+  lostNoteMissing,
   STAGE_ORDER,
   lostReasonLabel,
   stageLabel,
@@ -722,6 +724,7 @@ export const markLeadLost = createServerFn({ method: "POST" })
         reason: lostReasonSchema,
         note: z.string().max(1000).optional(),
       })
+      .refine((v) => !lostNoteMissing(v.reason, v.note), "Write in the note why the lead is lost.")
       .parse(data),
   )
   .handler(async ({ data, context }) => {
@@ -736,7 +739,7 @@ export const markLeadLost = createServerFn({ method: "POST" })
     const { error } = await supabase.from("cases").update({ status: "lost" }).eq("id", data.caseId);
     if (error) throw error;
 
-    await supabase.from("ai_intake_audit").insert({
+    const { error: reasonError } = await supabase.from("ai_intake_audit").insert({
       case_id: data.caseId,
       person_id: caseRow.person_id,
       action: "marked_lost",
@@ -749,8 +752,35 @@ export const markLeadLost = createServerFn({ method: "POST" })
       },
       changed_by: await staffIdFor(context),
     });
+    if (reasonError) {
+      throw new Error("The lead is lost, but the reason was not saved. Reopen it and try again.");
+    }
 
     return { ok: true, message: `Marked as lost: ${lostReasonLabel(data.reason)}.` };
+  });
+
+/** Where the lead came from, set by staff; null lets RiayahOS work it out again. */
+export const setLeadSource = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ caseId: z.string().uuid(), source: z.enum(LEAD_SOURCES).nullable() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const db = context.supabase as unknown as SupabaseClient;
+    const { data: saved, error } = await db
+      .from("cases")
+      .update({ source_set: data.source })
+      .eq("id", data.caseId)
+      .select("id");
+    if (error && isMissingSchemaError(error)) throw new Error(NEEDS_GROWTH_MIGRATION);
+    if (error || !saved?.length) throw new Error("The source was not saved. Try again.");
+    await db.from("ai_intake_audit").insert({
+      case_id: data.caseId,
+      action: "source_set",
+      human_change: { source: data.source },
+      changed_by: await staffIdFor(context),
+    });
+    return { ok: true, message: "Source saved." };
   });
 
 /** Reopens a lost lead at the stage it had reached. */

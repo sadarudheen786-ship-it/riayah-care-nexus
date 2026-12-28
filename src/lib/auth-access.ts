@@ -54,7 +54,14 @@ export function canManageLeads(roles: readonly string[]): boolean {
 }
 
 /** Pages only admins can open. Other staff are sent to the dashboard. */
-const ADMIN_ONLY_PATHS = ["/finance", "/settings/agents"];
+const ADMIN_ONLY_PATHS = [
+  "/finance",
+  "/funnel",
+  "/insights",
+  "/settings/agents",
+  "/settings/ads",
+  "/settings/calls",
+];
 
 export function isAdminOnlyPath(pathname: string): boolean {
   return ADMIN_ONLY_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

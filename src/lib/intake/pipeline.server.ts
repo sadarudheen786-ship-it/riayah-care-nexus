@@ -9,6 +9,7 @@
  * Server-only: imports the service-role Supabase client and the AI providers.
  */
 
+import { insertWithout } from "@/lib/lead-origin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import {
@@ -673,7 +674,7 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
 
     /* 8. Attribution -------------------------------------------------- */
     const a = input.attribution ?? {};
-    await admin.from("lead_attribution").insert({
+    const attribution = {
       intake_event_id: intakeEventId,
       case_id: caseId,
       person_id: identity.personId,
@@ -685,6 +686,8 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
       adset_id: a.adsetId ?? null,
       ad_name: a.adName ?? null,
       ad_id: a.adId ?? null,
+      source_type: a.sourceType ?? null,
+      click_id: a.clickId ?? null,
       form_id: a.formId ?? null,
       utm_source: a.utmSource ?? null,
       utm_medium: a.utmMedium ?? null,
@@ -694,7 +697,13 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
       referrer_url: a.referrerUrl ?? null,
       landing_url: a.landingUrl ?? null,
       is_first_touch: caseCreated,
-    });
+    };
+    const { error: attributionError } = await insertWithout(
+      (row) => admin.from("lead_attribution").insert(row as never),
+      attribution,
+      ["source_type", "click_id"],
+    );
+    if (attributionError) console.error("[intake] a lead's source could not be saved.");
 
     /* 9. Conversation history ---------------------------------------- */
     let communicationId: string | null = null;

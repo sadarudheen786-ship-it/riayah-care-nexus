@@ -43,7 +43,7 @@ describe("lead stages", () => {
     assert.equal(stageLabel("hospital_opinion_received"), "Hospital plan received");
     assert.equal(stageLabel("icu"), "Icu");
     assert.equal(stageLabel(null), "New lead");
-    assert.equal(lostReasonLabel("not_patient"), "Not a patient (personal or business chat)");
+    assert.equal(lostReasonLabel("not_patient"), "Not a real patient");
     assert.equal(lostReasonLabel("nonsense"), "Other");
   });
 });

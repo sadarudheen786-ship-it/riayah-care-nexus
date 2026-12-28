@@ -23,7 +23,21 @@ export type ParsedWhatsAppMessage = {
   /** Text body, or the caption of a photo, video or document. */
   text: string | null;
   media: ParsedWhatsAppMedia | null;
+  /** The ad or post the patient came from; only on the message they sent from it. */
+  referral: ParsedReferral | null;
+  /** Which of our reply buttons was pressed. */
+  buttonId: string | null;
   raw: unknown;
+};
+
+/** What Meta says about a click-to-WhatsApp ad or post. */
+export type ParsedReferral = {
+  /** "ad" or "post". */
+  sourceType: string | null;
+  sourceId: string | null;
+  sourceUrl: string | null;
+  headline: string | null;
+  clickId: string | null;
 };
 
 export type ParsedWhatsAppStatus = {
@@ -86,7 +100,19 @@ type RawMessage = {
   video?: RawMedia;
   document?: RawMedia;
   audio?: RawMedia;
+  button?: { text?: string; payload?: string };
+  interactive?: { button_reply?: RawChoice; list_reply?: RawChoice };
+  referral?: {
+    source_url?: string;
+    source_id?: string;
+    source_type?: string;
+    headline?: string;
+    body?: string;
+    ctwa_clid?: string;
+  };
 };
+
+type RawChoice = { id?: string; title?: string };
 
 type RawValue = {
   metadata?: { phone_number_id?: string; display_phone_number?: string };
@@ -133,7 +159,27 @@ function parseText(message: RawMessage): string | null {
   if (message.type === "image") return nonEmpty(message.image?.caption);
   if (message.type === "video") return nonEmpty(message.video?.caption);
   if (message.type === "document") return nonEmpty(message.document?.caption);
+  if (message.type === "button") return nonEmpty(message.button?.text);
+  if (message.type === "interactive") return nonEmpty(pressedChoice(message)?.title);
   return null;
+}
+
+function pressedChoice(message: RawMessage): RawChoice | undefined {
+  return message.interactive?.button_reply ?? message.interactive?.list_reply;
+}
+
+function parseReferral(message: RawMessage): ParsedReferral | null {
+  const from = message.referral;
+  if (!from || typeof from !== "object") return null;
+  const field = (value: unknown, max: number) =>
+    typeof value === "string" ? (nonEmpty(value)?.slice(0, max) ?? null) : null;
+  return {
+    sourceType: field(from.source_type, 20)?.toLowerCase() ?? null,
+    sourceId: field(from.source_id, 100),
+    sourceUrl: field(from.source_url, 1000),
+    headline: field(from.headline, 300) ?? field(from.body, 300),
+    clickId: field(from.ctwa_clid, 500),
+  };
 }
 
 /**
@@ -193,6 +239,8 @@ export function parseWhatsAppWebhook(
           profileName: nonEmpty(profileName),
           text: parseText(message),
           media: parseMedia(message),
+          referral: parseReferral(message),
+          buttonId: nonEmpty(pressedChoice(message)?.id ?? message.button?.payload),
           raw: message,
         });
       }

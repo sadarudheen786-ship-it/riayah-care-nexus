@@ -11,6 +11,8 @@ import {
   Stethoscope,
   MessageSquareQuote,
   FileText,
+  Filter,
+  Lightbulb,
   CalendarClock,
   Wallet,
   BarChart3,
@@ -87,6 +89,8 @@ const ALL_NAV: NavItem[] = [
 
   { label: "Quotations", to: "/quotations", icon: FileText, group: "Office" },
   { label: "Follow-ups", to: "/follow-ups", icon: CalendarClock, group: "Office" },
+  { label: "Funnel", to: "/funnel", icon: Filter, group: "Office" },
+  { label: "Patient insights", to: "/insights", icon: Lightbulb, group: "Office" },
   { label: "Finance", to: "/finance", icon: Wallet, group: "Office" },
   { label: "Reports", to: "/reports", icon: BarChart3, group: "Office", parked: true },
   { label: "Documents", to: "/documents", icon: Files, group: "Office", parked: true },

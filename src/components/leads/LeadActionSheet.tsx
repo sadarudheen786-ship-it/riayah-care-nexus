@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 import { Conversation } from "@/components/case-workspace/Conversation";
 import { ReplyBox } from "@/components/case-workspace/ReplyBox";
+import { CallCard } from "@/components/calls/CallCard";
 import { ReplyCoach } from "@/components/case-workspace/ReplyCoach";
 import { useReplyDraft } from "@/components/case-workspace/use-reply-draft";
 import { SendToHospitalCard } from "@/components/leads/SendToHospitalCard";
@@ -79,6 +80,14 @@ function Reply({ leadId, onSent }: { leadId: string; onSent: () => void }) {
   return (
     <>
       <ReplyCoach ws={ws} onUse={draft.use} />
+      <CallCard
+        caseId={ws.caseId}
+        contact={{
+          phone: ws.patient.phone ?? ws.patient.whatsapp,
+          whatsapp: ws.patient.whatsapp,
+          replyUntil: ws.replyUntil,
+        }}
+      />
       <ReplyBox
         ws={ws}
         text={draft.text}

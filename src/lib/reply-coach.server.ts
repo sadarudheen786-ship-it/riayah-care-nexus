@@ -14,6 +14,7 @@ import { isOpenLead } from "./command-center";
 import { escapeHtml, tidyPatientName } from "./email/hospital-email";
 import { PATIENT_EMAIL_PROVIDER } from "./email/patient-email";
 import { isMissingSchemaError } from "./hospital-profile";
+import { exampleLines } from "./insights";
 import { stageLabel } from "./lead-stages";
 import { leadDisplayId } from "./phone-country";
 import { formatPrice, type Quotation } from "./quotation";
@@ -67,7 +68,7 @@ export async function logCoachEvent(
 
 /* ---------- messages ---------- */
 
-type Line = {
+export type Line = {
   key: string;
   at: string;
   isFromPatient: boolean;
@@ -102,7 +103,11 @@ function commLine(row: Row): Line {
 }
 
 /** The newest messages of a lead, newest first. Automatic replies are left out. */
-async function loadLines(db: SupabaseClient, caseId: string, limit: number): Promise<Line[]> {
+export async function loadLines(
+  db: SupabaseClient,
+  caseId: string,
+  limit: number,
+): Promise<Line[]> {
   const [comms, others] = await Promise.all([
     rows(
       db
@@ -167,6 +172,8 @@ Rules for everything you write:
 - Say only what CHAT, QUOTATION, CASE and CHECKED ANSWERS say. Do not invent dates, services, names,
   hospitals or facts. When something is not known, the reply says that we will check and come back.
 - Never ask for, or repeat, passport, ID or phone numbers.
+- EXAMPLES OF GOOD REPLIES, when there are any, were written to other patients: use their idea and tone
+  when this patient has the same worry, never their facts.
 
 Reply with JSON only:
 - "wants": what the patient wants now, one short line in English.
@@ -293,7 +300,7 @@ async function buildInput(
   chat: readonly Line[],
   urgent: readonly string[],
 ): Promise<{ content: string; prices: Set<number> }> {
-  const [cases, briefs, sends, requests, faq] = await Promise.all([
+  const [cases, briefs, sends, requests, faq, examples] = await Promise.all([
     rows(
       admin
         .from("cases")
@@ -328,6 +335,8 @@ async function buildInput(
         .order("created_at")
         .limit(30),
     ),
+    // Replies that worked before and that the admin approved (migration 0022).
+    import("./insights.server").then((m) => m.approvedExamples(admin)),
   ]);
   const lead = cases[0] ?? {};
   const brief = briefs[0];
@@ -356,6 +365,9 @@ async function buildInput(
       : []),
     `\nQUOTATION\n${shown.length ? shown.join("\n") : "None was sent yet: do not mention any price."}`,
     `\nCHECKED ANSWERS\n${faq.map((f) => `- ${f.question_en as string} ${f.answer_en as string} (Arabic: ${f.answer_ar as string})`).join("\n") || "None."}`,
+    ...(examples.length
+      ? [`\nEXAMPLES OF GOOD REPLIES, for the idea and the tone only\n${exampleLines(examples)}`]
+      : []),
     `\nCHAT, oldest first\n${[...chat]
       .reverse()
       .map(

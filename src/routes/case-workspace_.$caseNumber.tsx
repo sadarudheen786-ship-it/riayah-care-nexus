@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
+import { CallCard } from "@/components/calls/CallCard";
 import { CountryFlag } from "@/components/common/CountryFlag";
 import { ON_HERO } from "@/components/common/on-hero";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -40,7 +41,7 @@ import { CreateQuotationButton } from "@/components/quotation/CreateQuotationBut
 import { QUOTATION_FONTS } from "@/components/quotation/quotation-fonts";
 import { SimilarCases } from "@/components/doctors/SimilarCases";
 import { SendToHospitalCard } from "@/components/leads/SendToHospitalCard";
-import { CoordinatorPicker } from "@/components/leads/LeadActions";
+import { CoordinatorPicker, SourcePicker } from "@/components/leads/LeadActions";
 import {
   useCanManageLeads,
   useIsAdmin,
@@ -57,6 +58,7 @@ import {
   getCaseWorkspace,
   type CaseWorkspace,
 } from "@/lib/case-workspace.functions";
+import { SOURCE_LABELS, type LeadOrigin } from "@/lib/lead-origin";
 import { getLeadReportSignedUrl, retryLeadAttachment } from "@/lib/leads.functions";
 import { formatPhoneInternational } from "@/lib/phone-country";
 import { cn } from "@/lib/utils";
@@ -275,6 +277,14 @@ function CaseWorkspacePage() {
         >
           <div className="min-w-0 space-y-4 print:hidden">
             <DraftsToApprove caseId={ws.caseId} />
+            <CallCard
+              caseId={ws.caseId}
+              contact={{
+                phone: ws.patient.phone ?? ws.patient.whatsapp,
+                whatsapp: ws.patient.whatsapp,
+                replyUntil: ws.replyUntil,
+              }}
+            />
             <CurrentStepCard
               ws={ws}
               actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}
@@ -427,6 +437,31 @@ function Field({ label, value, mono }: { label: string; value: ReactNode; mono?:
   );
 }
 
+/** The ad's headline with a link to it, or in a word where the lead came from. */
+function CameFrom({ origin }: { origin: LeadOrigin }) {
+  const name = origin.adName ?? origin.campaign ?? (origin.adId ? `Ad ${origin.adId}` : null);
+  return (
+    <>
+      {SOURCE_LABELS[origin.source]}
+      {name ? (
+        <>
+          : <bdi>{name}</bdi>
+        </>
+      ) : null}
+      {origin.url ? (
+        <a
+          href={origin.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="ml-2 inline-flex min-h-11 items-center text-primary underline underline-offset-2 sm:min-h-0"
+        >
+          Open
+        </a>
+      ) : null}
+    </>
+  );
+}
+
 function PatientPanel({ ws }: { ws: CaseWorkspace }) {
   const p = ws.patient;
   const canManage = useCanManageLeads();
@@ -467,12 +502,19 @@ function PatientPanel({ ws }: { ws: CaseWorkspace }) {
           <Field label="Condition" value={ws.condition ? <bdi>{ws.condition}</bdi> : null} />
           <Field label="Specialty" value={ws.specialty} />
           <Field label="Urgency" value={titleCase(ws.urgency)} />
-          <Field label="Source" value={titleCase(ws.source)} />
+          <Field label="Channel" value={titleCase(ws.source)} />
+          <Field label="Came from" value={<CameFrom origin={ws.origin} />} />
           <Field label="Created" value={when(ws.createdAt)} />
           <Field label="Updated" value={when(ws.updatedAt)} />
         </dl>
       </div>
-      <div className="mt-4 border-t border-border pt-4 text-sm">
+      <div className="mt-4 space-y-3 border-t border-border pt-4 text-sm">
+        {canManage ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="text-muted-foreground">Came from</span>
+            <SourcePicker caseId={ws.caseId} origin={ws.origin} />
+          </div>
+        ) : null}
         {canManage ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-muted-foreground">Coordinator</span>

@@ -1,0 +1,155 @@
+/**
+ * The rules of migration 0022 in the database (ads, insights, calls), tested on a small
+ * local database with every real migration applied. Made-up data only.
+ */
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { before, beforeEach, describe, it } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+
+/** What Supabase has before our first migration. */
+const SUPABASE = `
+  CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN BYPASSRLS;
+  CREATE SCHEMA auth; CREATE SCHEMA storage; CREATE SCHEMA extensions;
+  CREATE TABLE auth.users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), email text,
+    raw_user_meta_data jsonb, raw_app_meta_data jsonb, created_at timestamptz DEFAULT now());
+  CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
+    $f$ SELECT nullif(current_setting('test.uid', true), '')::uuid $f$;
+  CREATE TABLE storage.buckets (id text PRIMARY KEY, name text, public boolean,
+    file_size_limit bigint, allowed_mime_types text[]);
+  CREATE TABLE storage.objects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), bucket_id text, name text);
+  ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+  ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role;
+  GRANT USAGE ON SCHEMA auth, storage, public TO anon, authenticated, service_role;
+  GRANT ALL ON storage.objects TO authenticated, service_role;`;
+
+const sqlFiles = (folder: string) =>
+  readdirSync(folder)
+    .filter((name) => name.endsWith(".sql"))
+    .sort()
+    .map((name) => readFileSync(`${folder}/${name}`, "utf8"));
+
+const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const [ADMIN, STAFF, VIEWER] = [uid(1), uid(2), uid(3)];
+const db = new PGlite({ extensions: { pg_trgm, pgcrypto } });
+type Row = Record<string, unknown>;
+type Who = "staff" | "admin" | "viewer" | "server";
+
+async function as(who: Who, sql: string, params: unknown[] = []): Promise<Row[]> {
+  const user = { staff: STAFF, admin: ADMIN, viewer: VIEWER, server: "" }[who];
+  return db.transaction(async (tx) => {
+    await tx.query("SELECT set_config('test.uid', $1, true)", [user]);
+    await tx.exec(`SET LOCAL ROLE ${who === "server" ? "service_role" : "authenticated"}`);
+    return (await tx.query<Row>(sql, params)).rows;
+  });
+}
+const newCase = async () =>
+  (await as("server", "INSERT INTO cases (person_id) VALUES ($1) RETURNING id", [uid(30)]))[0]
+    .id as string;
+const offer = async (caseId: string, status = "draft") =>
+  (
+    await as(
+      "server",
+      `INSERT INTO call_offers (case_id, slots, minutes, time_zone, text_ar, text_en, status)
+       VALUES ($1, ARRAY[now() + interval '1 day'], 15, 'Asia/Muscat', 'a', 'b', $2) RETURNING id`,
+      [caseId, status],
+    )
+  )[0].id as string;
+const call = (offerId: string, caseId: string, from: string, to: string) =>
+  as(
+    "server",
+    "INSERT INTO calls (offer_id, case_id, starts_at, ends_at, time_zone) VALUES ($1, $2, $3, $4, 'Asia/Muscat') RETURNING id",
+    [offerId, caseId, from, to],
+  );
+
+describe("migration 0022", () => {
+  before(async () => {
+    await db.exec(SUPABASE);
+    const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
+    const last = files.pop() as string;
+    for (const sql of files) await db.exec(sql.replaceAll("--> statement-breakpoint", ""));
+    await db.exec(`
+      INSERT INTO auth.users (id) VALUES ('${ADMIN}'), ('${STAFF}'), ('${VIEWER}');
+      INSERT INTO user_roles (user_id, role) VALUES
+        ('${ADMIN}', 'admin'), ('${STAFF}', 'coordinator'), ('${VIEWER}', 'viewer')
+        ON CONFLICT DO NOTHING;
+      INSERT INTO persons (id, first_name) VALUES ('${uid(30)}', 'Test');
+      INSERT INTO cases (id, person_id) VALUES ('${uid(40)}', '${uid(30)}');
+      INSERT INTO lead_intake_events (id, channel, provider, external_event_id, case_id, raw_payload)
+        VALUES ('${uid(41)}', 'whatsapp', 'meta_whatsapp', 'made-up', '${uid(40)}',
+        '{"referral":{"source_type":"ad","source_id":"ad-9","headline":"Knee","ctwa_clid":"c"}}');
+      INSERT INTO lead_attribution (channel, case_id, intake_event_id) VALUES ('whatsapp', '${uid(40)}', '${uid(41)}');`);
+    // An earlier lead is there before the migration, which has to be safe to run twice.
+    await db.exec(last);
+    await db.exec(last);
+  });
+
+  it("fills in the ad of earlier leads", async () => {
+    const [row] = await as("server", "SELECT ad_id, ad_name, source_type FROM lead_attribution");
+    assert.deepEqual(row, { ad_id: "ad-9", ad_name: "Knee", source_type: "ad" });
+  });
+
+  it("shows ad costs, settings and insights to admins only", async () => {
+    await as(
+      "server",
+      "INSERT INTO ad_spend (spent_on, target, target_key, amount) VALUES ('2026-12-01', 'ad', 'ad-9', 50)",
+    );
+    await as("server", `INSERT INTO app_settings (key, value) VALUES ('calls', '{}')`);
+    for (const table of ["ad_spend", "app_settings"]) {
+      assert.equal((await as("admin", `SELECT * FROM ${table}`)).length, 1, table);
+      for (const who of ["staff", "viewer"] as const) {
+        assert.equal((await as(who, `SELECT * FROM ${table}`)).length, 0, `${who} ${table}`);
+      }
+    }
+    await assert.rejects(as("admin", "DELETE FROM ad_spend"), /permission denied/);
+    for (const table of ["google_calendar", "insight_readings", "weekly_reports"]) {
+      await assert.rejects(as("admin", `SELECT * FROM ${table}`), /permission denied/, table);
+    }
+  });
+
+  it("keeps one open offer for each lead, and one call at a time", async () => {
+    const [first, second] = [await newCase(), await newCase()];
+    const a = await offer(first, "booking");
+    await assert.rejects(offer(first), /call_offers_one_open/);
+    const b = await offer(second, "booking");
+    await call(a, first, "2027-01-04T10:00Z", "2027-01-04T10:15Z");
+    await assert.rejects(
+      call(b, second, "2027-01-04T10:10Z", "2027-01-04T10:25Z"),
+      /calls_no_overlap/,
+    );
+    // Right after the first one is fine, and so is the time of a cancelled call.
+    const [next] = await call(b, second, "2027-01-04T10:15Z", "2027-01-04T10:30Z");
+    await as("server", "UPDATE calls SET status = 'cancelled' WHERE id = $1", [next.id]);
+    const c = await offer(await newCase(), "booking");
+    await call(c, second, "2027-01-04T10:15Z", "2027-01-04T10:30Z");
+    assert.ok((await as("staff", "SELECT id FROM calls")).length >= 2);
+    await assert.rejects(as("staff", "UPDATE calls SET outcome = 'booked'"), /permission denied/);
+  });
+
+  it("reads one run at a time, and one Monday run a week", async () => {
+    const run = (week: string | null) =>
+      as(
+        "server",
+        "INSERT INTO insight_runs (from_at, to_at, week_start) VALUES (now(), now(), $1)",
+        [week],
+      );
+    await run("2026-12-28");
+    await assert.rejects(run(null), /insight_runs_one_reading/);
+    await as("server", "UPDATE insight_runs SET status = 'ready'");
+    await assert.rejects(run("2026-12-28"), /week_start/);
+    await run(null);
+  });
+
+  it("does not approve a playbook reply with an empty text", async () => {
+    await assert.rejects(
+      as(
+        "server",
+        "INSERT INTO playbook_items (message_key, worry, situation, text_en, status) VALUES ('c:1', 'price', 's', 'x', 'approved')",
+      ),
+      /check/,
+    );
+  });
+});

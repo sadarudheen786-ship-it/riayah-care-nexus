@@ -8,6 +8,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AGENT_ACTION } from "@/lib/agent-timeline";
+import { CALL_ACTION } from "@/lib/calls";
 import { tidyPatientName } from "@/lib/email/hospital-email";
 import { WITH_PATIENT } from "@/lib/email/patient-email";
 import { isMissingSchemaError } from "@/lib/hospital-profile";
@@ -178,6 +179,7 @@ export async function loadCommandCenter(
             "reopened",
             "coordinator_assigned",
             AGENT_ACTION,
+            CALL_ACTION,
           ])
           .not("changed_by", "is", null)
           .gte("created_at", todayRange.start)

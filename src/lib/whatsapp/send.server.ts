@@ -15,7 +15,33 @@ export function whatsappSenderConfigured(): boolean {
   );
 }
 
-export async function sendWhatsAppText(to: string, body: string): Promise<SendResult> {
+export type ReplyButton = { id: string; title: string };
+
+/** With `buttons`, the same text with up to three buttons under it. */
+export async function sendWhatsAppText(
+  to: string,
+  body: string,
+  buttons: readonly ReplyButton[] = [],
+): Promise<SendResult> {
+  if (buttons.length) {
+    const sent = await postMessage(to, {
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body: { text: body },
+        action: { buttons: buttons.map((reply) => ({ type: "reply", reply })) },
+      },
+    });
+    // Only when WhatsApp surely refused the buttons: else the patient could get it twice.
+    if (sent.ok || !sent.isRefused) return sent;
+  }
+  return postMessage(to, { type: "text", text: { preview_url: false, body } });
+}
+
+async function postMessage(
+  to: string,
+  message: Record<string, unknown>,
+): Promise<SendResult & { isRefused?: boolean }> {
   const token = process.env["WHATSAPP_ACCESS_TOKEN"]?.trim();
   const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"]?.trim();
   if (!token || !phoneNumberId) {
@@ -32,8 +58,7 @@ export async function sendWhatsAppText(to: string, body: string): Promise<SendRe
           messaging_product: "whatsapp",
           recipient_type: "individual",
           to: to.replace(/\D/g, ""),
-          type: "text",
-          text: { preview_url: false, body },
+          ...message,
         }),
         signal: AbortSignal.timeout(15_000),
       },
@@ -42,7 +67,11 @@ export async function sendWhatsAppText(to: string, body: string): Promise<SendRe
       messages?: Array<{ id?: string }>;
     } | null;
     if (!response.ok) {
-      return { ok: false, message: graphErrorMessage(payload, `HTTP ${response.status}`) };
+      return {
+        ok: false,
+        message: graphErrorMessage(payload, `HTTP ${response.status}`),
+        isRefused: response.status === 400,
+      };
     }
     return { ok: true, messageId: payload?.messages?.[0]?.id ?? null };
   } catch {

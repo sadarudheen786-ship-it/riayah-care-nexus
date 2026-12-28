@@ -118,18 +118,34 @@ export function statusForStage(stage: WorkflowStage): CaseStatus {
 
 /** Why a lead was lost. "not_patient" is for personal or business chats. */
 export const LOST_REASONS = [
-  { value: "not_patient", label: "Not a patient (personal or business chat)" },
-  { value: "no_reply", label: "Stopped replying" },
-  { value: "price", label: "Price too high" },
-  { value: "other_provider", label: "Chose another hospital, country or agent" },
-  { value: "treated_locally", label: "Getting treatment at home" },
-  { value: "not_suitable", label: "Not medically suitable / no treatment needed" },
-  { value: "postponed", label: "Postponed indefinitely" },
+  { value: "price", label: "Price" },
+  { value: "other_country", label: "Chose another country" },
+  { value: "other_facilitator", label: "Chose another facilitator" },
+  { value: "family_no", label: "Family said no" },
+  { value: "fear", label: "Fear of treatment" },
+  { value: "timing", label: "Timing" },
+  { value: "no_reply", label: "No reply" },
+  { value: "not_patient", label: "Not a real patient" },
   { value: "other", label: "Other" },
 ] as const;
+
+/** Reasons that could be chosen before; leads marked lost then still have them. */
+const EARLIER_REASONS: Record<string, string> = {
+  other_provider: "Chose another hospital, country or agent",
+  treated_locally: "Getting treatment at home",
+  not_suitable: "Not medically suitable / no treatment needed",
+  postponed: "Postponed indefinitely",
+};
+
+/** "Other" says nothing by itself, so it needs a few words. */
+export function lostNoteMissing(reason: string, note: string | null | undefined): boolean {
+  return reason === "other" && (note ?? "").trim().length < 3;
+}
 
 export type LostReason = (typeof LOST_REASONS)[number]["value"];
 
 export function lostReasonLabel(reason: string | null | undefined): string {
-  return LOST_REASONS.find((r) => r.value === reason)?.label ?? "Other";
+  return (
+    LOST_REASONS.find((r) => r.value === reason)?.label ?? EARLIER_REASONS[reason ?? ""] ?? "Other"
+  );
 }

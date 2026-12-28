@@ -4,6 +4,8 @@
  * rows read on the timeline. Client-safe: the page and the server share them.
  */
 
+import { CALL_ACTION, callEventText } from "./calls";
+import { SOURCE_LABELS, isLeadSource } from "./lead-origin";
 import { COACH_ACTION, coachEventText } from "./reply-coach";
 import { AGENT_ACTION, agentEventText } from "./agent-timeline";
 import { documentLabel, travelItemLabel } from "./case-journey";
@@ -435,6 +437,16 @@ export function auditEventText(
       return {
         title: `Marked lost: ${str(change.reason_label) ?? lostReasonLabel(str(change.reason))}`,
         detail: str(change.note),
+        byAi: false,
+      };
+    case CALL_ACTION:
+      return callEventText(change);
+    case "source_set":
+      return {
+        title: isLeadSource(change.source)
+          ? `Source set to ${SOURCE_LABELS[change.source]}`
+          : "Source set back to automatic",
+        detail: null,
         byAi: false,
       };
     case "reopened":

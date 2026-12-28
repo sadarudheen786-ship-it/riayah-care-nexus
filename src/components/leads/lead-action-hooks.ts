@@ -34,6 +34,7 @@ const LEAD_VIEWS = [
   "quotations",
   "agent-items",
   "reply-coach",
+  "calls",
 ];
 
 /** Refreshes every view that shows leads after a change. */

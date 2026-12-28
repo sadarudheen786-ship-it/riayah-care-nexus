@@ -70,8 +70,10 @@ export async function sendPatientWhatsApp(
     caseId: string;
     personId: string;
     person: Row | null | undefined;
-    staffId: string;
+    /** Null for the fixed confirmation and reminder of a call. */
+    staffId: string | null;
     text: string;
+    buttons?: readonly { id: string; title: string }[];
   },
 ): Promise<string> {
   const [comms, others] = await Promise.all([
@@ -111,7 +113,7 @@ export async function sendPatientWhatsApp(
   if (!to) throw new Error("This lead has no full WhatsApp number.");
 
   const { sendWhatsAppText } = await import("./whatsapp/send.server");
-  const sent = await sendWhatsAppText(to, params.text);
+  const sent = await sendWhatsAppText(to, params.text, params.buttons);
   if (!sent.ok) throw new Error(`Not sent: ${sent.message}`);
   const { error } = await admin.from("communications").insert({
     case_id: params.caseId,

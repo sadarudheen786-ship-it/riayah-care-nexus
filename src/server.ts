@@ -53,8 +53,20 @@ async function runInternalJob(): Promise<Response> {
   let dailyBrief: unknown = null;
   let followUps: unknown = null;
   let coach: unknown = null;
+  let calls: unknown = null;
+  let funnel: unknown = null;
+  let insights: unknown = null;
   let isAiFree = false;
   let ok = true;
+  // First, because a reminder is about the next hour.
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runCallsJob } = await import("./lib/calls.server");
+    calls = await runCallsJob(supabaseAdmin as never);
+  } catch {
+    ok = false;
+    console.error("[cron] the calls job failed.");
+  }
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
     const { prepareNextReply } = await import("./lib/doctor-opinions.server");
@@ -112,9 +124,25 @@ async function runInternalJob(): Promise<Response> {
       ok = false;
       console.error("[cron] the Follow-up agent failed.");
     }
+    try {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { runWeeklyFunnelJob } = await import("./lib/funnel.server");
+      funnel = await runWeeklyFunnelJob(supabaseAdmin as never);
+    } catch {
+      ok = false;
+      console.error("[cron] the weekly funnel email failed.");
+    }
+    try {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { runInsightsJob } = await import("./lib/insights.server");
+      insights = await runInsightsJob(supabaseAdmin as never, { mayAskAi: isAiFree });
+    } catch {
+      ok = false;
+      console.error("[cron] the Patient insights failed.");
+    }
   }
   return Response.json(
-    { ok, hospitalReply, ai, reminders, dailyBrief, followUps, coach },
+    { ok, hospitalReply, ai, reminders, dailyBrief, followUps, coach, calls, funnel, insights },
     { status: ok ? 200 : 500 },
   );
 }

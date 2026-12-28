@@ -16,8 +16,9 @@ import {
   type FaqAnswer,
 } from "./agents";
 import type { AgentItem } from "./agents.server";
-import { hasAdminRole } from "./auth-access";
+import { hasGap } from "./insights";
 import { isMissingSchemaError } from "./hospital-profile";
+import { requireAdmin } from "./require-admin";
 
 type Done = { message: string };
 type Context = { supabase: unknown; userId: string };
@@ -28,18 +29,6 @@ const own = (context: Context) => context.supabase as SupabaseClient;
 function fail(error: unknown): never {
   if (isMissingSchemaError(error)) throw new Error(NEEDS_AGENTS_MIGRATION);
   throw new Error("That did not work. Try again.");
-}
-
-/** The admin's staff id; anyone else is refused. */
-async function requireAdmin(context: Context): Promise<string | null> {
-  const [roles, staff] = await Promise.all([
-    own(context).from("user_roles").select("role").eq("user_id", context.userId),
-    own(context).from("users").select("id").eq("auth_user_id", context.userId).maybeSingle(),
-  ]);
-  if (!hasAdminRole(((roles.data ?? []) as Row[]).map((r) => r.role as string))) {
-    throw new Error("Only the admin can see and change the agents' settings.");
-  }
-  return ((staff.data as Row | null)?.id as string | undefined) ?? null;
 }
 
 /* ---------- drafts ---------- */
@@ -183,6 +172,9 @@ export const saveFaqAnswer = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<Done> => {
     const staffId = await requireAdmin(context);
     const problem = data.isChecked ? textProblem(`${data.answerEn}\n${data.answerAr}`) : null;
+    if (data.isChecked && hasGap(`${data.answerEn}\n${data.answerAr}`)) {
+      throw new Error("Fill in or remove what stands in [brackets] first.");
+    }
     if (problem) {
       throw new Error(`An agent may not send this answer, because ${problem}. Change the text.`);
     }

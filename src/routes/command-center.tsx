@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
+import { CallsList } from "@/components/calls/CallCard";
 import { ON_HERO } from "@/components/common/on-hero";
 import { JourneyProgress } from "@/components/common/JourneyProgress";
 import { PatientAvatar } from "@/components/common/PatientAvatar";
@@ -199,6 +200,7 @@ function CommandCenterPage() {
       ) : (
         <>
           <DraftsToApprove />
+          <CallsList />
           <div className="grid items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-4">
             {ACTION_LANES.map((lane, i) => (
               <Lane

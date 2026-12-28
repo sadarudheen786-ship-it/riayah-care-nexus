@@ -16,6 +16,7 @@ import type { LeadAiBrief, LeadIntakeAttachment } from "./leads.functions";
 import { documentLabel, replyWindowEnd, type Journey } from "./case-journey";
 import type { CaseQuotation, HospitalPatientId } from "./case-journey.server";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
+import { leadOrigin, type LeadOrigin } from "./lead-origin";
 import { stageLabel } from "./lead-stages";
 import { tidyPatientName } from "./email/hospital-email";
 import {
@@ -103,6 +104,7 @@ export type CaseWorkspace = {
   createdAt: string;
   updatedAt: string;
   source: string | null;
+  origin: LeadOrigin;
   urgency: string;
   condition: string | null;
   specialty: string | null;
@@ -231,6 +233,8 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
       leadMessages,
       audit,
       requests,
+      attribution,
+      sourceSet,
     ] = await Promise.all([
       loadCaseJourney(db, caseId),
       db
@@ -285,6 +289,14 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
         .select("id, hospital_name, to_email, status, sent_at, replied_at")
         .eq("case_id", caseId)
         .order("sent_at", { ascending: false }),
+      db
+        .from("lead_attribution")
+        .select("*")
+        .eq("case_id", caseId)
+        .order("created_at", { ascending: true })
+        .limit(1),
+      // A column of migration 0022: without it nothing was set.
+      db.from("cases").select("source_set").eq("id", caseId).maybeSingle(),
     ]);
     for (const result of [
       briefs,
@@ -509,6 +521,13 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
       createdAt: caseRow.created_at as string,
       updatedAt: caseRow.updated_at as string,
       source: str(caseRow.lead_source),
+      origin: leadOrigin(
+        {
+          sourceSet: (sourceSet.data as Row | null)?.source_set,
+          leadSource: caseRow.lead_source,
+        },
+        ((attribution.data ?? []) as Row[])[0],
+      ),
       urgency: caseRow.urgency as string,
       condition: str(caseRow.diagnosis) ?? str(caseRow.disease),
       specialty: str(caseRow.specialty) ?? briefRows[0]?.likely_specialty ?? null,

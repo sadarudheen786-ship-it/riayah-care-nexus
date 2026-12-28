@@ -240,16 +240,21 @@ export function followUpText(input: {
   days: readonly number[];
   isOpened: IsOpened;
   answers: ReadonlyArray<Pick<FaqAnswer, "answerAr" | "answerEn">>;
+  /** An approved reply (Patient insights) for what worried this patient. */
+  example?: TwoLanguages | null;
 }): TwoLanguages {
   const { name, day, days, answers } = input;
   const position = day === days[0] ? "first" : day === days.at(-1) ? "last" : "middle";
   const middle = MIDDLE[position](input.isOpened);
+  // Said once, between the first and the last message, and never beside another answer.
+  const example = position === "middle" && !answers.length ? input.example : null;
   const nameAr = name.ar.trim();
   const nameEn = name.en.trim();
   return {
     ar: [
       `السلام عليكم${nameAr ? ` ${nameAr}` : ""}، كيف حالكم؟ عساكم بخير.`,
       ...(answers.length ? [`بخصوص سؤالكم: ${answers.map((a) => a.answerAr).join(" ")}`] : []),
+      ...(example ? [example.ar] : []),
       middle.ar,
       "فريق RiayahCare",
     ].join("\n\n"),
@@ -258,6 +263,7 @@ export function followUpText(input: {
       ...(answers.length
         ? [`About your question: ${answers.map((a) => a.answerEn).join(" ")}`]
         : []),
+      ...(example ? [example.en] : []),
       middle.en,
       "The RiayahCare team",
     ].join("\n\n"),

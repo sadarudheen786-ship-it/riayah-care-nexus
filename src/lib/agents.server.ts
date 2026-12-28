@@ -511,7 +511,9 @@ async function writeFollowUp(
   const nameAr =
     text(document.patient?.name?.ar) ??
     (lead.name && /[\u0600-\u06ff]/.test(lead.name) ? lead.name : "");
+  const { exampleForLead } = await import("./insights.server");
   const message = followUpText({
+    example: await exampleForLead(admin, lead.caseId),
     name: { ar: nameAr, en: text(document.patient?.name?.en) ?? lead.name ?? "" },
     day: step.day,
     days,

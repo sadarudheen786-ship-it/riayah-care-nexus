@@ -105,6 +105,9 @@ export type AttributionInput = {
   adsetId?: string | null;
   adName?: string | null;
   adId?: string | null;
+  /** "ad" or "post", for a click-to-WhatsApp ad or post. */
+  sourceType?: string | null;
+  clickId?: string | null;
   formId?: string | null;
   utmSource?: string | null;
   utmMedium?: string | null;

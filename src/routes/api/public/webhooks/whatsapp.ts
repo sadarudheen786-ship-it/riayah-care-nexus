@@ -96,6 +96,8 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
           await import("@/lib/whatsapp/process.server");
         const backgroundJobs: Array<() => Promise<unknown>> = [];
         const wroteNow = new Set<string>();
+        const { bookFromReply } = await import("@/lib/calls.server");
+        const booked = new Set<string>();
         let processedMessages = 0;
 
         for (const message of parsed.messages) {
@@ -109,6 +111,14 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
             contact: { name: message.profileName, phone: message.from, whatsapp: message.from },
             message: message.text,
             externalMediaKind: message.media?.kind ?? null,
+            attribution: message.referral && {
+              // A post's id is not an ad's id: only an ad has costs.
+              adId: message.referral.sourceType === "ad" ? message.referral.sourceId : null,
+              adName: message.referral.headline,
+              referrerUrl: message.referral.sourceUrl,
+              sourceType: message.referral.sourceType,
+              clickId: message.referral.clickId,
+            },
             rawPayload: message.raw,
             deferAi: true,
           });
@@ -126,15 +136,25 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
               console.error("[whatsapp] could not record a pending attachment.");
             }
           }
-          backgroundJobs.push(() =>
-            processInboundWhatsAppMessage({
+          backgroundJobs.push(async () => {
+            // "2" after an offer of call times books the call.
+            const { text, buttonId, receivedAt } = message;
+            const call = await bookFromReply(admin, { caseId, text, buttonId, receivedAt }).catch(
+              () => {
+                console.error("[whatsapp] a call choice could not be checked.");
+                return "none" as const;
+              },
+            );
+            if (call === "booked") booked.add(caseId);
+            else booked.delete(caseId);
+            await processInboundWhatsAppMessage({
               caseId,
               intakeEventId: intake.intakeEventId ?? null,
               communicationId: intake.communicationId ?? null,
               message,
               attachment,
-            }),
-          );
+            });
+          });
         }
 
         for (const status of parsed.statuses) await handleStatus(admin, status);
@@ -157,6 +177,8 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
             for (const job of backgroundJobs) {
               await job().catch(() => console.error("[whatsapp] a background step failed."));
             }
+            // A booked call was confirmed already: there is nothing to suggest.
+            for (const caseId of booked) wroteNow.delete(caseId);
             await coachAfterMessages(wroteNow);
           });
         }
