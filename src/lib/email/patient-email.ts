@@ -7,8 +7,8 @@ import { escapeHtml, type BuiltEmail } from "./hospital-email";
  * to a hospital, and the lists and stage rules leave it out of the patient's chat.
  */
 export const PATIENT_EMAIL_PROVIDER = "resend_patient";
-/** A PostgREST filter: WhatsApp messages, and our emails to the patient. */
-export const WITH_PATIENT = `channel.eq.whatsapp,provider.eq.${PATIENT_EMAIL_PROVIDER}`;
+/** A PostgREST filter: WhatsApp messages, voice notes, and our emails to the patient. */
+export const WITH_PATIENT = `channel.in.(whatsapp,voice_note),provider.eq.${PATIENT_EMAIL_PROVIDER}`;
 
 export const PATIENT_EMAIL_SUBJECT = "رسالة من رعاية | A message from RiayahCare";
 

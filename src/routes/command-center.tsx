@@ -16,6 +16,7 @@ import {
   MessageCircle,
   Newspaper,
   RefreshCw,
+  TriangleAlert,
   UserPlus,
   type LucideIcon,
 } from "lucide-react";
@@ -64,6 +65,7 @@ const when = (iso: string | null | undefined) =>
 
 /** Every colour comes with a word and an icon. */
 const SEVERITY: Record<number, { label: string; icon: LucideIcon; tone: string }> = {
+  0: { label: "Urgent", icon: TriangleAlert, tone: "bg-destructive text-destructive-foreground" },
   1: { label: "Now", icon: Flame, tone: "bg-destructive/10 text-destructive" },
   2: { label: "Today", icon: Clock, tone: "bg-warning-soft text-warning" },
   3: { label: "Chase", icon: Hourglass, tone: "bg-info/10 text-info" },

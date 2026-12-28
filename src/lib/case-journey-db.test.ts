@@ -96,7 +96,7 @@ describe("the journey in the database", () => {
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
     for (const sql of files) await db.exec(sql.replaceAll("--> statement-breakpoint", ""));
     // The newest ones must be safe to run twice.
-    for (const sql of files.slice(-2)) await db.exec(sql);
+    for (const sql of files.slice(-3)) await db.exec(sql);
     await db.exec(`
       INSERT INTO auth.users (id) VALUES ('${ADMIN}'), ('${STAFF}'), ('${VIEWER}');
       INSERT INTO user_roles (user_id, role) VALUES
@@ -466,5 +466,27 @@ describe("the journey in the database", () => {
       as("admin", "UPDATE agent_settings SET follow_up_days = '{0,3}'"),
       /check constraint/,
     );
+  });
+
+  it("alerts once per message and keeps the coach's tables for staff to read (0021)", async () => {
+    const alert = `INSERT INTO urgent_alerts (case_id, message_key, message_at, words)
+      VALUES ($1, 'c:made-up', now(), '{bleeding}')`;
+    const suggestion = `INSERT INTO reply_suggestions (case_id, message_key, message_at)
+      VALUES ($1, 'c:made-up', now())`;
+    for (const add of [alert, suggestion]) {
+      await assert.rejects(as("staff", add, [caseId]), /permission denied/);
+      await as("server", add, [caseId]);
+      await assert.rejects(as("server", add, [caseId]), /duplicate key/);
+    }
+    for (const table of ["urgent_alerts", "reply_suggestions"]) {
+      const seen = (who: Who) =>
+        as(who, `SELECT id FROM ${table} WHERE case_id = $1`, [caseId]).then((r) => r.length);
+      assert.deepEqual([await seen("staff"), await seen("admin"), await seen("viewer")], [1, 1, 0]);
+    }
+    await assert.rejects(
+      as("server", "UPDATE reply_suggestions SET status = 'ready' WHERE case_id = $1", [caseId]),
+      /check constraint/,
+    );
+    assert.equal(await stage(), "lead_captured");
   });
 });

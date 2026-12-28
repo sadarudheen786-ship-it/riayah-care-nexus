@@ -92,8 +92,10 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const admin = supabaseAdmin as AdminClient;
         const { createPendingAttachment } = await import("@/lib/whatsapp/attachments.server");
-        const { processInboundWhatsAppMessage } = await import("@/lib/whatsapp/process.server");
+        const { coachAfterMessages, processInboundWhatsAppMessage } =
+          await import("@/lib/whatsapp/process.server");
         const backgroundJobs: Array<() => Promise<unknown>> = [];
+        const wroteNow = new Set<string>();
         let processedMessages = 0;
 
         for (const message of parsed.messages) {
@@ -113,6 +115,7 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
           processedMessages += 1;
           if (intake.status === "duplicate_ignored" || !intake.caseId) continue;
           const caseId = intake.caseId;
+          wroteNow.add(caseId);
 
           let attachment: Awaited<ReturnType<typeof createPendingAttachment>> | null = null;
           if (message.media) {
@@ -154,6 +157,7 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
             for (const job of backgroundJobs) {
               await job().catch(() => console.error("[whatsapp] a background step failed."));
             }
+            await coachAfterMessages(wroteNow);
           });
         }
 

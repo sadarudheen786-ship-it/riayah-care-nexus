@@ -210,12 +210,15 @@ async function readAttachmentWithAi(
         }
       }
 
+      await alertIfUrgent(admin, attachment, context.communicationId, transcript);
+
       // Arabic voice notes get an English translation and summary for staff.
       let readableText = transcript;
       if (isMostlyArabic(transcript) && aiAvailable()) {
         const translation = await translateVoiceNote(transcript).catch(() => null);
         if (translation) {
           readableText = `${transcript}\n\nEnglish translation: ${translation.english}`;
+          await alertIfUrgent(admin, attachment, context.communicationId, translation.english);
           if (context.communicationId) {
             const lines = [
               `Voice note transcript: ${transcript}`,
@@ -300,6 +303,38 @@ async function readAttachmentWithAi(
     if (reason) return setAi(admin, attachment.id, "pending", retryLaterNote(reason));
     return setAi(admin, attachment.id, "failed", `AI reading failed (${aiErrorMessage(error)}).`);
   }
+}
+
+/** Urgent words in a voice note, told to staff before the slower readings. */
+async function alertIfUrgent(
+  admin: Admin,
+  attachment: WhatsAppAttachmentRow,
+  communicationId: string | null,
+  words: string,
+): Promise<void> {
+  if (!communicationId) return;
+  try {
+    const { checkUrgent } = await import("@/lib/reply-coach.server");
+    await checkUrgent(untypedDb(admin), {
+      caseId: attachment.lead_id,
+      key: `c:${communicationId}`,
+      at: attachment.created_at,
+      text: words,
+    });
+  } catch {
+    console.error("[whatsapp] the check for urgent words failed; the cron repeats it.");
+  }
+}
+
+/** Patients often write several short messages in a row: wait for the last one. */
+const SETTLE_MS = 6_000;
+
+/** The Reply coach's suggestion for each lead that just wrote. The cron does what is missed. */
+export async function coachAfterMessages(caseIds: Iterable<string>): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+  const db = untypedDb(await adminClient());
+  const { runReplyCoach } = await import("@/lib/reply-coach.server");
+  for (const caseId of new Set(caseIds)) await runReplyCoach(db, caseId);
 }
 
 type TextAiStatus = "pending" | "processing" | "completed" | "failed" | "skipped";

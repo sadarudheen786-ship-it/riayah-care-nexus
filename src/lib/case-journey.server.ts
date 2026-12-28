@@ -79,7 +79,8 @@ export async function sendPatientWhatsApp(
       .from("communications")
       .select("occurred_at, from_identifier")
       .eq("case_id", params.caseId)
-      .eq("channel", "whatsapp")
+      // A voice note opens the 24 hours as well.
+      .in("channel", ["whatsapp", "voice_note"])
       .eq("direction", "incoming")
       .is("deleted_at", null)
       .order("occurred_at", { ascending: false })

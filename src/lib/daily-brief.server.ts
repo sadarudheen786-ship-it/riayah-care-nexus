@@ -36,7 +36,7 @@ export function dailyBriefRecipients(): string[] {
     .filter((a) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a));
 }
 
-function appUrl(): string {
+export function appUrl(): string {
   return (env("APP_URL") ?? DEFAULT_APP_URL).replace(/\/+$/, "");
 }
 

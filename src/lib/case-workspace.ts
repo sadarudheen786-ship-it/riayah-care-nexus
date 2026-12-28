@@ -4,6 +4,7 @@
  * rows read on the timeline. Client-safe: the page and the server share them.
  */
 
+import { COACH_ACTION, coachEventText } from "./reply-coach";
 import { AGENT_ACTION, agentEventText } from "./agent-timeline";
 import { documentLabel, travelItemLabel } from "./case-journey";
 import { stripQuotedReply } from "./email/inbound";
@@ -119,7 +120,8 @@ export function conversationKind(
   channel: string | null | undefined,
   body: string | null | undefined,
 ): ConversationKind {
-  if ((body ?? "").startsWith(VOICE_PREFIX)) return "voice";
+  // Without its words yet, a voice note has only its channel.
+  if (channel === "voice_note" || (body ?? "").startsWith(VOICE_PREFIX)) return "voice";
   if (channel === "email") return "email";
   if (channel === "whatsapp") return "whatsapp";
   return "other";
@@ -427,6 +429,8 @@ export function auditEventText(
       const { by: agent, ...text } = agentEventText(change, by);
       return text.byAi ? { ...text, agent } : text;
     }
+    case COACH_ACTION:
+      return coachEventText(change);
     case "marked_lost":
       return {
         title: `Marked lost: ${str(change.reason_label) ?? lostReasonLabel(str(change.reason))}`,

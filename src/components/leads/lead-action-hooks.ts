@@ -33,6 +33,7 @@ const LEAD_VIEWS = [
   "lead-hospital-emails",
   "quotations",
   "agent-items",
+  "reply-coach",
 ];
 
 /** Refreshes every view that shows leads after a change. */

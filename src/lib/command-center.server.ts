@@ -11,6 +11,7 @@ import { AGENT_ACTION } from "@/lib/agent-timeline";
 import { tidyPatientName } from "@/lib/email/hospital-email";
 import { WITH_PATIENT } from "@/lib/email/patient-email";
 import { isMissingSchemaError } from "@/lib/hospital-profile";
+import { COACH_ACTION } from "@/lib/reply-coach";
 import { leadDisplayId } from "@/lib/phone-country";
 import { buildTimelineEvents, type TimelineEvent } from "@/lib/case-workspace";
 import {
@@ -161,7 +162,10 @@ export async function loadCommandCenter(
           .limit(60);
         if (e) throw e;
         return ((data ?? []) as Row[]).filter(
-          (r) => !r.case_id || caseById.has(r.case_id as string),
+          (r) =>
+            (!r.case_id || caseById.has(r.case_id as string)) &&
+            // Looking at suggestions is on the lead's own timeline, not news for everyone.
+            !(r.action === COACH_ACTION && (r.human_change as Row | null)?.event === "shown"),
         );
       })(),
       (async () => {
@@ -206,8 +210,20 @@ export async function loadCommandCenter(
     repliedAt: str(r.replied_at),
     reminderCount: Number(r.reminder_count ?? 0),
   }));
+  // Open alerts of the Reply coach; the table arrives with migration 0021.
+  const { data: alertRows, error: alertError } = await db
+    .from("urgent_alerts")
+    .select("case_id, words, message_at")
+    .is("handled_at", null)
+    .limit(200);
+  if (alertError && !isMissingSchemaError(alertError)) throw alertError;
   const actions = needsActionItems({
     now,
+    alerts: ((alertRows ?? []) as Row[]).map((a) => ({
+      caseId: a.case_id as string,
+      words: a.words as string[],
+      messageAt: a.message_at as string,
+    })),
     cases,
     messages,
     requests,

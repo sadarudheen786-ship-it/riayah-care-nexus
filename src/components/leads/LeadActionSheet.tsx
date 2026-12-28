@@ -1,9 +1,10 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 import { Conversation } from "@/components/case-workspace/Conversation";
 import { ReplyBox } from "@/components/case-workspace/ReplyBox";
+import { ReplyCoach } from "@/components/case-workspace/ReplyCoach";
+import { useReplyDraft } from "@/components/case-workspace/use-reply-draft";
 import { SendToHospitalCard } from "@/components/leads/SendToHospitalCard";
 import {
   Sheet,
@@ -62,7 +63,7 @@ export function LeadActionSheet({
 
 function Reply({ leadId, onSent }: { leadId: string; onSent: () => void }) {
   const fetchWorkspace = useServerFn(getCaseWorkspace);
-  const [text, setText] = useState("");
+  const draft = useReplyDraft();
   const { data: ws, error } = useQuery({
     queryKey: ["case-workspace", leadId.toUpperCase()],
     queryFn: () => fetchWorkspace({ data: { caseNumber: leadId } }),
@@ -77,7 +78,14 @@ function Reply({ leadId, onSent }: { leadId: string; onSent: () => void }) {
   }
   return (
     <>
-      <ReplyBox ws={ws} text={text} onText={setText} onSent={onSent} />
+      <ReplyCoach ws={ws} onUse={draft.use} />
+      <ReplyBox
+        ws={ws}
+        text={draft.text}
+        onText={draft.setText}
+        coach={draft.coach}
+        onSent={onSent}
+      />
       <Conversation ws={ws} latest={10} />
     </>
   );

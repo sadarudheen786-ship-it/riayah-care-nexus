@@ -60,7 +60,7 @@ export function Conversation({
       // Newest first in the page, drawn from the bottom up: it opens at the newest message.
       className={cn(
         asChat
-          ? "flex max-h-[26rem] min-h-0 min-w-0 flex-col-reverse gap-3 overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl pr-1 xl:max-h-none xl:flex-1"
+          ? "flex max-h-[26rem] min-h-0 min-w-0 flex-col-reverse gap-3 overflow-y-auto overflow-x-hidden overscroll-contain rounded-xl pr-1 xl:max-h-none xl:min-h-40 xl:flex-1"
           : "space-y-3",
       )}
       tabIndex={asChat ? 0 : undefined}

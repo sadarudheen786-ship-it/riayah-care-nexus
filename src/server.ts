@@ -41,7 +41,8 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 /**
  * The cron jobs (only the in-process cron request carries the one-time token):
- * read one new hospital reply or retry one pending AI reading, let the Hospital chaser
+ * read one new hospital reply or retry one pending AI reading, alert on urgent words and
+ * prepare one missed reply suggestion, let the Hospital chaser
  * send due reminders, once a day after 08:00 India time send the daily brief, and let
  * the Follow-up agent prepare drafts for staff.
  */
@@ -51,6 +52,8 @@ async function runInternalJob(): Promise<Response> {
   let reminders: unknown = null;
   let dailyBrief: unknown = null;
   let followUps: unknown = null;
+  let coach: unknown = null;
+  let isAiFree = false;
   let ok = true;
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
@@ -65,9 +68,18 @@ async function runInternalJob(): Promise<Response> {
     // One AI reading per run, within the Workers limits. Replies are tried only a few times,
     // so WhatsApp files never wait for ever.
     if (hospitalReply === "idle") ai = await retryPendingAi();
+    isAiFree = (ai as { kind?: string } | null)?.kind === "none";
   } catch {
     ok = false;
     console.error("[cron] the AI retry job failed.");
+  }
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runCoachJob } = await import("./lib/reply-coach.server");
+    coach = await runCoachJob(supabaseAdmin as never, { mayAskAi: isAiFree });
+  } catch {
+    ok = false;
+    console.error("[cron] the Reply coach failed.");
   }
   try {
     const { emailSendingConfigured } = await import("./lib/email/resend.server");
@@ -102,7 +114,7 @@ async function runInternalJob(): Promise<Response> {
     }
   }
   return Response.json(
-    { ok, hospitalReply, ai, reminders, dailyBrief, followUps },
+    { ok, hospitalReply, ai, reminders, dailyBrief, followUps, coach },
     { status: ok ? 200 : 500 },
   );
 }

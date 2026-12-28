@@ -32,6 +32,8 @@ import { CapturedFacts, LeadAssessment } from "@/components/case-workspace/LeadA
 import { JourneyHero } from "@/components/case-workspace/JourneyHero";
 import { QuotationTab } from "@/components/case-workspace/QuotationTab";
 import { REPLY_BOX_ID, ReplyBox } from "@/components/case-workspace/ReplyBox";
+import { ReplyCoach } from "@/components/case-workspace/ReplyCoach";
+import { useReplyDraft } from "@/components/case-workspace/use-reply-draft";
 import { SaveAs, UploadAny } from "@/components/case-workspace/UploadProof";
 import { WhatsAppButton } from "@/components/case-workspace/WhatsAppButton";
 import { CreateQuotationButton } from "@/components/quotation/CreateQuotationButton";
@@ -141,7 +143,7 @@ function CaseWorkspacePage() {
   const tab =
     (isConversationAsked ? null : search.tab) ?? (action && ACTION_TAB[action]) ?? "overview";
   // Kept here, so that a half-written reply survives a look at another tab.
-  const [replyText, setReplyText] = useState("");
+  const draft = useReplyDraft();
   const tabsRef = useRef<HTMLDivElement>(null);
   const conversationRef = useRef<HTMLElement>(null);
   const canManage = useCanManageLeads();
@@ -298,8 +300,9 @@ function CaseWorkspacePage() {
               ) : null}
             </h2>
             <Conversation ws={ws} asChat />
+            <ReplyCoach ws={ws} onUse={draft.use} />
             <ActionTarget actions={["reply"]} className="min-w-0">
-              <ReplyBox ws={ws} text={replyText} onText={setReplyText} />
+              <ReplyBox ws={ws} text={draft.text} onText={draft.setText} coach={draft.coach} />
             </ActionTarget>
           </section>
           <div ref={tabsRef} className="min-w-0 scroll-mt-20">

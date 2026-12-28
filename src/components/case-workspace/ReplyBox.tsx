@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { sendWhatsAppReply } from "@/lib/case-journey.functions";
 import type { CaseWorkspace } from "@/lib/case-workspace.functions";
+import type { UsedSuggestion } from "./ReplyCoach";
 import { WhatsAppButton } from "./WhatsAppButton";
 
 export const REPLY_BOX_ID = "whatsapp-reply";
@@ -15,17 +16,20 @@ export function ReplyBox({
   ws,
   text,
   onText,
+  coach,
   onSent,
 }: {
   ws: CaseWorkspace;
   text: string;
   onText: (text: string) => void;
+  /** The Reply coach's suggestion the text began with. */
+  coach: UsedSuggestion | null;
   onSent?: () => void;
 }) {
   const canManage = useCanManageLeads();
   const send = useServerFn(sendWhatsAppReply);
   const mutation = useLeadMutation(
-    () => send({ data: { caseId: ws.caseId, text } }),
+    () => send({ data: { caseId: ws.caseId, text, ...(coach ? { coach } : {}) } }),
     () => {
       onText("");
       onSent?.();

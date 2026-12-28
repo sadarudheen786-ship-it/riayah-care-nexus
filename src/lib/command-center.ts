@@ -64,9 +64,11 @@ export type CcRequest = {
   repliedAt: string | null;
   reminderCount?: number;
 };
+export type CcAlert = { caseId: string; words: string[]; messageAt: string };
 export type CcReport = { caseId: string; createdAt: string };
 
 export type ActionReason =
+  | "urgent_words"
   | "patient_waiting"
   | "hospital_replied"
   | "new_lead_uncontacted"
@@ -76,6 +78,7 @@ export type ActionReason =
 
 /** Lower is more urgent. */
 export const ACTION_SEVERITY: Record<ActionReason, number> = {
+  urgent_words: 0,
   patient_waiting: 1,
   hospital_replied: 1,
   new_lead_uncontacted: 2,
@@ -133,6 +136,8 @@ export function needsActionItems(input: {
   messages: readonly CcMessage[];
   requests: readonly CcRequest[];
   reports: readonly CcReport[];
+  /** Messages with urgent medical words that nobody has handled. */
+  alerts?: readonly CcAlert[];
   now?: Date;
 }): ActionItem[] {
   const now = (input.now ?? new Date()).getTime();
@@ -148,10 +153,10 @@ export function needsActionItems(input: {
   const messagesByCase = group(input.messages);
   const requestsByCase = group(input.requests);
   const reportsByCase = group(input.reports);
+  const alertsByCase = group(input.alerts ?? []);
   const items: ActionItem[] = [];
 
   for (const c of input.cases) {
-    if (!isOpenLead(c.status, c.workflowStage)) continue;
     const add = (reason: ActionReason, text: string, sinceAt: string, key: string = reason) =>
       items.push({
         key: `${c.caseId}:${key}`,
@@ -167,6 +172,15 @@ export function needsActionItems(input: {
         workflowStage: c.workflowStage,
         whatsapp: c.whatsapp ?? null,
       });
+
+    // Also for a lost or finished lead: someone may be in danger.
+    const alerts = alertsByCase.get(c.caseId) ?? [];
+    if (alerts.length) {
+      const words = [...new Set(alerts.flatMap((a) => a.words))].join(", ");
+      const first = alerts.reduce((a, b) => (time(b.messageAt) < time(a.messageAt) ? b : a));
+      add("urgent_words", `Call now. The patient wrote about: ${words}`, first.messageAt);
+    }
+    if (!isOpenLead(c.status, c.workflowStage)) continue;
 
     // Messages: has the patient been answered?
     const { isContacted, waitingSince } = replyState(messagesByCase.get(c.caseId) ?? []);
@@ -223,7 +237,10 @@ export function needsActionItems(input: {
 
 /** The page's groups: the same items, sorted by what they need. */
 export const ACTION_LANES: ReadonlyArray<{ title: string; reasons: readonly ActionReason[] }> = [
-  { title: "Answer patients", reasons: ["patient_waiting", "new_lead_uncontacted"] },
+  {
+    title: "Answer patients",
+    reasons: ["urgent_words", "patient_waiting", "new_lead_uncontacted"],
+  },
   { title: "Hospitals to contact", reasons: ["reports_not_sent", "hospital_overdue"] },
   { title: "Ready to move on", reasons: ["hospital_replied"] },
   { title: "Nobody owns yet", reasons: ["no_coordinator"] },
@@ -252,6 +269,7 @@ export function todayProgress(
 }
 
 const ACTION_FOR_REASON: Record<ActionReason, LeadActionKind> = {
+  urgent_words: "reply",
   patient_waiting: "reply",
   new_lead_uncontacted: "reply",
   hospital_replied: "move",

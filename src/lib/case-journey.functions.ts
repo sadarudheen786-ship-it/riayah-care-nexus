@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { REPLY_STYLES } from "./reply-coach";
 import {
   CASE_DOCUMENTS,
   MAX_CASE_FILE_BYTES,
@@ -275,7 +276,14 @@ export const recordCaseFeedback = createServerFn({ method: "POST" })
 export const sendWhatsAppReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
-    z.object({ caseId: uuid, text: z.string().trim().min(1).max(4000) }).parse(input),
+    z
+      .object({
+        caseId: uuid,
+        text: z.string().trim().min(1).max(4000),
+        /** The Reply coach's suggestion the text began with. */
+        coach: z.object({ style: z.enum(REPLY_STYLES), text: z.string().max(4000) }).optional(),
+      })
+      .parse(input),
   )
   .handler(async ({ data, context }): Promise<Done> => {
     const { personId, person, staffId } = await (
@@ -289,6 +297,16 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
       staffId,
       text: data.text,
     });
+    if (data.coach) {
+      const { logCoachEvent } = await import("./reply-coach.server");
+      const isEdited = data.coach.text.trim() !== data.text;
+      await logCoachEvent(
+        await admin(),
+        data.caseId,
+        { event: "sent", style: data.coach.style, edited: isEdited },
+        staffId,
+      );
+    }
     return { message };
   });
 
