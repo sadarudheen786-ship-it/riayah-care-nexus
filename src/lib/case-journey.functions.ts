@@ -13,14 +13,12 @@ import {
   CASE_DOCUMENTS,
   MAX_CASE_FILE_BYTES,
   NEEDS_JOURNEY_MIGRATION,
-  replyWindowEnd,
   type CaseDocumentType,
   JOURNEYS_PER_CALL,
   type Journey,
 } from "./case-journey";
 import { isMissingSchemaError, sniffImageType } from "./hospital-profile";
 import { leadDisplayId } from "./phone-country";
-import { whatsappNumber } from "./quotation-link";
 
 type Done = { message: string };
 type Context = { supabase: unknown; userId: string };
@@ -283,66 +281,15 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
     const { personId, person, staffId } = await (
       await import("./case-journey.server")
     ).leadForStaff(context, data.caseId);
-    const db = await admin();
-    const [comms, others] = await Promise.all([
-      db
-        .from("communications")
-        .select("occurred_at, from_identifier")
-        .eq("case_id", data.caseId)
-        .eq("channel", "whatsapp")
-        .eq("direction", "incoming")
-        .is("deleted_at", null)
-        .order("occurred_at", { ascending: false })
-        .limit(1),
-      db
-        .from("lead_messages")
-        .select("received_at")
-        .eq("lead_id", data.caseId)
-        .eq("source", "whatsapp")
-        .eq("direction", "inbound")
-        .order("received_at", { ascending: false })
-        .limit(1),
-    ]);
-    if (comms.error) fail(comms.error);
-    if (others.error) fail(others.error);
-    const last = ((comms.data ?? []) as Row[])[0];
-    const incoming = [last?.occurred_at, ((others.data ?? []) as Row[])[0]?.received_at]
-      .filter((at): at is string => typeof at === "string")
-      .map((occurredAt) => ({ kind: "whatsapp", direction: "incoming", occurredAt }));
-    if (!replyWindowEnd(incoming)) {
-      throw new Error(
-        "The patient's last message is over 24 hours old, so WhatsApp does not allow a reply from here. Use Open WhatsApp.",
-      );
-    }
-    // The number the patient wrote from is the surest one.
-    const to =
-      whatsappNumber(text(last?.from_identifier), null) ??
-      whatsappNumber(text(person?.whatsapp_number), text(person?.primary_phone));
-    if (!to) throw new Error("This lead has no full WhatsApp number.");
-
-    const { sendWhatsAppText } = await import("./whatsapp/send.server");
-    const sent = await sendWhatsAppText(to, data.text);
-    if (!sent.ok) throw new Error(`Not sent: ${sent.message}`);
-    const { error } = await db.from("communications").insert({
-      case_id: data.caseId,
-      person_id: personId,
-      channel: "whatsapp",
-      direction: "outgoing",
-      body: data.text,
-      // As the phone's own replies are saved, so one message is never saved twice.
-      provider: "meta_whatsapp",
-      external_message_id: sent.messageId,
-      to_identifier: to,
-      created_by: staffId,
-      occurred_at: new Date().toISOString(),
+    const { sendPatientWhatsApp } = await import("./case-journey.server");
+    const message = await sendPatientWhatsApp(await admin(), {
+      caseId: data.caseId,
+      personId,
+      person,
+      staffId,
+      text: data.text,
     });
-    if (error) {
-      console.error("[whatsapp] a sent reply could not be saved.");
-      return {
-        message: "Sent, but it could not be saved in the conversation. Do not send it again.",
-      };
-    }
-    return { message: "Sent." };
+    return { message };
   });
 
 /* ---------- the next step of the leads in a list ---------- */

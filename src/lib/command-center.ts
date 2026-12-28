@@ -62,6 +62,7 @@ export type CcRequest = {
   status: string;
   sentAt: string;
   repliedAt: string | null;
+  reminderCount?: number;
 };
 export type CcReport = { caseId: string; createdAt: string };
 
@@ -96,6 +97,8 @@ export type ActionItem = {
   severity: number;
   workflowStage: string;
   whatsapp: string | null;
+  /** The hospital was reminded before. */
+  isReminded?: boolean;
 };
 
 /** Report sent to a hospital, plan not back yet. */
@@ -194,10 +197,11 @@ export function needsActionItems(input: {
       if (hours < HOSPITAL_OVERDUE_HOURS) continue;
       add(
         "hospital_overdue",
-        `${r.hospitalName} has not replied in ${Math.floor(hours / 24)} days`,
+        `${r.hospitalName} has not replied for ${c.leadId}`,
         r.sentAt,
         `hospital_overdue:${r.hospitalName}:${r.sentAt}`,
       );
+      items[items.length - 1].isReminded = (r.reminderCount ?? 0) > 0;
     }
 
     // Reports in, but nothing sent to a hospital yet.
@@ -258,7 +262,8 @@ const ACTION_FOR_REASON: Record<ActionReason, LeadActionKind> = {
 
 /** The one thing to do about an item: the button on the page and in the daily brief. */
 export function actionForItem(item: ActionItem): LeadAction {
-  return leadAction(ACTION_FOR_REASON[item.reason], item.workflowStage);
+  const action = leadAction(ACTION_FOR_REASON[item.reason], item.workflowStage);
+  return item.isReminded ? { ...action, label: "Remind again" } : action;
 }
 
 export type PipelineCount = { stage: string; label: string; count: number };
@@ -306,6 +311,9 @@ export function formatAge(hours: number): string {
 
 /** One line per action item: the same wording the Command Center page shows. */
 export function actionLine(item: ActionItem): string {
+  if (item.reason === "hospital_overdue") {
+    return `${item.text} (${item.name}), ${formatAge(item.ageHours)}`;
+  }
   const who = `${item.leadId} ${item.name}${item.condition ? ` (${item.condition})` : ""}`;
   return `${who}: ${item.text}, ${formatAge(item.ageHours)}`;
 }
@@ -455,9 +463,11 @@ function briefRow(entry: ActionEntry, appUrl: string): string {
   const line =
     entry.kind === "group"
       ? escapeHtml(entryLine(entry))
-      : `<strong>${escapeHtml(entry.item.leadId)} ${own(entry.item.name)}</strong>${
-          entry.item.condition ? ` (${own(entry.item.condition)})` : ""
-        }: ${escapeHtml(`${entry.item.text}, ${formatAge(entry.item.ageHours)}`)}`;
+      : entry.item.reason === "hospital_overdue"
+        ? `<strong>${own(entry.item.text)}</strong> (${own(entry.item.name)}), ${formatAge(entry.item.ageHours)}`
+        : `<strong>${escapeHtml(entry.item.leadId)} ${own(entry.item.name)}</strong>${
+            entry.item.condition ? ` (${own(entry.item.condition)})` : ""
+          }: ${escapeHtml(`${entry.item.text}, ${formatAge(entry.item.ageHours)}`)}`;
   return `<tr><td dir="ltr" align="left" style="padding:12px 0;border-bottom:1px solid #e5e7eb;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:20px;color:#1f2937">${line}
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:8px"><tr><td align="center" bgcolor="#0f766e" style="border-radius:8px;mso-padding-alt:12px 20px"><a href="${escapeHtml(appUrl + path)}" target="_blank" style="display:inline-block;padding:12px 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:20px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:8px">${escapeHtml(label)}</a></td></tr></table></td></tr>`;
 }

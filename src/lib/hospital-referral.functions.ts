@@ -223,7 +223,9 @@ export const remindHospitalNow = createServerFn({ method: "POST" })
     if (!row) throw new Error("Request not found.");
     await assertCanSeeCase(context, (row as { case_id: string }).case_id);
     const { sendHospitalReminder } = await import("./email/hospital-referral.server");
-    const ok = await sendHospitalReminder(supabaseAdmin, row as never);
+    const ok = await sendHospitalReminder(supabaseAdmin, row as never, {
+      staffId: await staffIdFor(context),
+    });
     if (!ok) throw new Error("The reminder could not be sent.");
     return { message: "Reminder sent." };
   });

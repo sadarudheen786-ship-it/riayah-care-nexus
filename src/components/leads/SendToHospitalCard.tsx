@@ -209,7 +209,7 @@ export function SendToHospitalCard({
                     disabled={remindMutation.isPending}
                     onClick={() => remindMutation.mutate(e.id)}
                   >
-                    Remind now
+                    {e.reminderCount > 0 ? "Remind again" : "Remind now"}
                   </Button>
                   <Button
                     size="sm"

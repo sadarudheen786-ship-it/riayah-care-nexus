@@ -223,9 +223,10 @@ export function buildHospitalReminderEmail(params: {
   leadId: string;
   senderName: string;
 }): BuiltEmail {
-  const subject = params.originalSubject.startsWith("Reminder:")
+  // "Re:" and the same subject keep the reminder in the conversation of the first email.
+  const subject = /^re:/i.test(params.originalSubject)
     ? params.originalSubject
-    : `Reminder: ${params.originalSubject}`;
+    : `Re: ${params.originalSubject}`;
   const text = [
     `Dear ${params.hospitalName} International Patient Desk,`,
     "",

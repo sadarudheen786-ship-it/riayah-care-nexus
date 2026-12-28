@@ -32,6 +32,7 @@ const LEAD_VIEWS = [
   "dashboard-overview",
   "lead-hospital-emails",
   "quotations",
+  "agent-items",
 ];
 
 /** Refreshes every view that shows leads after a change. */

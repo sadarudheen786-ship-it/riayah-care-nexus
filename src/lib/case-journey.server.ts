@@ -3,7 +3,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingSchemaError } from "./hospital-profile";
 import { canManageLeads } from "./auth-access";
-import { readPatientId, type Journey } from "./case-journey";
+import { readPatientId, replyWindowEnd, type Journey } from "./case-journey";
+import { whatsappNumber } from "./quotation-link";
 import type { HospitalReading } from "./quotation-reply.server";
 
 type Row = Record<string, unknown>;
@@ -55,6 +56,78 @@ export async function leadForStaff(context: { supabase: unknown; userId: string 
     person: one(row.persons),
     staffId: (staff.data as Row).id as string,
   };
+}
+
+/**
+ * Sends a text that a staff member wrote or approved, within 24 hours of the patient's
+ * last message, and saves it in the conversation. The only way out to a patient.
+ */
+export async function sendPatientWhatsApp(
+  admin: SupabaseClient,
+  params: {
+    caseId: string;
+    personId: string;
+    person: Row | null | undefined;
+    staffId: string;
+    text: string;
+  },
+): Promise<string> {
+  const [comms, others] = await Promise.all([
+    admin
+      .from("communications")
+      .select("occurred_at, from_identifier")
+      .eq("case_id", params.caseId)
+      .eq("channel", "whatsapp")
+      .eq("direction", "incoming")
+      .is("deleted_at", null)
+      .order("occurred_at", { ascending: false })
+      .limit(1),
+    admin
+      .from("lead_messages")
+      .select("received_at")
+      .eq("lead_id", params.caseId)
+      .eq("source", "whatsapp")
+      .eq("direction", "inbound")
+      .order("received_at", { ascending: false })
+      .limit(1),
+  ]);
+  if (comms.error || others.error) throw new Error("The messages could not be read. Try again.");
+  const last = ((comms.data ?? []) as Row[])[0];
+  const incoming = [last?.occurred_at, ((others.data ?? []) as Row[])[0]?.received_at]
+    .filter((at): at is string => typeof at === "string")
+    .map((occurredAt) => ({ kind: "whatsapp", direction: "incoming", occurredAt }));
+  if (!replyWindowEnd(incoming)) {
+    throw new Error(
+      "The patient's last message is over 24 hours old, so WhatsApp does not allow a reply from here. Use Open WhatsApp.",
+    );
+  }
+  // The number the patient wrote from is the surest one.
+  const to =
+    whatsappNumber(text(last?.from_identifier), null) ??
+    whatsappNumber(text(params.person?.whatsapp_number), text(params.person?.primary_phone));
+  if (!to) throw new Error("This lead has no full WhatsApp number.");
+
+  const { sendWhatsAppText } = await import("./whatsapp/send.server");
+  const sent = await sendWhatsAppText(to, params.text);
+  if (!sent.ok) throw new Error(`Not sent: ${sent.message}`);
+  const { error } = await admin.from("communications").insert({
+    case_id: params.caseId,
+    person_id: params.personId,
+    channel: "whatsapp",
+    direction: "outgoing",
+    body: params.text,
+    // As the phone's own replies are saved, so one message is never saved twice.
+    provider: "meta_whatsapp",
+    external_message_id: sent.messageId,
+    to_identifier: to,
+    created_by: params.staffId,
+    occurred_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.error("[whatsapp] a sent reply could not be saved.");
+    return "Sent, but it could not be saved in the conversation. Do not send it again.";
+  }
+  return "Sent.";
 }
 
 /** A table that may not be there yet counts as empty. */

@@ -39,6 +39,7 @@ import { Route as QTokenRouteImport } from './routes/q.$token'
 import { Route as QuotationsIndexRouteImport } from './routes/quotations.index'
 import { Route as QuotationsQuotationIdRouteImport } from './routes/quotations.$quotationId'
 import { Route as QuotationsPreviewRouteImport } from './routes/quotations.preview'
+import { Route as SettingsAgentsRouteImport } from './routes/settings_.agents'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
 import { Route as QuotationsPreviewMobileRouteImport } from './routes/quotations.preview_.mobile'
 import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
@@ -198,6 +199,11 @@ const QuotationsPreviewRoute = QuotationsPreviewRouteImport.update({
   path: '/quotations/preview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAgentsRoute = SettingsAgentsRouteImport.update({
+  id: '/settings_/agents',
+  path: '/settings/agents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiIntakeLeadRoute = ApiIntakeLeadRouteImport.update({
   id: '/api/intake/lead',
   path: '/api/intake/lead',
@@ -271,6 +277,7 @@ export interface FileRoutesByFullPath {
   '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
+  '/settings/agents': typeof SettingsAgentsRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
@@ -311,6 +318,7 @@ export interface FileRoutesByTo {
   '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
+  '/settings/agents': typeof SettingsAgentsRoute
   '/quotations': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
@@ -352,6 +360,7 @@ export interface FileRoutesById {
   '/q/$token': typeof QTokenRoute
   '/quotations/$quotationId': typeof QuotationsQuotationIdRoute
   '/quotations/preview': typeof QuotationsPreviewRoute
+  '/settings_/agents': typeof SettingsAgentsRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview_/mobile': typeof QuotationsPreviewMobileRoute
@@ -394,6 +403,7 @@ export interface FileRouteTypes {
     | '/q/$token'
     | '/quotations/$quotationId'
     | '/quotations/preview'
+    | '/settings/agents'
     | '/quotations/'
     | '/api/intake/lead'
     | '/quotations/preview/mobile'
@@ -434,6 +444,7 @@ export interface FileRouteTypes {
     | '/q/$token'
     | '/quotations/$quotationId'
     | '/quotations/preview'
+    | '/settings/agents'
     | '/quotations'
     | '/api/intake/lead'
     | '/quotations/preview/mobile'
@@ -474,6 +485,7 @@ export interface FileRouteTypes {
     | '/q/$token'
     | '/quotations/$quotationId'
     | '/quotations/preview'
+    | '/settings_/agents'
     | '/quotations/'
     | '/api/intake/lead'
     | '/quotations/preview_/mobile'
@@ -515,6 +527,7 @@ export interface RootRouteChildren {
   QTokenRoute: typeof QTokenRoute
   QuotationsQuotationIdRoute: typeof QuotationsQuotationIdRoute
   QuotationsPreviewRoute: typeof QuotationsPreviewRoute
+  SettingsAgentsRoute: typeof SettingsAgentsRoute
   QuotationsIndexRoute: typeof QuotationsIndexRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
   QuotationsPreviewMobileRoute: typeof QuotationsPreviewMobileRoute
@@ -738,6 +751,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof QuotationsPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/agents': {
+      id: '/settings_/agents'
+      path: '/settings/agents'
+      fullPath: '/settings/agents'
+      preLoaderRoute: typeof SettingsAgentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/intake/lead': {
       id: '/api/intake/lead'
       path: '/api/intake/lead'
@@ -827,6 +847,7 @@ const rootRouteChildren: RootRouteChildren = {
   QTokenRoute: QTokenRoute,
   QuotationsQuotationIdRoute: QuotationsQuotationIdRoute,
   QuotationsPreviewRoute: QuotationsPreviewRoute,
+  SettingsAgentsRoute: SettingsAgentsRoute,
   QuotationsIndexRoute: QuotationsIndexRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
   QuotationsPreviewMobileRoute: QuotationsPreviewMobileRoute,

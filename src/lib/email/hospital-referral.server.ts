@@ -1,7 +1,7 @@
 /**
  * Sends a lead's case to hospital international desks by email and chases
- * them: one polite reminder once a request has had no reply for
- * HOSPITAL_REMINDER_HOURS (default 24). Server-only; callers check access
+ * them: the Hospital chaser sends one polite reminder once a request has had no
+ * reply for HOSPITAL_REMINDER_HOURS (default 24), never at night. Server-only; callers check access
  * before using the service-role client passed in.
  */
 
@@ -28,6 +28,9 @@ import {
   type EmailAttachment,
 } from "@/lib/email/resend.server";
 import { requestThreadToken } from "@/lib/email/inbound";
+import { AGENT_ACTION } from "@/lib/agent-timeline";
+import { hasHospitalReply, isReminderDue } from "@/lib/agents";
+import { replyRequestId } from "@/lib/case-workspace";
 import { resolveOpinionEmails } from "@/lib/hospital-contacts.server";
 
 type Admin = SupabaseClient<Database>;
@@ -261,8 +264,13 @@ export async function sendHospitalOpinionRequests(
   return { sent, failed };
 }
 
-/** Sends one reminder for a request (used by the cron and the "Remind now" button). */
-export async function sendHospitalReminder(admin: Admin, row: HospitalEmailRow): Promise<boolean> {
+/** Sends one reminder for a request: the Hospital chaser, or staff when `staffId` is given. */
+export async function sendHospitalReminder(
+  admin: Admin,
+  row: HospitalEmailRow,
+  by: { staffId: string | null } | "hospital_chaser",
+): Promise<boolean> {
+  const staffId = by === "hospital_chaser" ? null : by.staffId;
   const { data: caseRow } = await admin
     .from("cases")
     .select("id, case_number, person_id")
@@ -322,37 +330,84 @@ export async function sendHospitalReminder(admin: Admin, row: HospitalEmailRow):
     provider: "resend",
     external_message_id: result.id,
     occurred_at: new Date().toISOString(),
+    created_by: staffId,
+  });
+  await admin.from("ai_intake_audit").insert({
+    case_id: caseRow.id,
+    person_id: caseRow.person_id,
+    action: AGENT_ACTION,
+    human_change: {
+      event: "reminded",
+      hospital: row.hospital_name,
+      ...(by === "hospital_chaser" ? { agent: by } : {}),
+    },
+    changed_by: staffId,
   });
   return true;
 }
 
+/** Reminders per cron run, so that one run stays small. */
+const REMINDERS_PER_RUN = 10;
+
 /**
- * Cron: one reminder per unanswered request older than the reminder window,
- * skipping leads that have already moved past waiting for the hospital.
+ * The Hospital chaser (cron): one reminder per unanswered request, skipping leads that
+ * have already moved past waiting for the hospital and requests with a reply in the CRM.
  */
-export async function runHospitalReminders(admin: Admin): Promise<{ reminded: number }> {
-  const before = new Date(Date.now() - reminderHours() * 3600_000).toISOString();
-  const { data } = await untypedDb(admin)
+export async function runHospitalChaser(
+  admin: Admin,
+  now = new Date(),
+): Promise<{ reminded: number }> {
+  const db = untypedDb(admin);
+  const hours = reminderHours();
+  const isDue = (row: HospitalEmailRow) =>
+    isReminderDue({ sentAt: row.sent_at, reminderCount: row.reminder_count }, now, hours);
+  const { data, error } = await db
     .from("hospital_case_emails")
     .select("*, cases ( workflow_stage, status )")
     .eq("status", "sent")
     .eq("reminder_count", 0)
-    .lt("sent_at", before)
-    .limit(10);
+    .lt("sent_at", new Date(now.getTime() - hours * 3600_000).toISOString())
+    .order("sent_at", { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  const due = (
+    (data ?? []) as Array<
+      HospitalEmailRow & { cases: { workflow_stage: string; status: string } | null }
+    >
+  ).filter(
+    (row) =>
+      isDue(row) &&
+      stageIndex(row.cases?.workflow_stage) <= stageIndex("hospital_opinion_requested") &&
+      row.cases?.status !== "lost" &&
+      row.cases?.status !== "cancelled",
+  );
+  if (!due.length) return { reminded: 0 };
+
+  // Before migration 0020 there is no switch: the reminders then work as they always did.
+  const { isAgentOn } = await import("@/lib/agents.server");
+  if (!(await isAgentOn(db, "hospital_chaser", true))) return { reminded: 0 };
+
+  const { data: replyRows, error: replyError } = await db
+    .from("communications")
+    .select("case_id, occurred_at, provider_payload")
+    .eq("provider", "resend_inbound")
+    .is("deleted_at", null)
+    .in("case_id", [...new Set(due.map((row) => row.case_id))])
+    .limit(1000);
+  if (replyError) throw replyError;
+  const replies = (
+    (replyRows ?? []) as Array<{ case_id: string; occurred_at: string; provider_payload: unknown }>
+  ).map((r) => ({
+    caseId: r.case_id,
+    occurredAt: r.occurred_at,
+    requestId: replyRequestId(r.provider_payload),
+  }));
   let reminded = 0;
-  for (const raw of (data ?? []) as Array<
-    HospitalEmailRow & {
-      cases: { workflow_stage: string; status: string } | null;
-    }
-  >) {
-    const stage = raw.cases?.workflow_stage ?? null;
-    const status = raw.cases?.status ?? null;
-    const stillWaiting =
-      stageIndex(stage) <= stageIndex("hospital_opinion_requested") &&
-      status !== "lost" &&
-      status !== "cancelled";
-    if (!stillWaiting) continue;
-    if (await sendHospitalReminder(admin, raw)) reminded += 1;
+  for (const row of due) {
+    if (reminded >= REMINDERS_PER_RUN) break;
+    const own = replies.filter((r) => r.caseId === row.case_id);
+    if (hasHospitalReply({ id: row.id, sentAt: row.sent_at }, own)) continue;
+    if (await sendHospitalReminder(admin, row, "hospital_chaser")) reminded += 1;
   }
   return { reminded };
 }

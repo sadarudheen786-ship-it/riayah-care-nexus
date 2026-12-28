@@ -7,6 +7,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { AGENT_ACTION } from "@/lib/agent-timeline";
 import { tidyPatientName } from "@/lib/email/hospital-email";
 import { isMissingSchemaError } from "@/lib/hospital-profile";
 import { leadDisplayId } from "@/lib/phone-country";
@@ -142,7 +143,9 @@ export async function loadCommandCenter(
       (async () => {
         const { data, error: e } = await requestsDb
           .from("hospital_case_emails")
-          .select("id, case_id, hospital_name, to_email, status, sent_at, replied_at")
+          .select(
+            "id, case_id, hospital_name, to_email, status, sent_at, replied_at, reminder_count",
+          )
           .order("sent_at", { ascending: false })
           .limit(2000);
         if (e) throw e;
@@ -164,7 +167,13 @@ export async function loadCommandCenter(
         const { data, error: e } = await db
           .from("ai_intake_audit")
           .select("case_id")
-          .in("action", ["stage_change", "marked_lost", "reopened", "coordinator_assigned"])
+          .in("action", [
+            "stage_change",
+            "marked_lost",
+            "reopened",
+            "coordinator_assigned",
+            AGENT_ACTION,
+          ])
           .not("changed_by", "is", null)
           .gte("created_at", todayRange.start)
           .limit(1000);
@@ -194,6 +203,7 @@ export async function loadCommandCenter(
     status: r.status as string,
     sentAt: r.sent_at as string,
     repliedAt: str(r.replied_at),
+    reminderCount: Number(r.reminder_count ?? 0),
   }));
   const actions = needsActionItems({
     now,

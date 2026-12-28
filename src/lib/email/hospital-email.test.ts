@@ -129,14 +129,14 @@ describe("hospital opinion email", () => {
     assert.equal(ageFromBirthDate("not a date"), null);
   });
 
-  it("prefixes reminders once", () => {
+  it("keeps reminders in the same email thread", () => {
     const first = buildHospitalReminderEmail({
       originalSubject: "Medical opinion request – RC-1",
       hospitalName: "X",
       leadId: "RC-1",
       senderName: "S",
     });
-    assert.equal(first.subject, "Reminder: Medical opinion request – RC-1");
+    assert.equal(first.subject, "Re: Medical opinion request – RC-1");
     const again = buildHospitalReminderEmail({
       originalSubject: first.subject,
       hospitalName: "X",

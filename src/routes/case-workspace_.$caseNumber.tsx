@@ -20,6 +20,7 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
 import { CountryFlag } from "@/components/common/CountryFlag";
 import { ON_HERO } from "@/components/common/on-hero";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -271,6 +272,7 @@ function CaseWorkspacePage() {
           )}
         >
           <div className="min-w-0 space-y-4 print:hidden">
+            <DraftsToApprove caseId={ws.caseId} />
             <CurrentStepCard
               ws={ws}
               actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}

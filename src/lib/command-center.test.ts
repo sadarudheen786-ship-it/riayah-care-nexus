@@ -121,7 +121,7 @@ describe("needs action now", () => {
       "waiting since the first unanswered message",
     );
     assert.equal(waiting.ageHours, 24);
-    assert.equal(items[4].text, "Sample Clinic has not replied in 4 days");
+    assert.equal(items[4].text, "Sample Clinic has not replied for RC-00000001");
     assert.ok(!items.some((i) => i.caseId === "lost"));
   });
 
@@ -373,6 +373,13 @@ describe("the brief's buttons", () => {
       ["Open the Command Center", "https://example.test/command-center"],
     ]);
     assert.ok(!/token|key=/i.test(brief.html));
+  });
+
+  it("names the hospital and the lead when a hospital is late", () => {
+    const { text } = renderDailyBrief(input(actions), null);
+    assert.match(text, /Example Hospital has not replied for RC-20000002 \(Sample One\), 9d/);
+    const late = actions.find((a) => a.reason === "hospital_overdue")!;
+    assert.equal(actionForItem({ ...late, isReminded: true }).label, "Remind again");
   });
 
   it("keeps an Arabic name in its own direction, escaped", () => {

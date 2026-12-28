@@ -41,14 +41,16 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 /**
  * The cron jobs (only the in-process cron request carries the one-time token):
- * read one new hospital reply or retry one pending AI reading, send due hospital reminders, and once a day
- * after 08:00 India time send the daily brief.
+ * read one new hospital reply or retry one pending AI reading, let the Hospital chaser
+ * send due reminders, once a day after 08:00 India time send the daily brief, and let
+ * the Follow-up agent prepare drafts for staff.
  */
 async function runInternalJob(): Promise<Response> {
   let hospitalReply = "idle";
   let ai: unknown = null;
   let reminders: unknown = null;
   let dailyBrief: unknown = null;
+  let followUps: unknown = null;
   let ok = true;
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
@@ -71,12 +73,12 @@ async function runInternalJob(): Promise<Response> {
     const { emailSendingConfigured } = await import("./lib/email/resend.server");
     if (emailSendingConfigured()) {
       const { supabaseAdmin } = await import("./integrations/supabase/client.server");
-      const { runHospitalReminders } = await import("./lib/email/hospital-referral.server");
-      reminders = await runHospitalReminders(supabaseAdmin);
+      const { runHospitalChaser } = await import("./lib/email/hospital-referral.server");
+      reminders = await runHospitalChaser(supabaseAdmin);
     }
   } catch {
     ok = false;
-    console.error("[cron] the hospital reminder job failed.");
+    console.error("[cron] the Hospital chaser failed.");
   }
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
@@ -88,8 +90,19 @@ async function runInternalJob(): Promise<Response> {
     ok = false;
     console.error("[cron] the daily brief job failed.");
   }
+  // Not in the run that sends the brief: each run has to stay within the Workers limits.
+  if (dailyBrief === "skipped") {
+    try {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { runFollowUpAgent } = await import("./lib/agents.server");
+      followUps = await runFollowUpAgent(supabaseAdmin as never);
+    } catch {
+      ok = false;
+      console.error("[cron] the Follow-up agent failed.");
+    }
+  }
   return Response.json(
-    { ok, hospitalReply, ai, reminders, dailyBrief },
+    { ok, hospitalReply, ai, reminders, dailyBrief, followUps },
     { status: ok ? 200 : 500 },
   );
 }

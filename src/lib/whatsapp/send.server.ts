@@ -1,7 +1,8 @@
 /**
  * Sends a plain WhatsApp text message with the Cloud API
  * (`POST /{WHATSAPP_PHONE_NUMBER_ID}/messages`, bearer WHATSAPP_ACCESS_TOKEN).
- * Server-only. Used for the fixed automatic replies only; never for AI output.
+ * Server-only. Used for the fixed automatic replies and for what a staff member wrote
+ * or approved; never for AI output that nobody approved.
  */
 
 import { META_GRAPH_URL, graphErrorMessage } from "@/lib/meta-graph";

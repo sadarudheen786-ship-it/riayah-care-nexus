@@ -4,6 +4,7 @@
  * rows read on the timeline. Client-safe: the page and the server share them.
  */
 
+import { AGENT_ACTION, agentEventText } from "./agent-timeline";
 import { documentLabel, travelItemLabel } from "./case-journey";
 import { stripQuotedReply } from "./email/inbound";
 import {
@@ -322,6 +323,8 @@ export function auditEventText(
   title: string;
   detail: string | null;
   byAi: boolean;
+  /** Which agent did it. */
+  agent?: string | null;
 } {
   const change = (row.human_change ?? {}) as Record<string, unknown>;
   const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -420,6 +423,10 @@ export function auditEventText(
         detail: null,
         byAi: false,
       };
+    case AGENT_ACTION: {
+      const { by: agent, ...text } = agentEventText(change, by);
+      return text.byAi ? { ...text, agent } : text;
+    }
     case "marked_lost":
       return {
         title: `Marked lost: ${str(change.reason_label) ?? lostReasonLabel(str(change.reason))}`,
@@ -542,7 +549,7 @@ export function buildTimelineEvents(params: {
       at: row.created_at,
       title: text.title,
       detail: text.detail,
-      by: text.byAi ? "AI" : staff,
+      by: text.byAi ? (text.agent ?? "AI") : staff,
       byAi: text.byAi,
       caseId: row.case_id ?? null,
     });

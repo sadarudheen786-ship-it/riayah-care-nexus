@@ -95,8 +95,8 @@ describe("the journey in the database", () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
     for (const sql of files) await db.exec(sql.replaceAll("--> statement-breakpoint", ""));
-    // It must be safe to run twice.
-    await db.exec(files.at(-1)!);
+    // The newest ones must be safe to run twice.
+    for (const sql of files.slice(-2)) await db.exec(sql);
     await db.exec(`
       INSERT INTO auth.users (id) VALUES ('${ADMIN}'), ('${STAFF}'), ('${VIEWER}');
       INSERT INTO user_roles (user_id, role) VALUES
@@ -424,5 +424,47 @@ describe("the journey in the database", () => {
     assert.equal(journey.next, "reports_requested");
     assert.deepEqual(journey.missing, ["a message sent to the patient"]);
     await assert.rejects(as("viewer", "SELECT get_case_journey($1)", [caseId]), /Staff only/);
+  });
+
+  it("lets staff see agent drafts and only admins see switches and answers (0020)", async () => {
+    const draft = [caseId, `made-up:${caseId}`];
+    const add = `INSERT INTO agent_drafts (agent, case_id, kind, reason, text_ar, text_en, round_at, step_day, dedupe_key)
+      VALUES ('follow_up', $1, 'message', 'made-up', 'نص', 'text', now(), 1, $2) RETURNING id`;
+    await assert.rejects(as("staff", add, draft), /permission denied/);
+    await assert.rejects(as("admin", add, draft), /permission denied/);
+    await as("server", add, draft);
+    await assert.rejects(as("server", add, draft), /duplicate key/);
+    const seen = (who: Who) =>
+      as(who, "SELECT id FROM agent_drafts WHERE case_id = $1", [caseId]).then((r) => r.length);
+    assert.deepEqual([await seen("staff"), await seen("admin"), await seen("viewer")], [1, 1, 0]);
+    await assert.rejects(
+      as("staff", "UPDATE agent_drafts SET status = 'sent'"),
+      /permission denied/,
+    );
+    // A stage never moves because of a draft.
+    assert.equal(await stage(), "lead_captured");
+
+    assert.equal((await as("staff", "SELECT * FROM agent_settings")).length, 0);
+    assert.equal((await as("staff", "SELECT * FROM faq_answers")).length, 0);
+    assert.equal(
+      (await as("staff", "UPDATE agent_settings SET is_on = false RETURNING agent")).length,
+      0,
+    );
+    await assert.rejects(
+      as(
+        "staff",
+        "INSERT INTO faq_answers (question_en, question_ar, answer_en, answer_ar) VALUES ('a','a','a','a')",
+      ),
+      /row-level security/,
+    );
+    assert.equal((await as("admin", "SELECT * FROM agent_settings")).length, 2);
+    // Run twice, seeded once, and nothing counts as checked yet.
+    const answers = await as("admin", "SELECT is_checked FROM faq_answers");
+    assert.equal(answers.length, 7);
+    assert.ok(answers.every((a) => a.is_checked === false));
+    await assert.rejects(
+      as("admin", "UPDATE agent_settings SET follow_up_days = '{0,3}'"),
+      /check constraint/,
+    );
   });
 });
