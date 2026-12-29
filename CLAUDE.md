@@ -28,8 +28,9 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
   secrets himself.
 - **AI:** never diagnoses, never states or changes prices beyond the quotation, never promises
   outcomes. Never send passport or ID numbers to the AI.
-- **Messages to patients:** everything waits for a person's approval, except the fixed first
-  reply texts.
+- **Messages to patients:** everything waits for a person's approval, except these fixed texts
+  (never AI text): the first reply, the answers when a patient picks a call time, and the
+  reminder 1 hour before a call or doctor video call.
 - **Language:** Arabic for patients in Gulf dialect, with the English meaning shown to staff.
 - **After each task:** run all tests, deploy, and report in plain words: what changed, URLs to
   check, any migration file name, and how to test with a made-up patient.
