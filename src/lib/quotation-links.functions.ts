@@ -86,6 +86,8 @@ export const createQuotationLink = createServerFn({ method: "POST" })
     if (!quotation.data) throw new Error("Quotation not found.");
     const draft = quotationDraftSchema.parse((quotation.data as Row).document);
     if (missingItems(draft).length) throw new Error("Fill in the missing things first.");
+    const { requireCheckedQuotation } = await import("./quotation-check.server");
+    await requireCheckedQuotation(db, data.id);
 
     const { data: created, error } = await db
       .from("patient_quotation_links")

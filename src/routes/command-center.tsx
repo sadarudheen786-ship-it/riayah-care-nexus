@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
+import { PulsesList } from "@/components/agents/PulseCard";
 import { TrustPacksList } from "@/components/agents/TrustPackCard";
 import { DoctorCallsList } from "@/components/calls/DoctorCallCard";
 import { FirstReplyCard } from "@/components/agents/FirstReplyCard";
@@ -204,6 +205,7 @@ function CommandCenterPage() {
         <>
           <DraftsToApprove />
           <TrustPacksList />
+          <PulsesList />
           <CallsList />
           <DoctorCallsList />
           <div className="grid items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-4">

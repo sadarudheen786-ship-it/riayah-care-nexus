@@ -1,6 +1,6 @@
 /**
- * The rules of migrations 0022 (ads, insights, calls) and 0023 (first reply, doctor calls,
- * trust packs) in the database, tested on a small
+ * The rules of migrations 0022 (ads, insights, calls), 0023 (first reply, doctor calls,
+ * trust packs) and 0024 (consent, quotation checks, ratings, services) in the database, tested on a small
  * local database with every real migration applied. Made-up data only.
  */
 import assert from "node:assert/strict";
@@ -66,7 +66,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 and 0023", () => {
+describe("migrations 0022 to 0024", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -84,6 +84,9 @@ describe("migrations 0022 and 0023", () => {
       INSERT INTO lead_intake_events (id, channel, provider, external_event_id, case_id, raw_payload)
         VALUES ('${uid(41)}', 'whatsapp', 'meta_whatsapp', 'made-up', '${uid(40)}',
         '{"referral":{"source_type":"ad","source_id":"ad-9","headline":"Knee","ctwa_clid":"c"}}');
+      INSERT INTO cases (id, person_id) VALUES ('${uid(42)}', '${uid(30)}');
+      INSERT INTO hospital_case_emails (case_id, hospital_name, to_email, subject)
+        VALUES ('${uid(42)}', 'H', 'h@example.com', 's');
       INSERT INTO lead_attribution (channel, case_id, intake_event_id) VALUES ('whatsapp', '${uid(40)}', '${uid(41)}');`);
     // An earlier lead is there before the migration, which has to be safe to run twice.
     for (const file of files.slice(from)) {
@@ -215,5 +218,151 @@ describe("migrations 0022 and 0023", () => {
       /hospitals_extra_photos_check/,
     );
     await as("server", `INSERT INTO app_settings (key, value) VALUES ('first_reply', '{}')`);
+  });
+
+  /** Puts a lead at a stage the way the owner of the database can. */
+  const putAt = (caseId: string, stage: string) =>
+    db.query("UPDATE cases SET workflow_stage = $2, stage_changed_at = now() WHERE id = $1", [
+      caseId,
+      stage,
+    ]);
+  const said = async (caseId: string, direction: string, body: string) =>
+    (
+      await as(
+        "server",
+        `INSERT INTO communications (case_id, channel, direction, body, provider)
+         VALUES ($1, 'whatsapp', $2::comm_direction, $3, 'meta_whatsapp') RETURNING id`,
+        [caseId, direction, body],
+      )
+    )[0].id as string;
+  const consents = (caseId: string) =>
+    as("staff", "SELECT * FROM report_consents WHERE case_id = $1", [caseId]);
+
+  it("lets leads go on that were with a hospital before the consent rule", async () => {
+    const [old] = await consents(uid(42));
+    assert.equal(old.already_sent, true);
+    assert.equal(old.given_at, null);
+    assert.equal((await consents(uid(40))).length, 0);
+    await putAt(uid(42), "reports_received");
+    await as("staff", "SELECT move_case_stage($1, 'medical_review')", [uid(42)]);
+  });
+
+  it("keeps the patient's yes with the message as proof, once", async () => {
+    const caseId = await newCase();
+    const yes = () => said(caseId, "incoming", "نعم");
+    const reply = async (id: string) =>
+      (await as("server", "SELECT record_consent_reply($1, $2, 'نعم') AS ok", [caseId, id]))[0].ok;
+    // Nobody asked yet.
+    assert.equal(await reply(await yes()), false);
+    await as("server", "SELECT record_consent_asked($1, 'Do you agree?')", [caseId]);
+    const message = await yes();
+    assert.equal(await reply(message), true);
+    assert.equal(await reply(await yes()), false);
+    const [row] = await consents(caseId);
+    assert.equal(row.communication_id, message);
+    assert.equal(row.method, "whatsapp");
+    assert.equal(row.recorded_by, null);
+    await assert.rejects(
+      as("staff", "SELECT record_phone_consent($1, 'again')", [caseId]),
+      /there already/,
+    );
+    const log = await db.query<Row>(
+      "SELECT human_change ->> 'event' AS event FROM ai_intake_audit WHERE case_id = $1 AND action = 'consent_event' ORDER BY created_at",
+      [caseId],
+    );
+    assert.deepEqual(
+      log.rows.map((r) => r.event),
+      ["asked", "given"],
+    );
+  });
+
+  it("lets staff write down a consent with a note, and only admins remove it", async () => {
+    const caseId = await newCase();
+    const phone = (who: Who, note: string) =>
+      as(who, "SELECT record_phone_consent($1, $2)", [caseId, note]);
+    await assert.rejects(phone("staff", "  "), /short note/);
+    await assert.rejects(phone("viewer", "Agreed"), /role cannot/);
+    await phone("staff", "Agreed at 10:00");
+    const remove = (who: Who) =>
+      as(who, "SELECT remove_report_consent($1, 'Taken back')", [caseId]);
+    await assert.rejects(remove("staff"), /Only an admin/);
+    await remove("admin");
+    assert.equal((await consents(caseId))[0].given_at, null);
+    for (const sql of [
+      "UPDATE report_consents SET given_at = now()",
+      "SELECT record_consent_reply(gen_random_uuid(), gen_random_uuid(), 'yes')",
+      "SELECT * FROM proven_services('{}')",
+      "DELETE FROM satisfaction_pulses",
+      "INSERT INTO service_ticks (case_id, service, note) VALUES (gen_random_uuid(), 'visa', 'x')",
+      "DELETE FROM quotation_exceptions",
+    ]) {
+      await assert.rejects(as("admin", sql), /permission denied/, sql);
+    }
+    assert.equal((await as("viewer", "SELECT * FROM report_consents")).length, 0);
+  });
+
+  it("drafts a question for a rating at each moment, and keeps only the newest draft", async () => {
+    const caseId = await newCase();
+    const pulses = async () =>
+      (
+        await as(
+          "staff",
+          "SELECT moment, status FROM satisfaction_pulses WHERE case_id = $1 ORDER BY created_at, moment",
+          [caseId],
+        )
+      ).map((p) => `${p.moment}:${p.status}`);
+    for (const stage of ["arrival", "op_consultation", "admission"]) await putAt(caseId, stage);
+    assert.deepEqual(await pulses(), ["arrival:skipped", "consultation:draft"]);
+    // Back and forward again makes no second one.
+    for (const stage of ["arrival", "op_consultation", "surgery"]) await putAt(caseId, stage);
+    assert.deepEqual(await pulses(), [
+      "arrival:skipped",
+      "consultation:skipped",
+      "treatment:draft",
+    ]);
+  });
+
+  it("does not take the question for a rating as the follow-up message", async () => {
+    const caseId = await newCase();
+    await db.query(
+      "INSERT INTO ai_intake_audit (case_id, action, human_change) VALUES ($1, 'stage_change', $2)",
+      [caseId, { to: "discharge" }],
+    );
+    await putAt(caseId, "discharge");
+    const stage = async () =>
+      (await db.query<Row>("SELECT workflow_stage FROM cases WHERE id = $1", [caseId])).rows[0]
+        .workflow_stage;
+    const proven = async () =>
+      (await as("server", "SELECT service FROM proven_services(ARRAY[$1]::uuid[])", [caseId])).map(
+        (r) => r.service,
+      );
+    await as("server", "UPDATE satisfaction_pulses SET text_ar = 'من ١ إلى ٥' WHERE case_id = $1", [
+      caseId,
+    ]);
+    await said(caseId, "outgoing", "من ١ إلى ٥");
+    assert.equal(await stage(), "discharge");
+    assert.deepEqual(await proven(), []);
+    await said(caseId, "outgoing", "How is the recovery?");
+    assert.equal(await stage(), "follow_up");
+    assert.deepEqual(await proven(), ["followUp"]);
+  });
+
+  it("ticks a service with a note, and logs it", async () => {
+    const caseId = await newCase();
+    const tick = (service: string, isDone: boolean, note: string | null) =>
+      as("staff", "SELECT set_case_service($1, $2, $3, $4)", [caseId, service, isDone, note]);
+    await assert.rejects(tick("translator", true, ""), /short note/);
+    await assert.rejects(tick("massage", true, "x"), /check/);
+    await tick("translator", true, "Came along on Monday");
+    await tick("translator", false, null);
+    assert.equal(
+      (await as("staff", "SELECT * FROM service_ticks WHERE case_id = $1", [caseId])).length,
+      0,
+    );
+    const { rows } = await db.query(
+      "SELECT 1 FROM ai_intake_audit WHERE case_id = $1 AND action = 'service_event'",
+      [caseId],
+    );
+    assert.equal(rows.length, 2);
   });
 });

@@ -19,7 +19,7 @@ import { WHATSAPP_REPLIES } from "./whatsapp-replies";
 // Monday to Friday, 10:00 to 18:00 India time.
 const day = { from: "10:00", to: "18:00" };
 const calls: CallSettings = { hours: [day, day, day, day, day, null, null], minutes: 15 };
-const settings = { isOn: true, texts: SUGGESTED_TEXTS };
+const settings = { isOn: true, texts: SUGGESTED_TEXTS, consent: null };
 const OPEN = new Date("2026-12-28T06:00:00Z"); // Monday 11:30 in India
 const NIGHT = new Date("2026-12-28T16:00:00Z"); // Monday 21:30
 const base = {
@@ -68,6 +68,7 @@ describe("the first reply", () => {
     assert.deepEqual(composeReply({ ...base, calls: null }), {
       text: SUGGESTED_TEXTS.welcome.ar,
       buttons: [],
+      consentText: null,
     });
     assert.equal(composeReply({ ...base, settings: null }).text, WHATSAPP_REPLIES.welcome.ar);
     assert.equal(readFirstReply({ isOn: true }), null);

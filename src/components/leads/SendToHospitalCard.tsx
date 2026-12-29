@@ -1,12 +1,15 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Mail } from "lucide-react";
+import { Loader2, Lock, Mail } from "lucide-react";
 import { toast } from "sonner";
+import { ConsentBox } from "@/components/leads/Consent";
+import { useConsent } from "@/components/leads/use-consent";
 import { useRefreshLeadViews } from "@/components/leads/lead-action-hooks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { mayShareReports } from "@/lib/consent";
 import {
   listHospitalContacts,
   listLeadHospitalEmails,
@@ -58,6 +61,9 @@ export function SendToHospitalCard({
     queryFn: () => fetchEmails({ data: { caseId } }),
   });
   const refresh = () => void refreshViews();
+  const consent = useConsent(caseId);
+  // Null: before migration 0024 there is nothing to check. The server decides again.
+  const isLocked = consent.data !== null && !(consent.data && mayShareReports(consent.data));
 
   const sendMutation = useMutation({
     mutationFn: () =>
@@ -109,6 +115,13 @@ export function SendToHospitalCard({
         )}
       </div>
 
+      {consent.data ? <ConsentBox caseId={caseId} consent={consent.data} /> : null}
+      {consent.isError ? (
+        <p className="text-sm text-destructive">
+          The patient&apos;s consent could not be checked. Reload the page.
+        </p>
+      ) : null}
+
       {open && (
         <div className="space-y-3 rounded-md border border-border p-3">
           <p className="text-xs text-muted-foreground">
@@ -153,11 +166,13 @@ export function SendToHospitalCard({
           <div className="flex gap-2">
             <Button
               size="sm"
-              disabled={chosen.length === 0 || sendMutation.isPending}
+              disabled={chosen.length === 0 || isLocked || sendMutation.isPending}
               onClick={() => sendMutation.mutate()}
             >
               {sendMutation.isPending ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : isLocked ? (
+                <Lock className="mr-2 h-4 w-4" />
               ) : (
                 <Mail className="mr-2 h-4 w-4" />
               )}

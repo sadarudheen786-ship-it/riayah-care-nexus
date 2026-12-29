@@ -26,6 +26,7 @@ import { ConfirmMessage } from "./ConfirmMessage";
 import { FeedbackForm } from "./FeedbackForm";
 import { HospitalIdForm } from "./HospitalIds";
 import { QuotationStatus } from "./QuotationTab";
+import { NotDelivered } from "./ServicesCard";
 import { TravelChecklist } from "./TravelChecklist";
 import { UploadButton } from "./UploadProof";
 
@@ -73,7 +74,8 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
   // With the proof there, moving on is the thing to do; otherwise it says what is missing.
   const isReady = ws.journey !== null && next !== null && missing.length === 0;
   const moveBox = next ? (
-    <ActionTarget actions={["move"]}>
+    <ActionTarget actions={["move"]} className="space-y-3">
+      {next === "closed" ? <NotDelivered caseId={ws.caseId} stage={ws.workflowStage} /> : null}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted px-4 py-3">
         <div className="min-w-0 flex-1 basis-60 text-sm" role="status">
           {missing.length ? (

@@ -7,13 +7,16 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { missingItems, REVIEW_GAP, toQuotation, type QuotationDraft } from "@/lib/quotation-draft";
+import type { QuotationFix } from "@/lib/quotation-check";
 import { applyReplies } from "@/lib/quotation-reply";
 import { getQuotation, saveQuotation, type StoredQuotation } from "@/lib/quotations.functions";
+import { QuotationCheckList } from "./QuotationCheck";
 import { QuotationForm } from "./QuotationForm";
 import { printQuotation } from "./quotation-fonts";
 import { QuotationFrame } from "./QuotationFrame";
-import { ReplyFill } from "./ReplyFill";
+import { REPLY_FILL_ID, ReplyFill } from "./ReplyFill";
 import { SendPdf } from "./SendPdf";
+import { useQuotationCheck } from "./use-quotation-check";
 import { useOtherLanguage } from "./use-other-language";
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -125,7 +128,30 @@ function QuotationForms({
       <Save className="mr-1 h-4 w-4" /> {mutation.isPending ? "Saving…" : "Save"}
     </Button>
   );
-  const canPrint = !gaps.length && !isChanged;
+  const { check, reason: checkReason } = useQuotationCheck(
+    stored.id,
+    saved.updatedAt,
+    isSavedComplete,
+  );
+  const canPrint = !gaps.length && !isChanged && !checkReason;
+  const fix = (how: QuotationFix) => {
+    if (how.kind === "rate") {
+      const { usdPerUnit, asOf } = how;
+      setDraft((old) => ({ ...old, exchangeRate: { usdPerUnit, asOf } }));
+      toast.info("Today's rate is filled in. Press Save.");
+      return;
+    }
+    setIsPreview(false);
+    // After the form is on the page again.
+    setTimeout(() => {
+      const target = document.getElementById(how.kind === "reply" ? REPLY_FILL_ID : how.anchor);
+      if (!target) return;
+      const folded = target.closest("details");
+      if (folded) folded.open = true;
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+      target.querySelector<HTMLElement>("input, textarea, button")?.focus({ preventScroll: true });
+    }, 50);
+  };
 
   return (
     <div className="space-y-6">
@@ -189,7 +215,15 @@ function QuotationForms({
           }}
           onChecked={() => mutation.mutate({ ...draft, review: { needed: false, notes: [] } })}
         />
+        <QuotationCheckList
+          quotationId={stored.id}
+          version={saved.updatedAt}
+          check={isSavedComplete ? check : undefined}
+          isChanged={isChanged}
+          onFix={fix}
+        />
         <SendPdf
+          checkReason={checkReason}
           makeNow={makeNow}
           quotationId={stored.id}
           number={stored.number}

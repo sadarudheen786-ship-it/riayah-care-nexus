@@ -44,6 +44,8 @@ export const createQuotationPdf = createServerFn({ method: "POST" })
     if (!found) throw new Error("Quotation not found.");
     const draft = quotationDraftSchema.parse((found as Row).document);
     if (missingItems(draft).length) throw new Error("Fill in the missing things first.");
+    const { requireCheckedQuotation } = await import("./quotation-check.server");
+    await requireCheckedQuotation(db, data.id);
 
     const env = (globalThis as { __env__?: Record<string, unknown> }).__env__;
     const browser = env?.BROWSER as BrowserBinding | undefined;

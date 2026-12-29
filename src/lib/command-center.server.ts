@@ -10,6 +10,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AGENT_ACTION } from "@/lib/agent-timeline";
 import { CALL_ACTION } from "@/lib/calls";
 import { DOCTOR_CALL_ACTION } from "@/lib/doctor-calls";
+import { CONSENT_ACTION } from "@/lib/consent";
+import { LOW_RATING, MOMENT_LABEL, PULSE_ACTION, type PulseMoment } from "@/lib/pulse";
+import { SERVICE_ACTION } from "@/lib/services";
 import { TRUST_PACK_ACTION } from "@/lib/trust-pack";
 import { tidyPatientName } from "@/lib/email/hospital-email";
 import { WITH_PATIENT } from "@/lib/email/patient-email";
@@ -184,6 +187,9 @@ export async function loadCommandCenter(
             CALL_ACTION,
             DOCTOR_CALL_ACTION,
             TRUST_PACK_ACTION,
+            CONSENT_ACTION,
+            PULSE_ACTION,
+            SERVICE_ACTION,
           ])
           .not("changed_by", "is", null)
           .gte("created_at", todayRange.start)
@@ -223,8 +229,22 @@ export async function loadCommandCenter(
     .is("handled_at", null)
     .limit(200);
   if (alertError && !isMissingSchemaError(alertError)) throw alertError;
+  // Low ratings; the table arrives with migration 0024.
+  const { data: lowRows, error: lowError } = await db
+    .from("satisfaction_pulses")
+    .select("case_id, moment, rating, rated_at")
+    .lte("rating", LOW_RATING)
+    .is("handled_at", null)
+    .limit(200);
+  if (lowError && !isMissingSchemaError(lowError)) throw lowError;
   const actions = needsActionItems({
     now,
+    lowRatings: ((lowRows ?? []) as Row[]).map((r) => ({
+      caseId: r.case_id as string,
+      rating: r.rating as number,
+      moment: MOMENT_LABEL[r.moment as PulseMoment],
+      ratedAt: r.rated_at as string,
+    })),
     alerts: ((alertRows ?? []) as Row[]).map((a) => ({
       caseId: a.case_id as string,
       words: a.words as string[],

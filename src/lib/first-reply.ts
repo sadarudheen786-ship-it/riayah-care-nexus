@@ -13,6 +13,7 @@ import {
   type CallSettings,
   type Place,
 } from "./calls";
+import { CONSENT_BUTTON } from "./consent";
 import { addDays, indiaDate, indiaDayStart, weekStart } from "./india-week";
 import { WHATSAPP_REPLIES, type AutoReplyKind, type ReplyLanguage } from "./whatsapp-replies";
 
@@ -29,12 +30,20 @@ export const FIRST_REPLY_TEXTS = [
 ] as const;
 export type FirstReplyText = (typeof FIRST_REPLY_TEXTS)[number];
 export type FirstReplyTexts = Record<FirstReplyText, Record<ReplyLanguage, string>>;
-export type FirstReplySettings = { isOn: boolean; texts: FirstReplyTexts };
+export type ConsentTexts = Record<ReplyLanguage, string>;
+export type FirstReplySettings = {
+  isOn: boolean;
+  texts: FirstReplyTexts;
+  /** The question for consent. Null: the admin has not approved one yet, so nobody is asked. */
+  consent: ConsentTexts | null;
+};
 
 /** Where the time goes at which the team is back, in the patient's own time. */
 export const TIME_FIELD = "{time}";
 /** WhatsApp allows 1,024 characters in a message with a button. */
-export const TEXT_LIMITS: Record<FirstReplyText, number> = {
+const MAX_WITH_BUTTONS = 1024;
+export const TEXT_LIMITS: Record<FirstReplyText | "consent", number> = {
+  consent: 320,
   welcome: 640,
   report_received: 640,
   call_open: 280,
@@ -75,6 +84,12 @@ export const SUGGESTED_TEXTS: FirstReplyTexts = {
   },
 };
 
+/** Stands under "report received", as long as the patient did not agree yet. */
+export const SUGGESTED_CONSENT: ConsentTexts = {
+  ar: "وعشان نعرض حالتكم على المستشفيات المناسبة، نحتاج موافقتكم على إرسال تقاريركم الطبية لها. التقارير توصل فقط للمستشفيات اللي بتراجع حالتكم. هل توافقون؟ اضغطوا الزر أو اكتبوا: نعم",
+  en: "To ask suitable hospitals about your case, we need your consent to send them your medical reports. Only the hospitals that review your case receive them. Do you agree? Press the button or write: yes",
+};
+
 export const isFirstReplyComplete = (texts: FirstReplyTexts) =>
   FIRST_REPLY_TEXTS.every((name) => texts[name].ar.trim() && texts[name].en.trim());
 
@@ -89,11 +104,14 @@ export function readFirstReply(value: unknown): FirstReplySettings | null {
   const texts = Object.fromEntries(
     FIRST_REPLY_TEXTS.map((name) => [name, { ar: word(name, "ar"), en: word(name, "en") }]),
   ) as FirstReplyTexts;
-  return isFirstReplyComplete(texts) ? { isOn: saved.isOn === true, texts } : null;
+  if (!isFirstReplyComplete(texts)) return null;
+  const { ar, en } = (saved as { consent?: Partial<ConsentTexts> | null }).consent ?? {};
+  const consent = ar?.trim() && en?.trim() ? { ar: ar.trim(), en: en.trim() } : null;
+  return { isOn: saved.isOn === true, texts, consent };
 }
 
 /** Why a text cannot be approved, or null when it is fine. */
-export function firstReplyProblem(name: FirstReplyText, text: string): string | null {
+export function firstReplyProblem(name: FirstReplyText | "consent", text: string): string | null {
   if (!text.trim()) return "It is empty.";
   if (text.length > TEXT_LIMITS[name]) return `It is longer than ${TEXT_LIMITS[name]} characters.`;
   if (name === "call_closed" && !text.includes(TIME_FIELD)) {
@@ -133,7 +151,12 @@ const timeText = (at: string, place: Place, language: ReplyLanguage) => {
 export const CALL_WISH_BUTTON = "call:wish";
 const WISH_TITLE: Record<ReplyLanguage, string> = { ar: "أريد مكالمة", en: "I'd like a call" };
 
-/** One message: the fixed text, and with the very first one the line about a call. */
+export const CONSENT_YES: Record<ReplyLanguage, string> = { ar: "نعم، موافق", en: "Yes, I agree" };
+
+/**
+ * One message: the fixed text, with the very first one the line about a call, and at the
+ * end the question for consent, so that a "yes" can only be the answer to that.
+ */
 export function composeReply(input: {
   kind: AutoReplyKind;
   language: ReplyLanguage;
@@ -143,11 +166,24 @@ export function composeReply(input: {
   isFirst: boolean;
   phone: string | null;
   now: Date;
-}): { text: string; buttons: { id: string; title: string }[] } {
+  /** The patient did not agree yet that reports are shared with hospitals. */
+  needsConsent?: boolean;
+}): { text: string; buttons: { id: string; title: string }[]; consentText: string | null } {
   const { kind, language, settings, calls } = input;
-  if (!settings) return { text: WHATSAPP_REPLIES[kind][language], buttons: [] };
+  if (!settings) {
+    return { text: WHATSAPP_REPLIES[kind][language], buttons: [], consentText: null };
+  }
   const main = settings.texts[kind][language].trim();
-  if (!calls || !input.isFirst) return { text: main, buttons: [] };
+  const consentText =
+    kind === "report_received" && input.needsConsent
+      ? (settings.consent?.[language] ?? null)
+      : null;
+  const plain = {
+    text: [main, consentText].filter(Boolean).join("\n\n"),
+    buttons: consentText ? [{ id: CONSENT_BUTTON, title: CONSENT_YES[language] }] : [],
+    consentText,
+  };
+  if (!calls || !input.isFirst) return plain;
   const office = officeState(calls, input.now);
   const line = office.isOpen
     ? settings.texts.call_open[language]
@@ -155,9 +191,13 @@ export function composeReply(input: {
         TIME_FIELD,
         timeText(office.opensAt, placeOfPhone(input.phone), language),
       );
+  const text = [main, line.trim(), consentText].filter(Boolean).join("\n\n");
+  // Consent matters more than the offer of a call.
+  if (consentText && text.length > MAX_WITH_BUTTONS) return plain;
   return {
-    text: `${main}\n\n${line.trim()}`,
-    buttons: [{ id: CALL_WISH_BUTTON, title: WISH_TITLE[language] }],
+    text,
+    buttons: [...plain.buttons, { id: CALL_WISH_BUTTON, title: WISH_TITLE[language] }],
+    consentText,
   };
 }
 

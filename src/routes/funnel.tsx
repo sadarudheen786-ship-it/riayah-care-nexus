@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PageState } from "@/components/common/PageState";
+import { ServiceScores } from "@/components/ServiceScores";
 import { StatCard } from "@/components/common/StatCard";
 import { Widget } from "@/components/common/Widget";
 import { Button } from "@/components/ui/button";
@@ -215,6 +216,7 @@ function FunnelPage() {
               empty="No weeks."
             />
           </Widget>
+          <ServiceScores period={period} />
         </>
       )}
     </div>

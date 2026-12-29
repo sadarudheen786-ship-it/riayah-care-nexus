@@ -38,6 +38,10 @@ const LEAD_VIEWS = [
   "first-replies",
   "doctor-calls",
   "trust-packs",
+  "consent",
+  "pulses",
+  "services",
+  "quotation-check",
 ];
 
 /** Refreshes every view that shows leads after a change. */

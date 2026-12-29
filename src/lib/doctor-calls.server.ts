@@ -100,7 +100,7 @@ const BUSY_MS = 3 * 60_000;
 /** Only one person at a time sends something, so that it goes out once. */
 export async function claim(
   admin: SupabaseClient,
-  table: "doctor_calls" | "trust_packs",
+  table: "doctor_calls" | "trust_packs" | "satisfaction_pulses",
   id: string,
   statuses: string[],
 ): Promise<void> {
@@ -117,7 +117,7 @@ export async function claim(
 }
 export const release = async (
   admin: SupabaseClient,
-  table: "doctor_calls" | "trust_packs",
+  table: "doctor_calls" | "trust_packs" | "satisfaction_pulses",
   id: string,
 ) => void (await admin.from(table).update({ busy_since: null }).eq("id", id));
 

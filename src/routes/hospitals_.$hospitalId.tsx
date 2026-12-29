@@ -5,6 +5,7 @@ import { ArrowLeft, Pencil } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { HospitalProfileView } from "@/components/hospitals/HospitalProfileView";
+import { HospitalRatings } from "@/components/hospitals/HospitalRatings";
 import { getHospitalProfile } from "@/lib/hospitals.functions";
 import { getMyProfile } from "@/lib/me.functions";
 
@@ -63,7 +64,10 @@ function HospitalProfilePage() {
           {hospital.error instanceof Error ? hospital.error.message : "Hospital not found."}
         </p>
       ) : (
-        <HospitalProfileView hospital={hospital.data} />
+        <>
+          <HospitalRatings hospitalId={hospitalId} />
+          <HospitalProfileView hospital={hospital.data} />
+        </>
       )}
     </div>
   );

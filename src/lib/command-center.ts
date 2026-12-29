@@ -65,10 +65,12 @@ export type CcRequest = {
   reminderCount?: number;
 };
 export type CcAlert = { caseId: string; words: string[]; messageAt: string };
+export type CcLowRating = { caseId: string; rating: number; moment: string; ratedAt: string };
 export type CcReport = { caseId: string; createdAt: string };
 
 export type ActionReason =
   | "urgent_words"
+  | "low_rating"
   | "patient_waiting"
   | "hospital_replied"
   | "new_lead_uncontacted"
@@ -79,6 +81,7 @@ export type ActionReason =
 /** Lower is more urgent. */
 export const ACTION_SEVERITY: Record<ActionReason, number> = {
   urgent_words: 0,
+  low_rating: 0,
   patient_waiting: 1,
   hospital_replied: 1,
   new_lead_uncontacted: 2,
@@ -138,6 +141,8 @@ export function needsActionItems(input: {
   reports: readonly CcReport[];
   /** Messages with urgent medical words that nobody has handled. */
   alerts?: readonly CcAlert[];
+  /** Ratings of 1 to 3 that nobody has solved. */
+  lowRatings?: readonly CcLowRating[];
   now?: Date;
 }): ActionItem[] {
   const now = (input.now ?? new Date()).getTime();
@@ -154,6 +159,7 @@ export function needsActionItems(input: {
   const requestsByCase = group(input.requests);
   const reportsByCase = group(input.reports);
   const alertsByCase = group(input.alerts ?? []);
+  const lowByCase = group(input.lowRatings ?? []);
   const items: ActionItem[] = [];
 
   for (const c of input.cases) {
@@ -179,6 +185,15 @@ export function needsActionItems(input: {
       const words = [...new Set(alerts.flatMap((a) => a.words))].join(", ");
       const first = alerts.reduce((a, b) => (time(b.messageAt) < time(a.messageAt) ? b : a));
       add("urgent_words", `Call now. The patient wrote about: ${words}`, first.messageAt);
+    }
+    // Also after the journey: an unhappy patient still needs a call.
+    for (const low of lowByCase.get(c.caseId) ?? []) {
+      add(
+        "low_rating",
+        `Call today. The patient gave ${low.rating} of 5: ${low.moment}`,
+        low.ratedAt,
+        `low_rating:${low.moment}`,
+      );
     }
     if (!isOpenLead(c.status, c.workflowStage)) continue;
 
@@ -241,7 +256,7 @@ export function needsActionItems(input: {
 export const ACTION_LANES: ReadonlyArray<{ title: string; reasons: readonly ActionReason[] }> = [
   {
     title: "Answer patients",
-    reasons: ["urgent_words", "patient_waiting", "new_lead_uncontacted"],
+    reasons: ["urgent_words", "low_rating", "patient_waiting", "new_lead_uncontacted"],
   },
   { title: "Hospitals to contact", reasons: ["reports_not_sent", "hospital_overdue"] },
   { title: "Ready to move on", reasons: ["hospital_replied"] },
@@ -272,6 +287,7 @@ export function todayProgress(
 
 const ACTION_FOR_REASON: Record<ActionReason, LeadActionKind> = {
   urgent_words: "reply",
+  low_rating: "reply",
   patient_waiting: "reply",
   new_lead_uncontacted: "reply",
   hospital_replied: "move",

@@ -21,6 +21,7 @@ export function PatientLink({
   saved,
   isComplete,
   isChanged,
+  checkReason,
 }: {
   quotationId: string;
   /** The saved version, because that is what the patient sees. */
@@ -28,6 +29,8 @@ export function PatientLink({
   /** Whether nothing is missing in the saved version. */
   isComplete: boolean;
   isChanged: boolean;
+  /** Why the quotation checker does not let it go out, or null. */
+  checkReason: string | null;
 }) {
   const queryClient = useQueryClient();
   const recordSent = useRecordSent(quotationId);
@@ -79,7 +82,7 @@ export function PatientLink({
         ? "Save your changes first."
         : expired
           ? 'The "valid until" date has passed. Change it and save first.'
-          : null;
+          : checkReason;
     return (
       <FormSection
         title="Patient link"
@@ -123,6 +126,9 @@ export function PatientLink({
             : "The patient cannot open it now: something is missing in the saved quotation."}
         </p>
       )}
+      {works && checkReason ? (
+        <p className="text-sm font-medium text-warning">Do not send it yet. {checkReason}</p>
+      ) : null}
       <Input
         readOnly
         dir="ltr"
@@ -131,7 +137,7 @@ export function PatientLink({
         onFocus={(e) => e.target.select()}
       />
       <div className="flex flex-wrap gap-2">
-        {works ? (
+        {works && !checkReason ? (
           <Button asChild size="sm">
             <a
               href={sendLink(phone, linkMessage(saved, url))}
@@ -143,7 +149,13 @@ export function PatientLink({
             </a>
           </Button>
         ) : null}
-        <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={works && checkReason !== null}
+          onClick={() => void copy()}
+        >
           <Copy className="mr-1 h-4 w-4" /> Copy link
         </Button>
         <Button asChild variant="outline" size="sm">

@@ -5,6 +5,10 @@
  */
 
 import { CALL_ACTION, callEventText } from "./calls";
+import { CONSENT_ACTION, consentEventText } from "./consent";
+import { PULSE_ACTION, pulseEventText } from "./pulse";
+import { EXCEPTION_ACTION, exceptionEventText } from "./quotation-check";
+import { SERVICE_ACTION, serviceEventText } from "./services";
 import { DOCTOR_CALL_ACTION, doctorCallEventText } from "./doctor-calls";
 import { TRUST_PACK_ACTION, trustPackEventText } from "./trust-pack";
 import { SOURCE_LABELS, isLeadSource } from "./lead-origin";
@@ -447,6 +451,14 @@ export function auditEventText(
       return doctorCallEventText(change);
     case TRUST_PACK_ACTION:
       return trustPackEventText(change);
+    case CONSENT_ACTION:
+      return consentEventText(change);
+    case EXCEPTION_ACTION:
+      return exceptionEventText(change);
+    case PULSE_ACTION:
+      return pulseEventText(change);
+    case SERVICE_ACTION:
+      return serviceEventText(change);
     case "source_set":
       return {
         title: isLeadSource(change.source)

@@ -66,6 +66,7 @@ const read = (part: Partial<ReadReply> = {}, all: Partial<ReadReplies> = {}): Re
       foundPhoto: null,
       reply: reply(),
       rates: { ...FIXED_USD_RATES, INR: 0.0108 },
+      readAt: "2026-12-27T08:00:00Z",
       notes: [],
       source: SOURCE,
       hasFiles: false,

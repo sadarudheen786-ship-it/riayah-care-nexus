@@ -10,6 +10,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { loadCallSettings } from "@/lib/calls.server";
+import { needsConsentQuestion, noteConsentAsked } from "@/lib/consent.server";
 import { composeReply, readFirstReply, type FirstReplySettings } from "@/lib/first-reply";
 import { isMissingSchemaError } from "@/lib/hospital-profile";
 import { autoReplyEnabled } from "@/lib/whatsapp-replies";
@@ -133,7 +134,16 @@ export async function runAutoReplies(
   if (!(await claimState(admin, params.caseId, previous, decision.next))) return;
 
   for (const kind of decision.replies) {
-    const { text: body, buttons } = composeReply({
+    const needsConsent =
+      kind === "report_received" && Boolean(settings?.consent)
+        ? await needsConsentQuestion(db, params.caseId).catch(() => false)
+        : false;
+    const {
+      text: body,
+      buttons,
+      consentText,
+    } = composeReply({
+      needsConsent,
       kind,
       language: decision.language,
       settings,
@@ -173,5 +183,12 @@ export async function runAutoReplies(
       received_at: sentAt,
     });
     if (logError) console.error("[whatsapp] an automatic reply was sent but not logged.");
+    if (consentText) {
+      await noteConsentAsked(db, {
+        caseId: params.caseId,
+        text: consentText,
+        staffId: null,
+      }).catch(() => console.error("[whatsapp] the question for consent was not noted."));
+    }
   }
 }

@@ -56,6 +56,7 @@ async function runInternalJob(): Promise<Response> {
   let calls: unknown = null;
   let doctorCalls: unknown = null;
   let funnel: unknown = null;
+  let lowRatings: unknown = null;
   let insights: unknown = null;
   let isAiFree = false;
   let ok = true;
@@ -75,6 +76,14 @@ async function runInternalJob(): Promise<Response> {
   } catch {
     ok = false;
     console.error("[cron] the doctor calls job failed.");
+  }
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runPulseJob } = await import("./lib/pulse.server");
+    lowRatings = await runPulseJob(supabaseAdmin as never);
+  } catch {
+    ok = false;
+    console.error("[cron] the emails about low ratings failed.");
   }
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
@@ -161,6 +170,7 @@ async function runInternalJob(): Promise<Response> {
       coach,
       calls,
       doctorCalls,
+      lowRatings,
       funnel,
       insights,
     },

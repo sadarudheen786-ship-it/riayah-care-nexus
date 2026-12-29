@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { QuotationCurrency, QuotationLanguage } from "@/lib/quotation";
+import { fixAnchor, type PartOfForm } from "@/lib/quotation-check";
 import {
   USD_PER_UNIT,
   type DraftHospital,
@@ -65,6 +66,7 @@ export function QuotationForm({
   return (
     <div className="space-y-6">
       <FormSection
+        id={fixAnchor.greeting}
         title="Language and greeting"
         hint="Both languages always show. The first one leads on every line."
       >
@@ -93,7 +95,7 @@ export function QuotationForm({
         </p>
       </FormSection>
 
-      <FormSection title="Patient">
+      <FormSection id={fixAnchor.patient} title="Patient">
         <BilingualField
           label="Name"
           value={draft.patient.name}
@@ -112,6 +114,7 @@ export function QuotationForm({
       </FormSection>
 
       <FormSection
+        id={fixAnchor.dates}
         title="Dates and currency"
         hint="Oman, UAE and Saudi rates are fixed to the dollar. Enter today's rate for Kuwait."
       >
@@ -286,6 +289,8 @@ function HospitalSection({
   const patchDoctor = (part: Partial<DraftHospital["doctor"]>) =>
     onChange({ doctor: { ...doctor, ...part } });
 
+  const anchor = (part: PartOfForm) => fixAnchor.hospital(number - 1, part);
+
   return (
     <FormSection
       title={`Hospital ${number}: ${hospital.name.en}`}
@@ -302,12 +307,14 @@ function HospitalSection({
         </Button>
       }
     >
-      <BilingualField
-        label="Treatment plan"
-        value={hospital.treatmentPlan}
-        onChange={(treatmentPlan) => onChange({ treatmentPlan })}
-      />
-      <div className="grid gap-5 md:grid-cols-2">
+      <div id={anchor("plan")} className="scroll-mt-24">
+        <BilingualField
+          label="Treatment plan"
+          value={hospital.treatmentPlan}
+          onChange={(treatmentPlan) => onChange({ treatmentPlan })}
+        />
+      </div>
+      <div id={anchor("costs")} className="grid scroll-mt-24 gap-5 md:grid-cols-2">
         <PriceField
           label="Evaluation cost"
           currency={currency}
@@ -345,7 +352,13 @@ function HospitalSection({
 
       <h3 className="border-t border-border pt-4 text-sm font-semibold">Doctor</h3>
       {doctorPhoto}
-      <BilingualField label="Name" value={doctor.name} onChange={(name) => patchDoctor({ name })} />
+      <div id={anchor("doctor")} className="scroll-mt-24">
+        <BilingualField
+          label="Name"
+          value={doctor.name}
+          onChange={(name) => patchDoctor({ name })}
+        />
+      </div>
       <BilingualField
         label="Specialty"
         value={doctor.specialty}
@@ -372,13 +385,15 @@ function HospitalSection({
       />
 
       <h3 className="border-t border-border pt-4 text-sm font-semibold">What the price covers</h3>
-      <BilingualList
-        label="Included"
-        itemLabel="Included item"
-        max={20}
-        items={hospital.inclusions}
-        onChange={(inclusions) => onChange({ inclusions })}
-      />
+      <div id={anchor("covers")} className="scroll-mt-24">
+        <BilingualList
+          label="Included"
+          itemLabel="Included item"
+          max={20}
+          items={hospital.inclusions}
+          onChange={(inclusions) => onChange({ inclusions })}
+        />
+      </div>
       <BilingualList
         label="Not included"
         itemLabel="Not included item"
@@ -398,7 +413,7 @@ function HospitalSection({
         <summary className="cursor-pointer text-sm font-semibold">
           Hospital details (from its profile)
         </summary>
-        <div className="mt-4 space-y-4">
+        <div id={anchor("details")} className="mt-4 scroll-mt-24 space-y-4">
           <BilingualField
             label="Hospital name"
             value={hospital.name}

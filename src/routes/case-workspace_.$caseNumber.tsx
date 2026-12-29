@@ -20,6 +20,7 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { PulseCard } from "@/components/agents/PulseCard";
 import { TrustPackCard } from "@/components/agents/TrustPackCard";
 import { DoctorCallCard } from "@/components/calls/DoctorCallCard";
 import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
@@ -33,6 +34,7 @@ import { CurrentStepCard } from "@/components/case-workspace/CurrentStepCard";
 import { HospitalIds } from "@/components/case-workspace/HospitalIds";
 import { CapturedFacts, LeadAssessment } from "@/components/case-workspace/LeadAssessment";
 import { JourneyHero } from "@/components/case-workspace/JourneyHero";
+import { ServicesCard } from "@/components/case-workspace/ServicesCard";
 import { QuotationTab } from "@/components/case-workspace/QuotationTab";
 import { REPLY_BOX_ID, ReplyBox } from "@/components/case-workspace/ReplyBox";
 import { ReplyCoach } from "@/components/case-workspace/ReplyCoach";
@@ -289,6 +291,8 @@ function CaseWorkspacePage() {
               ws={ws}
               actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}
             />
+            <PulseCard caseId={ws.caseId} contact={contact} />
+            <ServicesCard caseId={ws.caseId} stage={ws.workflowStage} />
             <DoctorCallCard ws={ws} contact={contact} />
             <TrustPackCard ws={ws} contact={contact} />
             <HospitalIds ws={ws} />

@@ -96,6 +96,21 @@ const draftHospital = z.object({
   notes: z.array(bilingual).max(10),
 });
 
+/** What a hospital asked for, in its own currency. */
+const quotedAmount = z.object({
+  low: z.number().positive(),
+  high: z.number().positive(),
+  currency: z.string().length(3),
+});
+export type QuotedAmount = z.infer<typeof quotedAmount>;
+const quotedHospital = z.object({
+  hospitalId: z.string().uuid(),
+  evaluation: quotedAmount.nullable(),
+  treatment: quotedAmount.nullable(),
+  doctor: z.string().max(300).nullable(),
+  readAt: z.string().max(40),
+});
+
 export const quotationDraftSchema = z.object({
   /** Quotations saved before this choice existed were English first. */
   primaryLanguage: z.enum(["ar", "en"]).default("en"),
@@ -113,6 +128,8 @@ export const quotationDraftSchema = z.object({
   review: z
     .object({ needed: z.boolean(), notes: z.array(z.string().max(500)).max(40) })
     .default({ needed: false, notes: [] }),
+  /** For staff only: what was read from each hospital's reply, for the quotation checker. */
+  quoted: z.array(quotedHospital).max(10).default([]),
 });
 export type QuotationDraft = z.infer<typeof quotationDraftSchema>;
 export type DraftHospital = QuotationDraft["hospitals"][number];
@@ -189,6 +206,7 @@ export function newDraft(
     exchangeRate: { usdPerUnit: USD_PER_UNIT[currency], asOf: today },
     hospitals: [],
     review: { needed: false, notes: [] },
+    quoted: [],
   };
 }
 
@@ -324,7 +342,7 @@ export function toQuotation(
   number: string,
   photos: HospitalPhotos,
 ): Quotation {
-  const { review: _staffOnly, ...document } = draft;
+  const { review: _review, quoted: _quoted, ...document } = draft;
   return {
     ...document,
     number,

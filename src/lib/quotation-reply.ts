@@ -16,6 +16,7 @@ import {
   type HospitalPhotos,
   type HospitalProfileForDraft,
   type QuotationDraft,
+  type QuotedAmount,
 } from "./quotation-draft";
 
 /** Said until a hospital's quotation has been read another way. */
@@ -235,16 +236,16 @@ export const textListJsonSchema = object({
 
 /* ---------- numbers ---------- */
 
-/** True when the hospital's text has this number: 250000 also as 2,50,000, 2.5 lakh or 250k. */
-export function mentionsNumber(source: string, value: number): boolean {
+/** Every number in the hospital's text: 2,50,000, 2.5 lakh and 250k are all 250000. */
+export function mentionedNumbers(source: string): number[] {
   const text = source.toLowerCase().replace(/(\d)[,'\u00a0](?=\d)/g, "$1");
-  for (const match of text.matchAll(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|k\b|thousand)?/g)) {
+  return [...text.matchAll(/(\d+(?:\.\d+)?)\s*(lakhs?|lacs?|k\b|thousand)?/g)].map((match) => {
     const unit = match[2] ?? "";
-    const factor = /^la/.test(unit) ? 100_000 : unit ? 1000 : 1;
-    if (Math.abs(Number(match[1]) * factor - value) < 0.5) return true;
-  }
-  return false;
+    return Number(match[1]) * (/^la/.test(unit) ? 100_000 : unit ? 1000 : 1);
+  });
 }
+export const mentionsNumber = (source: string, value: number): boolean =>
+  mentionedNumbers(source).some((said) => Math.abs(said - value) < 0.5);
 
 /** How many US dollars one unit is worth; other currencies are looked up when needed. */
 export type UsdRates = Record<string, number>;
@@ -329,6 +330,8 @@ export type ReadReply = Source & {
   foundPhoto: string | null;
   reply: HospitalReply;
   rates: UsdRates;
+  /** When the reply was fetched for reading. */
+  readAt: string;
   notes: string[];
 };
 export type ReadReplies = {
@@ -488,6 +491,24 @@ function fillHospital(
 
 const MAX_HOSPITALS = 3;
 
+/** What the hospital said, kept as it said it, so that a later change is noticed. */
+function quotedBy(read: ReadReply): QuotationDraft["quoted"][number] {
+  const amount = ({ low, high, currency }: Cost): QuotedAmount | null => {
+    const values = [low ?? high, high ?? low].filter((v): v is number => v !== null);
+    const code = currencyCode(currency);
+    const isFound = read.hasFiles || values.every((v) => mentionsNumber(read.source, v));
+    if (!values.length || !code || !isFound) return null;
+    return { low: Math.min(...values), high: Math.max(...values), currency: code };
+  };
+  return {
+    hospitalId: read.profile.id,
+    evaluation: amount(read.reply.evaluation_cost),
+    treatment: amount(read.reply.treatment_cost),
+    doctor: read.reply.doctor_name?.en ?? null,
+    readAt: read.readAt,
+  };
+}
+
 /** The draft with everything read from the hospitals, waiting to be checked by staff. */
 export function applyReplies(current: QuotationDraft, read: ReadReplies): QuotationDraft {
   const draft =
@@ -527,6 +548,10 @@ export function applyReplies(current: QuotationDraft, read: ReadReplies): Quotat
         .map((note) => note.slice(0, 500))
         .slice(0, 40),
     },
+    quoted: [
+      ...read.replies.map(quotedBy),
+      ...draft.quoted.filter((q) => !read.replies.some((r) => r.profile.id === q.hospitalId)),
+    ].slice(0, 10),
   };
 }
 

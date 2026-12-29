@@ -74,6 +74,7 @@ export type HospitalReplySource = {
   hospitalName: string;
   /** Newest first. */
   emails: Array<{ text: string; receivedId: string | null }>;
+  newestAt: string;
 };
 
 /** Replies on a lead, per hospital, newest reply first. Same matching as the lead's page. */
@@ -131,6 +132,7 @@ export async function findHospitalReplies(
       hospitalId: request.hospital_id,
       hospitalName: request.hospital_name as string,
       emails: [],
+      newestAt: "",
       at: [],
     };
     for (const reply of replies) {
@@ -145,7 +147,7 @@ export async function findHospitalReplies(
     byHospital.set(request.hospital_id, source);
   }
   return {
-    sources: [...byHospital.values()].map(({ at: _times, ...source }) => source),
+    sources: [...byHospital.values()].map(({ at, ...source }) => ({ ...source, newestAt: at[0] })),
     unlinked: [...unlinked],
   };
 }

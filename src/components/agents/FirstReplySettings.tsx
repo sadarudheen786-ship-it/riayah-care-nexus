@@ -22,7 +22,8 @@ import {
 } from "@/lib/first-reply.functions";
 
 const KEY = ["first-reply-settings"];
-const ABOUT: Record<FirstReplyText, { title: string; hint: string }> = {
+const ALL_TEXTS = [...FIRST_REPLY_TEXTS, "consent"] as const;
+const ABOUT: Record<FirstReplyText | "consent", { title: string; hint: string }> = {
   welcome: {
     title: "First reply",
     hint: "Goes to every new lead: thanks, and asks for the report.",
@@ -38,6 +39,10 @@ const ABOUT: Record<FirstReplyText, { title: string; hint: string }> = {
   call_closed: {
     title: "Added outside your call hours",
     hint: "{time} becomes the start of your next call hours, in the patient's own time.",
+  },
+  consent: {
+    title: "Consent to share the reports",
+    hint: "Stands under “Report received”, with a button to agree. The answer yes is saved with the message as proof; before that, reports cannot go to a hospital.",
   },
 };
 
@@ -69,17 +74,20 @@ export function FirstReplySettings() {
 function TextsForm({ page }: { page: FirstReplyPage }) {
   const save = useServerFn(saveFirstReplySettings);
   const queryClient = useQueryClient();
-  const [texts, setTexts] = useState(page.texts);
+  const [texts, setTexts] = useState({ ...page.texts, consent: page.consent });
   const [isOn, setIsOn] = useState(page.approvedAt ? page.isOn : true);
   const saving = useMutation({
-    mutationFn: () => save({ data: { isOn, texts } }),
+    mutationFn: () => {
+      const { consent, ...replies } = texts;
+      return save({ data: { isOn, texts: replies, consent } });
+    },
     onSuccess: async (done) => {
       await queryClient.invalidateQueries({ queryKey: KEY });
       toast.success(done.message);
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  const hasProblem = FIRST_REPLY_TEXTS.some(
+  const hasProblem = ALL_TEXTS.some(
     (name) => firstReplyProblem(name, texts[name].ar) || firstReplyProblem(name, texts[name].en),
   );
   return (
@@ -114,6 +122,12 @@ function TextsForm({ page }: { page: FirstReplyPage }) {
           {page.isOn ? "Until you approve them, new leads get the older welcome text." : ""}
         </p>
       )}
+      {page.approvedAt && !page.isConsentApproved ? (
+        <p className="rounded-xl bg-warning-soft p-3 text-sm text-warning">
+          New: the consent text at the end is a suggestion. Patients are not asked before you read
+          it and press Save.
+        </p>
+      ) : null}
       {page.hasCallHours ? null : (
         <p className="text-sm text-muted-foreground">
           No call is offered as long as you have no{" "}
@@ -123,7 +137,7 @@ function TextsForm({ page }: { page: FirstReplyPage }) {
           .
         </p>
       )}
-      {FIRST_REPLY_TEXTS.map((name) => (
+      {ALL_TEXTS.map((name) => (
         <fieldset key={name} className="space-y-2">
           <legend className="font-medium">{ABOUT[name].title}</legend>
           <p className="text-[13px] text-muted-foreground">{ABOUT[name].hint}</p>
@@ -139,7 +153,7 @@ function TextsForm({ page }: { page: FirstReplyPage }) {
                     id={id}
                     dir={language === "ar" ? "rtl" : "ltr"}
                     lang={language}
-                    rows={name.startsWith("call") ? 4 : 8}
+                    rows={name.startsWith("call") || name === "consent" ? 5 : 8}
                     value={text}
                     disabled={saving.isPending}
                     aria-invalid={Boolean(problem)}

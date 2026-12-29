@@ -12,6 +12,8 @@ import { uploadDoctorPhoto } from "@/lib/quotations.functions";
 import { FormSection } from "./form-fields";
 import { HospitalFileForm, type HospitalFile } from "./HospitalFileForm";
 
+export const REPLY_FILL_ID = "quotation-reply-fill";
+
 /** Fills the form from the hospitals' replies, then asks staff to check it. */
 export function ReplyFill({
   quotationId,
@@ -133,7 +135,7 @@ export function ReplyFill({
           </div>
         </section>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div id={REPLY_FILL_ID} className="flex scroll-mt-24 flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => mutate(null)}>
           <MailOpen className="mr-1 h-4 w-4" /> Fill from the hospital&apos;s reply
         </Button>

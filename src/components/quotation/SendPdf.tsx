@@ -44,6 +44,7 @@ export function SendPdf({
   isComplete,
   isChanged,
   makeNow,
+  checkReason,
 }: {
   quotationId: string;
   number: string;
@@ -56,6 +57,8 @@ export function SendPdf({
   isChanged: boolean;
   /** The version to make a PDF of at once, after "I checked it". */
   makeNow: string | null;
+  /** Why the quotation checker does not let it go out, or null. */
+  checkReason: string | null;
 }) {
   const recordSent = useRecordSent(quotationId);
   const makePdf = useServerFn(createQuotationPdf);
@@ -83,7 +86,7 @@ export function SendPdf({
       ? "Save your changes first."
       : isExpired(saved.validUntil)
         ? 'The "valid until" date has passed. Change it and save first.'
-        : null;
+        : checkReason;
   const { mutate } = make;
   const lastMade = useRef<string | null>(null);
   const isWanted = !reason && makeNow === version;
@@ -160,6 +163,7 @@ export function SendPdf({
             saved={saved}
             isComplete={isComplete}
             isChanged={isChanged}
+            checkReason={checkReason}
           />
         </div>
       </details>

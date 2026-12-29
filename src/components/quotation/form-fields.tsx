@@ -16,18 +16,24 @@ import type { Bilingual, DayRange, QuotationPrice } from "@/lib/quotation";
 /** The fields of the quotation form: English beside Arabic, prices, stays and lists. */
 
 export function FormSection({
+  id,
   title,
   hint,
   actions,
   children,
 }: {
+  /** For the quotation checker's "Fix". */
+  id?: string;
   title: string;
   hint?: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5">
+    <section
+      id={id}
+      className="scroll-mt-24 space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5"
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">{title}</h2>

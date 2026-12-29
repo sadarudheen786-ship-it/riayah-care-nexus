@@ -35,6 +35,7 @@ export async function readSources(
       return null;
     }
   };
+  const readAt = new Date().toISOString();
   const [rates, arabic, readings, photos] = await Promise.all([
     usdRates(),
     attempt(
@@ -59,7 +60,7 @@ export async function readSources(
     const reading = readings[i];
     if (!reading) problems.push(`${source.hospitalName}: the reply could not be read.`);
     else if (!reading.reply.has_quotation) problems.push(source.emptyNote);
-    else replies.push({ ...known[i], ...reading, rates });
+    else replies.push({ ...known[i], ...reading, rates, readAt });
   });
   if (isLimitReached) problems.unshift(LIMIT_REACHED);
   const usdPerUnit = ownRate(draft.currency, rates);

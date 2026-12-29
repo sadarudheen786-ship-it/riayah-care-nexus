@@ -7,6 +7,7 @@ import {
   journeyPercent,
   lifecycleIndex,
 } from "@/lib/case-workspace";
+import { ConsentBadge } from "@/components/leads/Consent";
 import type { CaseWorkspace } from "@/lib/case-workspace.functions";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +68,7 @@ export function JourneyHero({
               </>
             ) : null}
           </p>
+          <ConsentBadge caseId={ws.caseId} />
         </div>
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
       </div>

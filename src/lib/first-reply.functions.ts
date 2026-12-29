@@ -10,12 +10,14 @@ import { tidyPatientName } from "./email/hospital-email";
 import { WITH_PATIENT } from "./email/patient-email";
 import {
   FIRST_REPLY_TEXTS,
+  SUGGESTED_CONSENT,
   NEEDS_SALES_MIGRATION,
   SUGGESTED_TEXTS,
   firstReplies,
   firstReplyProblem,
   readFirstReply,
   weekAverages,
+  type ConsentTexts,
   type FirstReplyLead,
   type FirstReplyTexts,
   type WeekAverage,
@@ -37,6 +39,9 @@ export type FirstReplyPage = {
   approvedAt: string | null;
   isOn: boolean;
   texts: FirstReplyTexts;
+  consent: ConsentTexts;
+  /** False: the question for consent is a suggestion that nobody approved yet. */
+  isConsentApproved: boolean;
   hasCallHours: boolean;
 };
 
@@ -60,6 +65,8 @@ export const getFirstReplySettings = createServerFn({ method: "GET" })
       approvedAt: saved ? (own?.updated_at as string) : null,
       isOn: saved ? saved.isOn : isOnByDefault(),
       texts: saved?.texts ?? SUGGESTED_TEXTS,
+      consent: saved?.consent ?? SUGGESTED_CONSENT,
+      isConsentApproved: Boolean(saved?.consent),
       hasCallHours: readCallSettings(rows.find((r) => r.key === "calls")?.value) !== null,
     };
   });
@@ -78,14 +85,16 @@ export const saveFirstReplySettings = createServerFn({ method: "POST" })
           call_open: words,
           call_closed: words,
         }),
+        consent: words,
       })
       .parse(input),
   )
   .handler(async ({ data, context }): Promise<{ message: string }> => {
     const staffId = await requireAdmin(context);
-    for (const name of FIRST_REPLY_TEXTS) {
+    const all = { ...data.texts, consent: data.consent };
+    for (const name of [...FIRST_REPLY_TEXTS, "consent"] as const) {
       for (const language of ["ar", "en"] as const) {
-        const problem = firstReplyProblem(name, data.texts[name][language]);
+        const problem = firstReplyProblem(name, all[name][language]);
         if (problem) throw new Error(problem);
       }
     }
