@@ -12,6 +12,8 @@ import {
   MessageSquareQuote,
   FileText,
   Filter,
+  Megaphone,
+  CalendarDays,
   Lightbulb,
   CalendarClock,
   Wallet,
@@ -91,6 +93,8 @@ const ALL_NAV: NavItem[] = [
   { label: "Follow-ups", to: "/follow-ups", icon: CalendarClock, group: "Office" },
   { label: "Funnel", to: "/funnel", icon: Filter, group: "Office" },
   { label: "Patient insights", to: "/insights", icon: Lightbulb, group: "Office" },
+  { label: "Content calendar", to: "/content", icon: CalendarDays, group: "Office" },
+  { label: "Funnel ads", to: "/funnel-ads", icon: Megaphone, group: "Office" },
   { label: "Finance", to: "/finance", icon: Wallet, group: "Office" },
   { label: "Reports", to: "/reports", icon: BarChart3, group: "Office", parked: true },
   { label: "Documents", to: "/documents", icon: Files, group: "Office", parked: true },
@@ -207,7 +211,8 @@ export function Sidebar({ collapsed, mobileOpen, onMobileClose, userEmail = null
                   <ul className="space-y-0.5">
                     {items.map((item) => {
                       const active =
-                        item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
+                        pathname === item.to ||
+                        (item.to !== "/" && pathname.startsWith(`${item.to}/`));
                       const Icon = item.icon;
                       return (
                         <li key={item.to}>

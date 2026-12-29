@@ -5,7 +5,7 @@
  */
 
 import { addDays, indiaDate, shortDate, weekStart } from "./india-week";
-import { SOURCE_LABELS, type LeadSource } from "./lead-origin";
+import { OPINION_SOURCE, SOURCE_LABELS, type LeadSource } from "./lead-origin";
 import { lostReasonLabel, stageIndex } from "./lead-stages";
 
 export const FUNNEL_STEPS = [
@@ -162,6 +162,10 @@ export function dropOf(counts: readonly number[]): {
   return { rates, biggestDrop };
 }
 
+/** Money brought this lead: the ad itself, or the opinion page that an ad opened. */
+const isPaid = (lead: FunnelLead) =>
+  lead.source === "ad" || (lead.source === OPINION_SOURCE && Boolean(lead.adId ?? lead.campaign));
+
 function costsOf(spend: number, leads: readonly FunnelLead[]): Costs | null {
   if (!spend) return null;
   const counts = countSteps(leads);
@@ -222,12 +226,7 @@ export function buildFunnel(input: {
   // An ad's cost belongs to everyone it reached, not to one country or coordinator.
   const isSplit = Boolean(filter.country || filter.coordinator);
   const costs = (rows: readonly Spend[], of: readonly FunnelLead[]) =>
-    isSplit
-      ? null
-      : costsOf(
-          total(rows),
-          of.filter((lead) => lead.source === "ad"),
-        );
+    isSplit ? null : costsOf(total(rows), of.filter(isPaid));
   const counts = countSteps(leads);
 
   const weeks: FunnelRow[] = [];
@@ -286,7 +285,7 @@ export function buildFunnel(input: {
     ),
   ].filter((r) => r.counts[0] || r.costs);
   adRows.sort((a, b) => b.counts[0] - a.counts[0]);
-  const others = (["organic", "website", "referral"] as const)
+  const others = ([OPINION_SOURCE, "organic", "website", "referral"] as const)
     .map((source) =>
       row(
         `source:${source}`,

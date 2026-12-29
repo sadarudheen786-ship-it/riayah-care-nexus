@@ -1,15 +1,19 @@
 /**
- * Where a lead came from, for the ad tracker: an ad, organic, the website or a referral.
+ * Where a lead came from, for the ad tracker: an ad, the page for a free second opinion,
+ * organic, the website or a referral.
  * RiayahOS works it out from the first message (Meta says which ad was clicked); what
  * staff set by hand always wins. Pure code, used on the page and on the server.
  */
 
 import { isMissingSchemaError } from "./hospital-profile";
 
-export const LEAD_SOURCES = ["ad", "organic", "website", "referral"] as const;
+/** Also the `source_type` of the page's leads in lead_attribution. */
+export const OPINION_SOURCE = "second_opinion_page";
+export const LEAD_SOURCES = ["ad", OPINION_SOURCE, "organic", "website", "referral"] as const;
 export type LeadSource = (typeof LEAD_SOURCES)[number];
 export const SOURCE_LABELS: Record<LeadSource, string> = {
   ad: "Ad",
+  second_opinion_page: "Second opinion page",
   organic: "Organic (no ad)",
   website: "Website",
   referral: "Referral",
@@ -57,16 +61,20 @@ export function leadOrigin(
     text(first?.source_type) === "ad" ||
     PAID.test(text(first?.utm_medium) ?? "") ||
     AD_SOURCES.includes(known);
-  const found: LeadSource = isAd
-    ? "ad"
-    : known === "referral" || known === "partner" || text(first?.referral_partner_id)
-      ? "referral"
-      : known === "website"
-        ? "website"
-        : "organic";
+  // The page is a source of its own, also for a visitor whom an ad brought there.
+  const found: LeadSource =
+    text(first?.source_type) === OPINION_SOURCE
+      ? OPINION_SOURCE
+      : isAd
+        ? "ad"
+        : known === "referral" || known === "partner" || text(first?.referral_partner_id)
+          ? "referral"
+          : known === "website"
+            ? "website"
+            : "organic";
   const isSetByStaff = isLeadSource(lead.sourceSet);
   const source = isLeadSource(lead.sourceSet) ? lead.sourceSet : found;
-  const isFromAd = source === "ad";
+  const isFromAd = source === "ad" || (source === OPINION_SOURCE && isAd);
   return {
     source,
     isSetByStaff,

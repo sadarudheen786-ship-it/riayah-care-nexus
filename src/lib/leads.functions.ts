@@ -8,6 +8,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LEAD_SOURCES, NEEDS_GROWTH_MIGRATION } from "./lead-origin";
+import { NEEDS_MARKETING_MIGRATION } from "./opinion";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { hasAdminRole } from "./auth-access";
@@ -773,6 +774,8 @@ export const setLeadSource = createServerFn({ method: "POST" })
       .eq("id", data.caseId)
       .select("id");
     if (error && isMissingSchemaError(error)) throw new Error(NEEDS_GROWTH_MIGRATION);
+    // The database does not know this source yet.
+    if (error?.code === "23514") throw new Error(NEEDS_MARKETING_MIGRATION);
     if (error || !saved?.length) throw new Error("The source was not saved. Try again.");
     await db.from("ai_intake_audit").insert({
       case_id: data.caseId,

@@ -1,7 +1,8 @@
 /**
  * The rules of migrations 0022 (ads, insights, calls), 0023 (first reply, doctor calls,
- * trust packs) and 0024 (consent, quotation checks, ratings, services) in the database, tested on a small
- * local database with every real migration applied. Made-up data only.
+ * trust packs), 0024 (consent, quotation checks, ratings, services) and 0025 (the public
+ * form, the content calendar) in the database, tested on a small local database with every
+ * real migration applied. Made-up data only.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -66,7 +67,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 to 0024", () => {
+describe("migrations 0022 to 0025", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -364,5 +365,79 @@ describe("migrations 0022 to 0024", () => {
       [caseId],
     );
     assert.equal(rows.length, 2);
+  });
+
+  it("records the checkbox of the public form as consent, once", async () => {
+    const caseId = await newCase();
+    const give = async (words: string) =>
+      (
+        await as("server", "SELECT record_form_consent($1, NULL, 'Do you agree?', $2) AS ok", [
+          caseId,
+          words,
+        ])
+      )[0].ok;
+    await assert.rejects(give(" "), /text of the consent is missing/);
+    assert.equal(await give("☑ Yes, I agree"), true);
+    assert.equal(await give("again"), false);
+    const [row] = await consents(caseId);
+    assert.equal(row.method, "form");
+    assert.equal(row.words, "☑ Yes, I agree");
+    assert.equal(row.asked_text, "Do you agree?");
+    await assert.rejects(
+      as("server", "UPDATE report_consents SET words = NULL WHERE case_id = $1", [caseId]),
+      /proof_check/,
+    );
+    await assert.rejects(
+      as("admin", "SELECT record_form_consent($1, NULL, 'a', 'b')", [caseId]),
+      /permission denied/,
+    );
+  });
+
+  it("counts how often the public form was sent", async () => {
+    const take = async (key: string) =>
+      (await as("server", "SELECT take_form_hit($1, 2, 60) AS ok", [key]))[0].ok;
+    assert.deepEqual([await take("a"), await take("a"), await take("a")], [true, true, false]);
+    assert.equal(await take("b"), true);
+    await as("server", "UPDATE form_hits SET at = now() - interval '61 minutes'");
+    assert.equal(await take("a"), true);
+    for (const who of ["admin", "staff"] as const) {
+      await assert.rejects(as(who, "SELECT * FROM form_hits"), /permission denied/);
+      await assert.rejects(as(who, "SELECT take_form_hit('a', 9, 9)"), /permission denied/);
+    }
+  });
+
+  it("knows the second opinion page as a source", async () => {
+    const caseId = await newCase();
+    const set = (source: string) =>
+      as("server", "UPDATE cases SET source_set = $2 WHERE id = $1", [caseId, source]);
+    await set("second_opinion_page");
+    await assert.rejects(set("something"), /cases_source_set_check/);
+  });
+
+  it("keeps the content calendar: staff read, only the server writes", async () => {
+    await as("server", "INSERT INTO content_weeks (week_start) VALUES ('2026-12-28')");
+    await assert.rejects(
+      as("server", "INSERT INTO content_weeks (week_start) VALUES ('2026-12-29')"),
+      /check/,
+    );
+    const add = (slot: number, day: string, status = "draft") =>
+      as(
+        "server",
+        `INSERT INTO content_posts (week_start, slot, kind, platform, post_on, post_time, topic,
+           question_ar, question_en, caption_ar, caption_en, visual, status)
+         VALUES ('2026-12-28', $1, 'image', 'instagram', $2, '20:00', 'food', 'a', 'b', 'c', 'd', 'e', $3)`,
+        [slot, day, status],
+      );
+    await add(1, "2026-12-29");
+    await assert.rejects(add(1, "2026-12-30"), /unique/);
+    await assert.rejects(add(2, "2027-01-04"), /check/);
+    // Approved without an admin's approval.
+    await assert.rejects(add(2, "2026-12-30", "approved"), /check/);
+    assert.equal((await as("staff", "SELECT * FROM content_posts")).length, 1);
+    assert.equal((await as("viewer", "SELECT * FROM content_posts")).length, 0);
+    await assert.rejects(
+      as("admin", "UPDATE content_posts SET status = 'skipped'"),
+      /permission denied/,
+    );
   });
 });

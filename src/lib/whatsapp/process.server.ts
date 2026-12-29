@@ -40,6 +40,7 @@ import {
   type WhatsAppAttachmentRow,
 } from "./attachments.server";
 import type { AttachmentAiStatus, AttachmentDownloadStatus } from "./attachment-status";
+import { OPINION_PROVIDER } from "@/lib/opinion";
 import { isTextWorthReading } from "./lead-fill";
 import { isAiReadable, type ParsedWhatsAppMessage, type WhatsAppMediaKind } from "./payload";
 import { applyReportExtraction } from "./report.server";
@@ -103,7 +104,10 @@ async function ensureReportDocument(
       title: attachment.file_name,
       mime_type: mimeType,
       file_size_bytes: sizeBytes,
-      notes: "Received on WhatsApp.",
+      notes:
+        attachment.source === "website"
+          ? "Sent as a report in the form on the second opinion page."
+          : "Received on WhatsApp.",
     })
     .select("id")
     .single();
@@ -357,8 +361,8 @@ async function setTextAi(
     .eq("id", intakeEventId);
 }
 
-/** Reads a long text message with AI and fills the lead. */
-async function readTextMessageWithAi(
+/** Reads a long text message (or the form of the opinion page) with AI and fills the lead. */
+export async function readTextMessageWithAi(
   admin: Admin,
   job: {
     intakeEventId: string | null;
@@ -572,7 +576,7 @@ export async function retryPendingAi(): Promise<PendingRetryResult> {
     db
       .from("lead_intake_events")
       .select("id, updated_at, case_id, communication_id, raw_content")
-      .eq("provider", PROVIDER)
+      .in("provider", [PROVIDER, OPINION_PROVIDER])
       .or(waiting)
       .order("updated_at", { ascending: true })
       .limit(1)

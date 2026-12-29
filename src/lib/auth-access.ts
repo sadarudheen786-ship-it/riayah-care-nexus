@@ -4,7 +4,8 @@
  */
 export const PRINT_PATH = "/quotation-print";
 
-const PUBLIC_AUTH_PATHS = new Set(["/login", "/reset-password", PRINT_PATH]);
+/** "/opinion" is the public page for a free second opinion (routes/opinion.ts). */
+const PUBLIC_AUTH_PATHS = new Set(["/login", "/reset-password", "/opinion", PRINT_PATH]);
 
 export function requiresPageAuthentication(pathname: string): boolean {
   if (pathname.startsWith("/api/")) return false;
@@ -57,6 +58,7 @@ export function canManageLeads(roles: readonly string[]): boolean {
 const ADMIN_ONLY_PATHS = [
   "/finance",
   "/funnel",
+  "/funnel-ads",
   "/insights",
   "/settings/agents",
   "/settings/ads",

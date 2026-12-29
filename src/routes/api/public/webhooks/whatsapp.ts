@@ -15,6 +15,7 @@ import { runAfterResponse } from "@/lib/after-response.server";
 import { ingestIntakeEvent } from "@/lib/intake/pipeline.server";
 import { verifyMetaSignature } from "@/lib/intake/security.server";
 import { wantsCall } from "@/lib/first-reply";
+import { opinionAttribution, readOpinionMessage } from "@/lib/opinion";
 import { parseWhatsAppWebhook, type ParsedWhatsAppStatus } from "@/lib/whatsapp/payload";
 
 const PROVIDER = "meta_whatsapp";
@@ -104,6 +105,7 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
         for (const message of parsed.messages) {
           // Duplicate deliveries of the same WhatsApp message id are ignored here,
           // so background work never runs twice for one message.
+          const fromPage = readOpinionMessage(message.text);
           const intake = await ingestIntakeEvent({
             channel: "whatsapp",
             provider: PROVIDER,
@@ -112,14 +114,16 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
             contact: { name: message.profileName, phone: message.from, whatsapp: message.from },
             message: message.text,
             externalMediaKind: message.media?.kind ?? null,
-            attribution: message.referral && {
-              // A post's id is not an ad's id: only an ad has costs.
-              adId: message.referral.sourceType === "ad" ? message.referral.sourceId : null,
-              adName: message.referral.headline,
-              referrerUrl: message.referral.sourceUrl,
-              sourceType: message.referral.sourceType,
-              clickId: message.referral.clickId,
-            },
+            attribution: fromPage
+              ? opinionAttribution(fromPage)
+              : message.referral && {
+                  // A post's id is not an ad's id: only an ad has costs.
+                  adId: message.referral.sourceType === "ad" ? message.referral.sourceId : null,
+                  adName: message.referral.headline,
+                  referrerUrl: message.referral.sourceUrl,
+                  sourceType: message.referral.sourceType,
+                  clickId: message.referral.clickId,
+                },
             rawPayload: message.raw,
             deferAi: true,
           });

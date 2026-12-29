@@ -33,7 +33,7 @@ export type ConsentStatus = {
   isWarningOnly: boolean;
   askedAt: string | null;
   givenAt: string | null;
-  method: "whatsapp" | "phone" | null;
+  method: "whatsapp" | "phone" | "form" | null;
   /** The patient's words, or the note about the call. */
   proof: string | null;
   recordedBy: string | null;
@@ -48,6 +48,12 @@ export const CONSENT_LABEL: Record<ConsentStatus["state"], string> = {
   given: "Consent given",
   asked: "Consent asked, no answer yet",
   missing: "Consent missing",
+};
+
+export const CONSENT_METHOD: Record<NonNullable<ConsentStatus["method"]>, string> = {
+  whatsapp: "on WhatsApp",
+  phone: "by phone",
+  form: "in the form",
 };
 
 /* ---------- the timeline ---------- */
@@ -67,6 +73,8 @@ export function consentEventText(change: Record<string, unknown>): {
         ? "Consent to share the reports removed"
         : change.method === "phone"
           ? "Consent to share the reports: agreed by phone"
-          : "Consent to share the reports: the patient answered yes";
+          : change.method === "form"
+            ? "Consent to share the reports: the box in the form was ticked"
+            : "Consent to share the reports: the patient answered yes";
   return { title, detail: text(change.words) ?? text(change.note), byAi: false };
 }

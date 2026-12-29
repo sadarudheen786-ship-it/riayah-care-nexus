@@ -15,12 +15,14 @@ import { Route as AutomationRouteImport } from './routes/automation'
 import { Route as CaseWorkspaceRouteImport } from './routes/case-workspace'
 import { Route as CommandCenterRouteImport } from './routes/command-center'
 import { Route as CommunicationRouteImport } from './routes/communication'
+import { Route as ContentRouteImport } from './routes/content'
 import { Route as DiseaseEngineRouteImport } from './routes/disease-engine'
 import { Route as DoctorsRouteImport } from './routes/doctors'
 import { Route as DocumentsRouteImport } from './routes/documents'
 import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as FollowUpsRouteImport } from './routes/follow-ups'
 import { Route as FunnelRouteImport } from './routes/funnel'
+import { Route as FunnelAdsRouteImport } from './routes/funnel-ads'
 import { Route as HospitalOpinionsRouteImport } from './routes/hospital-opinions'
 import { Route as HospitalsRouteImport } from './routes/hospitals'
 import { Route as InsightsRouteImport } from './routes/insights'
@@ -28,6 +30,7 @@ import { Route as IntegrationsRouteImport } from './routes/integrations'
 import { Route as LeadsRouteImport } from './routes/leads'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MedicalIntelligenceRouteImport } from './routes/medical-intelligence'
+import { Route as OpinionRouteImport } from './routes/opinion'
 import { Route as PatientsRouteImport } from './routes/patients'
 import { Route as ProposalsRouteImport } from './routes/proposals'
 import { Route as QuotationPrintRouteImport } from './routes/quotation-print'
@@ -49,6 +52,8 @@ import { Route as QuotationsPreviewMobileRouteImport } from './routes/quotations
 import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
 import { Route as ApiPublicIntakeLeadRouteImport } from './routes/api/public/intake/lead'
 import { Route as ApiPublicIntakeN8nLeadRouteImport } from './routes/api/public/intake/n8n-lead'
+import { Route as ApiPublicOpinionFileRouteImport } from './routes/api/public/opinion/file'
+import { Route as ApiPublicOpinionFormRouteImport } from './routes/api/public/opinion/form'
 import { Route as ApiPublicWebhooksMetaRouteImport } from './routes/api/public/webhooks/meta'
 import { Route as ApiPublicWebhooksResendRouteImport } from './routes/api/public/webhooks/resend'
 import { Route as ApiPublicWebhooksWhatsappRouteImport } from './routes/api/public/webhooks/whatsapp'
@@ -83,6 +88,11 @@ const CommunicationRoute = CommunicationRouteImport.update({
   path: '/communication',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ContentRoute = ContentRouteImport.update({
+  id: '/content',
+  path: '/content',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DiseaseEngineRoute = DiseaseEngineRouteImport.update({
   id: '/disease-engine',
   path: '/disease-engine',
@@ -111,6 +121,11 @@ const FollowUpsRoute = FollowUpsRouteImport.update({
 const FunnelRoute = FunnelRouteImport.update({
   id: '/funnel',
   path: '/funnel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FunnelAdsRoute = FunnelAdsRouteImport.update({
+  id: '/funnel-ads',
+  path: '/funnel-ads',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HospitalOpinionsRoute = HospitalOpinionsRouteImport.update({
@@ -146,6 +161,11 @@ const LoginRoute = LoginRouteImport.update({
 const MedicalIntelligenceRoute = MedicalIntelligenceRouteImport.update({
   id: '/medical-intelligence',
   path: '/medical-intelligence',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OpinionRoute = OpinionRouteImport.update({
+  id: '/opinion',
+  path: '/opinion',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PatientsRoute = PatientsRouteImport.update({
@@ -254,6 +274,16 @@ const ApiPublicIntakeN8nLeadRoute = ApiPublicIntakeN8nLeadRouteImport.update({
   path: '/api/public/intake/n8n-lead',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicOpinionFileRoute = ApiPublicOpinionFileRouteImport.update({
+  id: '/api/public/opinion/file',
+  path: '/api/public/opinion/file',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOpinionFormRoute = ApiPublicOpinionFormRouteImport.update({
+  id: '/api/public/opinion/form',
+  path: '/api/public/opinion/form',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicWebhooksMetaRoute = ApiPublicWebhooksMetaRouteImport.update({
   id: '/api/public/webhooks/meta',
   path: '/api/public/webhooks/meta',
@@ -278,12 +308,14 @@ export interface FileRoutesByFullPath {
   '/case-workspace': typeof CaseWorkspaceRoute
   '/command-center': typeof CommandCenterRoute
   '/communication': typeof CommunicationRoute
+  '/content': typeof ContentRoute
   '/disease-engine': typeof DiseaseEngineRoute
   '/doctors': typeof DoctorsRoute
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
   '/follow-ups': typeof FollowUpsRoute
   '/funnel': typeof FunnelRoute
+  '/funnel-ads': typeof FunnelAdsRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
   '/insights': typeof InsightsRoute
@@ -291,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/medical-intelligence': typeof MedicalIntelligenceRoute
+  '/opinion': typeof OpinionRoute
   '/patients': typeof PatientsRoute
   '/proposals': typeof ProposalsRoute
   '/quotation-print': typeof QuotationPrintRoute
@@ -312,6 +345,8 @@ export interface FileRoutesByFullPath {
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
+  '/api/public/opinion/file': typeof ApiPublicOpinionFileRoute
+  '/api/public/opinion/form': typeof ApiPublicOpinionFormRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/resend': typeof ApiPublicWebhooksResendRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
@@ -323,12 +358,14 @@ export interface FileRoutesByTo {
   '/case-workspace': typeof CaseWorkspaceRoute
   '/command-center': typeof CommandCenterRoute
   '/communication': typeof CommunicationRoute
+  '/content': typeof ContentRoute
   '/disease-engine': typeof DiseaseEngineRoute
   '/doctors': typeof DoctorsRoute
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
   '/follow-ups': typeof FollowUpsRoute
   '/funnel': typeof FunnelRoute
+  '/funnel-ads': typeof FunnelAdsRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
   '/insights': typeof InsightsRoute
@@ -336,6 +373,7 @@ export interface FileRoutesByTo {
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/medical-intelligence': typeof MedicalIntelligenceRoute
+  '/opinion': typeof OpinionRoute
   '/patients': typeof PatientsRoute
   '/proposals': typeof ProposalsRoute
   '/quotation-print': typeof QuotationPrintRoute
@@ -357,6 +395,8 @@ export interface FileRoutesByTo {
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
+  '/api/public/opinion/file': typeof ApiPublicOpinionFileRoute
+  '/api/public/opinion/form': typeof ApiPublicOpinionFormRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/resend': typeof ApiPublicWebhooksResendRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
@@ -369,12 +409,14 @@ export interface FileRoutesById {
   '/case-workspace': typeof CaseWorkspaceRoute
   '/command-center': typeof CommandCenterRoute
   '/communication': typeof CommunicationRoute
+  '/content': typeof ContentRoute
   '/disease-engine': typeof DiseaseEngineRoute
   '/doctors': typeof DoctorsRoute
   '/documents': typeof DocumentsRoute
   '/finance': typeof FinanceRoute
   '/follow-ups': typeof FollowUpsRoute
   '/funnel': typeof FunnelRoute
+  '/funnel-ads': typeof FunnelAdsRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
   '/insights': typeof InsightsRoute
@@ -382,6 +424,7 @@ export interface FileRoutesById {
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/medical-intelligence': typeof MedicalIntelligenceRoute
+  '/opinion': typeof OpinionRoute
   '/patients': typeof PatientsRoute
   '/proposals': typeof ProposalsRoute
   '/quotation-print': typeof QuotationPrintRoute
@@ -403,6 +446,8 @@ export interface FileRoutesById {
   '/settings_/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
   '/api/public/intake/n8n-lead': typeof ApiPublicIntakeN8nLeadRoute
+  '/api/public/opinion/file': typeof ApiPublicOpinionFileRoute
+  '/api/public/opinion/form': typeof ApiPublicOpinionFormRoute
   '/api/public/webhooks/meta': typeof ApiPublicWebhooksMetaRoute
   '/api/public/webhooks/resend': typeof ApiPublicWebhooksResendRoute
   '/api/public/webhooks/whatsapp': typeof ApiPublicWebhooksWhatsappRoute
@@ -416,12 +461,14 @@ export interface FileRouteTypes {
     | '/case-workspace'
     | '/command-center'
     | '/communication'
+    | '/content'
     | '/disease-engine'
     | '/doctors'
     | '/documents'
     | '/finance'
     | '/follow-ups'
     | '/funnel'
+    | '/funnel-ads'
     | '/hospital-opinions'
     | '/hospitals'
     | '/insights'
@@ -429,6 +476,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/login'
     | '/medical-intelligence'
+    | '/opinion'
     | '/patients'
     | '/proposals'
     | '/quotation-print'
@@ -450,6 +498,8 @@ export interface FileRouteTypes {
     | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
+    | '/api/public/opinion/file'
+    | '/api/public/opinion/form'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/resend'
     | '/api/public/webhooks/whatsapp'
@@ -461,12 +511,14 @@ export interface FileRouteTypes {
     | '/case-workspace'
     | '/command-center'
     | '/communication'
+    | '/content'
     | '/disease-engine'
     | '/doctors'
     | '/documents'
     | '/finance'
     | '/follow-ups'
     | '/funnel'
+    | '/funnel-ads'
     | '/hospital-opinions'
     | '/hospitals'
     | '/insights'
@@ -474,6 +526,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/login'
     | '/medical-intelligence'
+    | '/opinion'
     | '/patients'
     | '/proposals'
     | '/quotation-print'
@@ -495,6 +548,8 @@ export interface FileRouteTypes {
     | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
+    | '/api/public/opinion/file'
+    | '/api/public/opinion/form'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/resend'
     | '/api/public/webhooks/whatsapp'
@@ -506,12 +561,14 @@ export interface FileRouteTypes {
     | '/case-workspace'
     | '/command-center'
     | '/communication'
+    | '/content'
     | '/disease-engine'
     | '/doctors'
     | '/documents'
     | '/finance'
     | '/follow-ups'
     | '/funnel'
+    | '/funnel-ads'
     | '/hospital-opinions'
     | '/hospitals'
     | '/insights'
@@ -519,6 +576,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/login'
     | '/medical-intelligence'
+    | '/opinion'
     | '/patients'
     | '/proposals'
     | '/quotation-print'
@@ -540,6 +598,8 @@ export interface FileRouteTypes {
     | '/settings_/hospitals/$hospitalId'
     | '/api/public/intake/lead'
     | '/api/public/intake/n8n-lead'
+    | '/api/public/opinion/file'
+    | '/api/public/opinion/form'
     | '/api/public/webhooks/meta'
     | '/api/public/webhooks/resend'
     | '/api/public/webhooks/whatsapp'
@@ -552,12 +612,14 @@ export interface RootRouteChildren {
   CaseWorkspaceRoute: typeof CaseWorkspaceRoute
   CommandCenterRoute: typeof CommandCenterRoute
   CommunicationRoute: typeof CommunicationRoute
+  ContentRoute: typeof ContentRoute
   DiseaseEngineRoute: typeof DiseaseEngineRoute
   DoctorsRoute: typeof DoctorsRoute
   DocumentsRoute: typeof DocumentsRoute
   FinanceRoute: typeof FinanceRoute
   FollowUpsRoute: typeof FollowUpsRoute
   FunnelRoute: typeof FunnelRoute
+  FunnelAdsRoute: typeof FunnelAdsRoute
   HospitalOpinionsRoute: typeof HospitalOpinionsRoute
   HospitalsRoute: typeof HospitalsRoute
   InsightsRoute: typeof InsightsRoute
@@ -565,6 +627,7 @@ export interface RootRouteChildren {
   LeadsRoute: typeof LeadsRoute
   LoginRoute: typeof LoginRoute
   MedicalIntelligenceRoute: typeof MedicalIntelligenceRoute
+  OpinionRoute: typeof OpinionRoute
   PatientsRoute: typeof PatientsRoute
   ProposalsRoute: typeof ProposalsRoute
   QuotationPrintRoute: typeof QuotationPrintRoute
@@ -586,6 +649,8 @@ export interface RootRouteChildren {
   SettingsHospitalsHospitalIdRoute: typeof SettingsHospitalsHospitalIdRoute
   ApiPublicIntakeLeadRoute: typeof ApiPublicIntakeLeadRoute
   ApiPublicIntakeN8nLeadRoute: typeof ApiPublicIntakeN8nLeadRoute
+  ApiPublicOpinionFileRoute: typeof ApiPublicOpinionFileRoute
+  ApiPublicOpinionFormRoute: typeof ApiPublicOpinionFormRoute
   ApiPublicWebhooksMetaRoute: typeof ApiPublicWebhooksMetaRoute
   ApiPublicWebhooksResendRoute: typeof ApiPublicWebhooksResendRoute
   ApiPublicWebhooksWhatsappRoute: typeof ApiPublicWebhooksWhatsappRoute
@@ -635,6 +700,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CommunicationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/content': {
+      id: '/content'
+      path: '/content'
+      fullPath: '/content'
+      preLoaderRoute: typeof ContentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/disease-engine': {
       id: '/disease-engine'
       path: '/disease-engine'
@@ -675,6 +747,13 @@ declare module '@tanstack/react-router' {
       path: '/funnel'
       fullPath: '/funnel'
       preLoaderRoute: typeof FunnelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/funnel-ads': {
+      id: '/funnel-ads'
+      path: '/funnel-ads'
+      fullPath: '/funnel-ads'
+      preLoaderRoute: typeof FunnelAdsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hospital-opinions': {
@@ -724,6 +803,13 @@ declare module '@tanstack/react-router' {
       path: '/medical-intelligence'
       fullPath: '/medical-intelligence'
       preLoaderRoute: typeof MedicalIntelligenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/opinion': {
+      id: '/opinion'
+      path: '/opinion'
+      fullPath: '/opinion'
+      preLoaderRoute: typeof OpinionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/patients': {
@@ -873,6 +959,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicIntakeN8nLeadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/opinion/file': {
+      id: '/api/public/opinion/file'
+      path: '/api/public/opinion/file'
+      fullPath: '/api/public/opinion/file'
+      preLoaderRoute: typeof ApiPublicOpinionFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/opinion/form': {
+      id: '/api/public/opinion/form'
+      path: '/api/public/opinion/form'
+      fullPath: '/api/public/opinion/form'
+      preLoaderRoute: typeof ApiPublicOpinionFormRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/webhooks/meta': {
       id: '/api/public/webhooks/meta'
       path: '/api/public/webhooks/meta'
@@ -904,12 +1004,14 @@ const rootRouteChildren: RootRouteChildren = {
   CaseWorkspaceRoute: CaseWorkspaceRoute,
   CommandCenterRoute: CommandCenterRoute,
   CommunicationRoute: CommunicationRoute,
+  ContentRoute: ContentRoute,
   DiseaseEngineRoute: DiseaseEngineRoute,
   DoctorsRoute: DoctorsRoute,
   DocumentsRoute: DocumentsRoute,
   FinanceRoute: FinanceRoute,
   FollowUpsRoute: FollowUpsRoute,
   FunnelRoute: FunnelRoute,
+  FunnelAdsRoute: FunnelAdsRoute,
   HospitalOpinionsRoute: HospitalOpinionsRoute,
   HospitalsRoute: HospitalsRoute,
   InsightsRoute: InsightsRoute,
@@ -917,6 +1019,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeadsRoute: LeadsRoute,
   LoginRoute: LoginRoute,
   MedicalIntelligenceRoute: MedicalIntelligenceRoute,
+  OpinionRoute: OpinionRoute,
   PatientsRoute: PatientsRoute,
   ProposalsRoute: ProposalsRoute,
   QuotationPrintRoute: QuotationPrintRoute,
@@ -938,6 +1041,8 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsHospitalsHospitalIdRoute: SettingsHospitalsHospitalIdRoute,
   ApiPublicIntakeLeadRoute: ApiPublicIntakeLeadRoute,
   ApiPublicIntakeN8nLeadRoute: ApiPublicIntakeN8nLeadRoute,
+  ApiPublicOpinionFileRoute: ApiPublicOpinionFileRoute,
+  ApiPublicOpinionFormRoute: ApiPublicOpinionFormRoute,
   ApiPublicWebhooksMetaRoute: ApiPublicWebhooksMetaRoute,
   ApiPublicWebhooksResendRoute: ApiPublicWebhooksResendRoute,
   ApiPublicWebhooksWhatsappRoute: ApiPublicWebhooksWhatsappRoute,

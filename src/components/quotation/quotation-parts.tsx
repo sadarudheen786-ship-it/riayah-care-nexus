@@ -1,26 +1,10 @@
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import {
   BedDouble,
-  CalendarCheck,
-  Car,
   Check,
-  FileSearch,
-  FileText,
-  FileType,
-  HandHeart,
-  Headset,
-  HeartHandshake,
-  Languages,
   MapPinned,
   MessageCircle,
-  Plane,
-  PlaneLanding,
-  Smartphone,
-  Stamp,
-  Stethoscope,
-  TreePalm,
   UserRound,
-  Users,
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
@@ -50,8 +34,8 @@ import {
   ON_REQUEST_NOTE,
   OPTIONS,
   SERVICES,
-  type ServiceIcon,
 } from "./quotation-text";
+import { SERVICE_ICONS } from "./service-icons";
 
 /**
  * The parts of the patient quotation. The A4 document (QuotationDocument) and the
@@ -525,30 +509,6 @@ export function HospitalPhoto({ hospital }: { hospital: QuotationHospital }) {
 }
 
 /* ---------- RiayahCare services ---------- */
-
-type Icon = ComponentType<SVGProps<SVGSVGElement>>;
-
-const SERVICE_ICONS: Record<ServiceIcon, Icon> = {
-  translator: Languages,
-  support: Headset,
-  opinion: Stethoscope,
-  appointments: CalendarCheck,
-  visa: Stamp,
-  documents: FileText,
-  airport: PlaneLanding,
-  accommodation: BedDouble,
-  family: Users,
-  followUp: HeartHandshake,
-  halalFood: UtensilsCrossed,
-  mosque: MosqueIcon,
-  secondOpinion: FileSearch,
-  flights: Plane,
-  transport: Car,
-  translation: FileType,
-  simCard: Smartphone,
-  nurse: HandHeart,
-  recovery: TreePalm,
-};
 
 export function Services() {
   return (

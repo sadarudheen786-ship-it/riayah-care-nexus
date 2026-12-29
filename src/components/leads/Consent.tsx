@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CONSENT_LABEL, mayShareReports, type ConsentStatus } from "@/lib/consent";
+import { CONSENT_LABEL, CONSENT_METHOD, mayShareReports, type ConsentStatus } from "@/lib/consent";
 import { askForConsent, recordPhoneConsent, removeConsent } from "@/lib/consent.functions";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +40,7 @@ export function ConsentBadge({ caseId }: { caseId: string }) {
     >
       <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden />
       {CONSENT_LABEL[consent.state]}
-      {isGiven ? ` (${consent.method === "phone" ? "by phone" : "on WhatsApp"})` : ""}
+      {isGiven ? ` (${CONSENT_METHOD[consent.method ?? "whatsapp"]})` : ""}
     </p>
   );
 }
@@ -84,7 +84,9 @@ export function ConsentBox({ caseId, consent }: { caseId: string; consent: Conse
               <p className="text-muted-foreground">
                 {consent.method === "phone"
                   ? `By phone, written down by ${consent.recordedBy ?? "staff"}`
-                  : "The patient answered on WhatsApp"}
+                  : consent.method === "form"
+                    ? "The box was ticked in the form on the second opinion page"
+                    : "The patient answered on WhatsApp"}
                 , {when(consent.givenAt)}
               </p>
               {consent.proof ? (

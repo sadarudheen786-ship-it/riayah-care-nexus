@@ -45,7 +45,7 @@ import {
 } from "@/lib/funnel";
 import { getFunnel, sendFunnelEmailNow, type Choice } from "@/lib/funnel.functions";
 import { addDays, indiaDate } from "@/lib/india-week";
-import { NEEDS_GROWTH_MIGRATION } from "@/lib/lead-origin";
+import { LEAD_SOURCES, NEEDS_GROWTH_MIGRATION, SOURCE_LABELS } from "@/lib/lead-origin";
 import { getMyProfile } from "@/lib/me.functions";
 import { cn } from "@/lib/utils";
 
@@ -161,9 +161,10 @@ function FunnelPage() {
           choices={[
             ...(data?.ads ?? []),
             { value: "source:ad", label: "All ads" },
-            { value: "source:organic", label: "Organic (no ad)" },
-            { value: "source:website", label: "Website" },
-            { value: "source:referral", label: "Referral" },
+            ...LEAD_SOURCES.filter((source) => source !== "ad").map((source) => ({
+              value: `source:${source}`,
+              label: SOURCE_LABELS[source],
+            })),
           ]}
         />
         <Filter
@@ -197,7 +198,7 @@ function FunnelPage() {
           <div className="grid grid-cols-1 items-start gap-6">
             <Widget
               title="By ad and source"
-              description="Cost per lead counts only the leads that came from ads."
+              description="Cost per lead counts only the leads that came from ads, also those through the second opinion page."
             >
               <Rows
                 rows={data.funnel.ads}

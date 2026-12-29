@@ -44,7 +44,8 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
  * read one new hospital reply or retry one pending AI reading, alert on urgent words and
  * prepare one missed reply suggestion, let the Hospital chaser
  * send due reminders, once a day after 08:00 India time send the daily brief, and let
- * the Follow-up agent prepare drafts for staff.
+ * the Follow-up agent prepare drafts for staff. On Mondays also the weekly funnel email,
+ * the Patient insights and the posts of the content calendar.
  */
 async function runInternalJob(): Promise<Response> {
   let hospitalReply = "idle";
@@ -58,6 +59,7 @@ async function runInternalJob(): Promise<Response> {
   let funnel: unknown = null;
   let lowRatings: unknown = null;
   let insights: unknown = null;
+  let content: unknown = null;
   let isAiFree = false;
   let ok = true;
   // First, because a reminder is about the next hour.
@@ -158,6 +160,16 @@ async function runInternalJob(): Promise<Response> {
       ok = false;
       console.error("[cron] the Patient insights failed.");
     }
+    try {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { runContentJob } = await import("./lib/content.server");
+      // One AI text per run: the insights go first, because the posts are made from them.
+      const mayAskAi = isAiFree && insights === "none";
+      content = await runContentJob(supabaseAdmin as never, { mayAskAi });
+    } catch {
+      ok = false;
+      console.error("[cron] the content calendar failed.");
+    }
   }
   return Response.json(
     {
@@ -173,6 +185,7 @@ async function runInternalJob(): Promise<Response> {
       lowRatings,
       funnel,
       insights,
+      content,
     },
     { status: ok ? 200 : 500 },
   );
