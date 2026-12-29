@@ -1,7 +1,38 @@
 # CLAUDE.md
 
-Project rules live in [AGENTS.md](AGENTS.md); read it first. RiayahOS runs on Cloudflare
-Workers (Worker `riayahos`) with its own Supabase project. It no longer runs on Lovable.
+Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too.
+
+## Project
+
+- RiayahOS is the CRM of RiayahCare: medical tourism, GCC patients to Kerala hospitals.
+- Stack: TanStack Start, React, shadcn + Lucide, Supabase (RLS), Resend email, and the
+  Cloudflare Worker `riayahos` (Workers AI, `*/15` cron, `BROWSER` binding). It has its own
+  Supabase project and no longer runs on Lovable.
+- WhatsApp Cloud API runs in coexistence with the WhatsApp Business phone app. Never migrate
+  or deregister the number.
+- The patient journey has 17 locked steps. Stages move only through the proof rules
+  (`move_case_stage` / `advance_case`). Never write stages directly.
+
+## Always
+
+- **Branch:** work on `claude/whatsapp-ai` only. Never push to `main`.
+- **Reuse:** read the existing code first and reuse it. Do not build a second way of doing
+  the same thing.
+- **Test data:** made-up data only. Never put real patient data in the repo, tests or logs.
+- **Database:** a change is a new numbered migration file in `drizzle/migrations`. NEVER apply
+  migrations to Supabase yourself, and never run `apply-schema`. Stop and report the file
+  name; the owner applies and records it.
+- **Access:** staff see leads, patients and follow-ups. Only admins see Finance, costs, ad
+  spend and Settings.
+- **Secrets:** never handle or print secrets, API keys or passwords. The owner sets Worker
+  secrets himself.
+- **AI:** never diagnoses, never states or changes prices beyond the quotation, never promises
+  outcomes. Never send passport or ID numbers to the AI.
+- **Messages to patients:** everything waits for a person's approval, except the fixed first
+  reply texts.
+- **Language:** Arabic for patients in Gulf dialect, with the English meaning shown to staff.
+- **After each task:** run all tests, deploy, and report in plain words: what changed, URLs to
+  check, any migration file name, and how to test with a made-up patient.
 
 ## Environment
 
