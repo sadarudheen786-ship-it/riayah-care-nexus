@@ -15,6 +15,7 @@ import {
   Undo2,
   X,
 } from "lucide-react";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { CopyButton } from "@/components/common/CopyButton";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PageState } from "@/components/common/PageState";
@@ -177,6 +178,8 @@ function Batch({ batch }: { batch: GreetingBatch }) {
           ))}
         </ul>
       </details>
+      {/* One greeting stands for all: they differ only in the name. */}
+      {isDraft && waiting.length ? <BrandNotes text={waiting[0].text.ar} /> : null}
       {isDraft ? (
         <div className="flex flex-wrap gap-2">
           <Button

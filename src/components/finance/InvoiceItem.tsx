@@ -17,6 +17,7 @@ import {
 import { toast } from "sonner";
 import { UnsureNote } from "@/components/agents/MessageDraft";
 import { useLeadMutation } from "@/components/leads/lead-action-hooks";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -221,6 +222,7 @@ function SendForm({
           onChange={(e) => setText(e.target.value)}
         />
       </div>
+      <BrandNotes text={text} />
       {draft.english ? (
         <details className="group">
           <summary className="flex min-h-11 cursor-pointer items-center gap-1 text-[13px] text-muted-foreground sm:min-h-9">

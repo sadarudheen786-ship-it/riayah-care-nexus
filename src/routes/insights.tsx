@@ -13,6 +13,7 @@ import {
   Play,
   X,
 } from "lucide-react";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PageState } from "@/components/common/PageState";
 import { Widget } from "@/components/common/Widget";
@@ -500,6 +501,7 @@ function PlaybookCard({ item }: { item: PlaybookItem }) {
           />
         </div>
       </div>
+      {!item.isApproved || isChanged ? <BrandNotes text={`${textAr}\n${textEn}`} /> : null}
       <div className="flex flex-wrap gap-2">
         {!item.isApproved || isChanged ? (
           <Button
