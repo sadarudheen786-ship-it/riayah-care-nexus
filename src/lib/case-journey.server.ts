@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingSchemaError } from "./hospital-profile";
 import { canManageLeads } from "./auth-access";
 import { readPatientId, replyWindowEnd, type Journey } from "./case-journey";
+import type { EmailAttachment } from "./email/resend.server";
 import { whatsappNumber } from "./quotation-link";
 import type { HospitalReading } from "./quotation-reply.server";
 
@@ -78,6 +79,8 @@ export async function sendPatientWhatsApp(
     images?: readonly { url: string | null; label: string }[];
     /** The same text as an approved template, for when the 24 hours are over. */
     template?: { name: string; language: string; params: readonly string[] };
+    /** A PDF with the text under it, from a short-lived link. */
+    document?: { url: string; fileName: string };
   },
 ): Promise<string> {
   const [comms, others] = await Promise.all([
@@ -117,10 +120,11 @@ export async function sendPatientWhatsApp(
     whatsappNumber(text(params.person?.whatsapp_number), text(params.person?.primary_phone));
   if (!to) throw new Error("This lead has no full WhatsApp number.");
 
-  const { sendWhatsAppImage, sendWhatsAppTemplate, sendWhatsAppText } =
+  const { sendWhatsAppDocument, sendWhatsAppImage, sendWhatsAppTemplate, sendWhatsAppText } =
     await import("./whatsapp/send.server");
-  const sent =
-    params.template && !isOpen
+  const sent = params.document
+    ? await sendWhatsAppDocument(to, params.document, params.text)
+    : params.template && !isOpen
       ? await sendWhatsAppTemplate(to, params.template)
       : await sendWhatsAppText(to, params.text, params.buttons);
   if (!sent.ok) {
@@ -162,7 +166,7 @@ export async function sendPatientWhatsApp(
 /** Emails a text that a staff member approved to the patient, and saves it in the conversation. */
 export async function sendPatientEmail(
   admin: SupabaseClient,
-  params: Parameters<typeof sendPatientWhatsApp>[1],
+  params: Parameters<typeof sendPatientWhatsApp>[1] & { attachments?: EmailAttachment[] },
 ): Promise<string> {
   const { PATIENT_EMAIL_PROVIDER, buildPatientEmail, patientEmail } =
     await import("./email/patient-email");
@@ -170,7 +174,7 @@ export async function sendPatientEmail(
   const to = patientEmail(params.person?.email);
   if (!to) throw new Error("This patient has no email address.");
   const email = buildPatientEmail(params.text);
-  const sent = await sendEmail({ to: [to], ...email });
+  const sent = await sendEmail({ to: [to], ...email, attachments: params.attachments });
   if (!sent.ok) throw new Error(sent.message);
   const { error } = await admin.from("communications").insert({
     case_id: params.caseId,

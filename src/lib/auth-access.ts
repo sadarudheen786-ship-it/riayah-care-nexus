@@ -3,9 +3,17 @@
  * a signed key that the server makes for one quotation and two minutes.
  */
 export const PRINT_PATH = "/quotation-print";
+/** The same for one invoice (invoice-print.tsx). */
+export const INVOICE_PRINT_PATH = "/invoice-print";
 
 /** "/opinion" is the public page for a free second opinion (routes/opinion.ts). */
-const PUBLIC_AUTH_PATHS = new Set(["/login", "/reset-password", "/opinion", PRINT_PATH]);
+const PUBLIC_AUTH_PATHS = new Set([
+  "/login",
+  "/reset-password",
+  "/opinion",
+  PRINT_PATH,
+  INVOICE_PRINT_PATH,
+]);
 
 export function requiresPageAuthentication(pathname: string): boolean {
   if (pathname.startsWith("/api/")) return false;
@@ -59,12 +67,15 @@ const ADMIN_ONLY_PATHS = [
   "/finance",
   "/funnel",
   "/funnel-ads",
+  "/incidents",
   "/insights",
   "/reviews",
   "/settings/agents",
   "/settings/ads",
   "/settings/calls",
   "/settings/greetings",
+  "/settings/finance",
+  "/settings/embassies",
 ];
 
 export function isAdminOnlyPath(pathname: string): boolean {

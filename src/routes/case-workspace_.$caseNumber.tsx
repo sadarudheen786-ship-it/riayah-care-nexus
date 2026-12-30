@@ -27,6 +27,8 @@ import { DischargeCard } from "@/components/care/DischargeCard";
 import { ContactRules, FamilyCircleCard } from "@/components/care/FamilyCircleCard";
 import { HealthCalendarCard } from "@/components/care/HealthCalendarCard";
 import { NightAlerts } from "@/components/care/NightAlerts";
+import { ProtocolCard } from "@/components/care/ProtocolCard";
+import { CaseMoneyCard } from "@/components/finance/CaseMoneyCard";
 import { ReviewCard } from "@/components/agents/ReviewCard";
 import { TrustPackCard } from "@/components/agents/TrustPackCard";
 import { DoctorCallCard } from "@/components/calls/DoctorCallCard";
@@ -293,6 +295,7 @@ function CaseWorkspacePage() {
         >
           <div className="min-w-0 space-y-4 print:hidden">
             <NightAlerts caseId={ws.caseId} />
+            <ProtocolCard caseId={ws.caseId} contact={contact} />
             <ComplaintCard caseId={ws.caseId} phone={ws.patient.phone ?? ws.patient.whatsapp} />
             <DraftsToApprove caseId={ws.caseId} />
             <CallCard caseId={ws.caseId} contact={contact} />
@@ -315,6 +318,7 @@ function CaseWorkspacePage() {
             <DoctorCallCard ws={ws} contact={contact} />
             <TrustPackCard ws={ws} contact={contact} />
             <HospitalIds ws={ws} />
+            <CaseMoneyCard caseId={ws.caseId} />
           </div>
           <section
             ref={conversationRef}

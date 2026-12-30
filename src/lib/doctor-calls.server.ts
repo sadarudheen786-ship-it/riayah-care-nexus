@@ -105,7 +105,10 @@ type DraftTable =
   | "arrival_plans"
   | "discharge_translations"
   | "retention_messages"
-  | "greetings";
+  | "greetings"
+  | "protocol_messages"
+  | "commission_reminders"
+  | "invoices";
 
 /** Only one person at a time sends something, so that it goes out once. */
 export async function claim(

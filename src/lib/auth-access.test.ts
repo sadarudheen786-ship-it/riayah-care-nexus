@@ -22,6 +22,8 @@ describe("application authentication access rules", () => {
     assert.equal(isPatientPage("/q/abc123"), true);
     assert.equal(requiresPageAuthentication("/q/abc123"), false);
     assert.equal(requiresPageAuthentication("/quotation-print"), false);
+    assert.equal(requiresPageAuthentication("/invoice-print"), false);
+    assert.equal(requiresPageAuthentication("/invoice-print/x"), true);
     for (const path of [
       "/quotation-print/x",
       "/q",

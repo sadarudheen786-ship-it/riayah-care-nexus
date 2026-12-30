@@ -53,6 +53,10 @@ const LEAD_VIEWS = [
   "retention",
   "upcoming-follow-ups",
   "greetings",
+  "case-money",
+  "finance",
+  "protocol",
+  "open-protocols",
 ];
 
 /** Refreshes every view that shows leads after a change. */

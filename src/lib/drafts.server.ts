@@ -2,7 +2,8 @@
  * A message that the database drafted and a person decides: sent once, from here or from
  * the phone, or skipped. For the questions for a rating, the review requests, the driver
  * details before the arrival, the discharge summary in Arabic, and the reminders and offers
- * of the health calendar and the family health circle.
+ * of the health calendar and the family health circle, and the message to the family after a
+ * serious complication.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -21,7 +22,8 @@ export async function decideDraft(
     | "review_requests"
     | "arrival_plans"
     | "discharge_translations"
-    | "retention_messages",
+    | "retention_messages"
+    | "protocol_messages",
   input: {
     id: string;
     caseId: string;

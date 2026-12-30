@@ -91,11 +91,11 @@ export function hospitalLine(hospital: HospitalContact): string {
 }
 
 /** What the phone says. No name and nothing medical: anyone may pick up. */
-export function spokenAlert(leadId: string | null): string {
+export function spokenAlert(leadId: string | null, action = "press: I am on it"): string {
   if (!leadId) return "This is a test call from Riayah O S. The night alert works. Goodbye.";
   const digits = leadId.replace(/^RC-/i, "").split("").join(" ");
   const line = `Urgent alert from Riayah O S. A patient needs you now. Lead ${digits}.`;
-  return `${line} Open Riayah O S and press: I am on it. ${line}`;
+  return `${line} Open Riayah O S and ${action}. ${line}`;
 }
 
 export function nightMessage(input: {

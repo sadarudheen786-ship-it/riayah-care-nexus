@@ -1,9 +1,9 @@
 /**
  * The rules of migrations 0022 (ads, insights, calls), 0023 (first reply, doctor calls,
  * trust packs), 0024 (consent, quotation checks, ratings, services), 0025 (the public form,
- * the content calendar), 0026 (reviews, complaints) and 0027 (arrival, night alerts, discharge,
- * handover) in the database, tested on a small local database with every real migration
- * applied. Made-up data only.
+ * the content calendar), 0026 (reviews, complaints), 0027 (arrival, night alerts, discharge,
+ * handover), 0028 (staying in touch) and 0029 (money, serious complications) in the database,
+ * tested on a small local database with every real migration applied. Made-up data only.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -68,7 +68,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 to 0028", () => {
+describe("migrations 0022 to 0029", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -924,6 +924,315 @@ describe("migrations 0022 to 0028", () => {
         "INSERT INTO app_settings (key, value) VALUES ('special_days', '{}'), ('templates', '{}')",
       );
       await as("server", "DELETE FROM app_settings WHERE key IN ('special_days', 'templates')");
+    });
+  });
+
+  describe("0029: money", () => {
+    let hospitalId = "";
+    before(async () => {
+      const [row] = await as(
+        "server",
+        "INSERT INTO hospitals (name) VALUES ('Money Hospital') RETURNING id",
+      );
+      hospitalId = row.id as string;
+    });
+    const fee = (caseId: string, amount = 200) =>
+      as(
+        "server",
+        `INSERT INTO case_money (case_id, service_fee, currency, inr_rate, agreed_on)
+         VALUES ($1, $2, 'OMR', 230, '2027-01-02')`,
+        [caseId, amount],
+      );
+    const commission = async (caseId: string) =>
+      (
+        await as(
+          "server",
+          `INSERT INTO commissions (case_id, hospital_id, bill_amount, bill_currency, bill_on, rule,
+             expected_amount, currency, inr_rate)
+           VALUES ($1, $2, 500000, 'INR', '2027-01-03', '10% of the final bill', 50000, 'INR', 1)
+           RETURNING id`,
+          [caseId, hospitalId],
+        )
+      )[0].id as string;
+    const invoice = async (
+      caseId: string,
+      amount: number,
+      more: { commissionId?: string; tax?: number; year?: number; currency?: string } = {},
+    ) => {
+      const [row] = await as(
+        "server",
+        "SELECT create_invoice($1, $2, $3, $4, $5, $6, $7, 'RC-INV', '{}', $8) AS id",
+        [
+          more.commissionId ? "commission" : "service_fee",
+          caseId,
+          more.commissionId ?? null,
+          amount,
+          more.currency ?? (more.commissionId ? "INR" : "OMR"),
+          more.tax ?? null,
+          `${more.year ?? 2027}-01-05`,
+          null,
+        ],
+      );
+      const [found] = await as("server", "SELECT * FROM invoices WHERE id = $1", [row.id]);
+      return found;
+    };
+    const send = (id: unknown) =>
+      as(
+        "server",
+        "UPDATE invoices SET status = 'sent', sent_at = '2027-01-05T20:00Z' WHERE id = $1",
+        [id],
+      );
+    const pay = (invoiceId: unknown, commissionId: unknown, amount: number, isFinal = false) =>
+      as("server", "SELECT record_payment($1, $2, $3, '2027-01-10', 1, $4, $5) AS id", [
+        invoiceId,
+        commissionId,
+        amount,
+        isFinal,
+        null,
+      ]);
+    const cancel = (id: unknown, reason: string) =>
+      as("server", "SELECT cancel_invoice($1, $2, $3)", [id, reason, null]);
+    const one = async (table: string, id: unknown) =>
+      (await as("server", `SELECT * FROM ${table} WHERE id = $1`, [id]))[0];
+
+    it("counts the numbers of each year, and never uses one twice", async () => {
+      const caseId = await newCase();
+      await fee(caseId);
+      const first = await invoice(caseId, 50, { year: 2031 });
+      assert.equal(first.number, "RC-INV-2031-0001");
+      await cancel(first.id, "wrong amount");
+      assert.equal((await invoice(caseId, 50, { year: 2031 })).number, "RC-INV-2031-0002");
+      assert.equal((await invoice(caseId, 50, { year: 2032 })).number, "RC-INV-2032-0001");
+      // One that fails takes no number.
+      await assert.rejects(invoice(caseId, 500, { year: 2031 }), /more than the agreed fee/);
+      assert.equal((await invoice(caseId, 50, { year: 2031 })).number, "RC-INV-2031-0003");
+    });
+
+    it("keeps an invoice as it is: no delete, no change, and a reason to cancel", async () => {
+      const caseId = await newCase();
+      await fee(caseId);
+      const made = await invoice(caseId, 100, { tax: 5 });
+      assert.deepEqual([Number(made.tax_amount), Number(made.total)], [5, 105]);
+      await assert.rejects(
+        as("server", "DELETE FROM invoices WHERE id = $1", [made.id]),
+        /never deleted/,
+      );
+      for (const change of ["amount = 90, total = 95", "number = 'X-1'", "details = '{\"a\":1}'"]) {
+        await assert.rejects(
+          as("server", `UPDATE invoices SET ${change} WHERE id = $1`, [made.id]),
+          /cannot be changed/,
+          change,
+        );
+      }
+      await assert.rejects(cancel(made.id, "  "), /Write why/);
+      await cancel(made.id, "wrong name");
+      await assert.rejects(send(made.id), /stays as it is/);
+    });
+
+    it("invoices only the agreed currency", async () => {
+      const caseId = await newCase();
+      await assert.rejects(invoice(caseId, 10), /Enter the service fee/);
+      await fee(caseId);
+      await assert.rejects(invoice(caseId, 10, { currency: "USD" }), /agreed currency/);
+    });
+
+    it("takes payments up to what is open, only for an invoice that went out", async () => {
+      const caseId = await newCase();
+      await fee(caseId);
+      const { id } = await invoice(caseId, 200);
+      await assert.rejects(pay(id, null, 50), /Send the invoice first/);
+      await send(id);
+      const [line] = await pay(id, null, 50);
+      await assert.rejects(pay(id, null, 151), /more than what is open: 150/);
+      await assert.rejects(cancel(id, "a mistake"), /Remove the payment first/);
+      const row = await one("finance", line.id);
+      assert.deepEqual([row.entry_type, row.case_id], ["payment", caseId]);
+      await as("server", "SELECT remove_money_line($1)", [line.id]);
+      await assert.rejects(
+        as("server", "SELECT remove_money_line($1)", [line.id]),
+        /not there any more/,
+      );
+      await cancel(id, "a mistake");
+    });
+
+    it("follows a commission from the invoice to the payment", async () => {
+      const caseId = await newCase();
+      const commissionId = await commission(caseId);
+      const made = await invoice(caseId, 50000, { commissionId });
+      await assert.rejects(invoice(caseId, 50000, { commissionId }), /invoices_one_for_commission/);
+      await send(made.id);
+      // 20:00 UTC is the next day in India.
+      const day = async () => (await one("commissions", commissionId)).invoiced_on;
+      assert.equal(new Date((await day()) as string).toISOString().slice(0, 10), "2027-01-06");
+      await as(
+        "server",
+        "INSERT INTO commission_reminders (commission_id, subject, body) VALUES ($1, 's', 'b')",
+        [commissionId],
+      );
+      await assert.rejects(pay(null, commissionId, 10), /Write the payment down there/);
+      await assert.rejects(
+        as("server", "UPDATE commissions SET expected_amount = 1 WHERE id = $1", [commissionId]),
+        /Cancel the invoice/,
+      );
+      const [line] = await pay(made.id, null, 45000, true);
+      assert.ok((await one("commissions", commissionId)).settled_at);
+      const [reminder] = await as(
+        "server",
+        "SELECT status FROM commission_reminders WHERE commission_id = $1",
+        [commissionId],
+      );
+      assert.equal(reminder.status, "skipped");
+      await as("server", "SELECT remove_money_line($1)", [line.id]);
+      assert.equal((await one("commissions", commissionId)).settled_at, null);
+      await cancel(made.id, "wrong bill");
+      assert.equal(await day(), null);
+    });
+
+    it("shows every table with money to admins only", async () => {
+      const caseId = await newCase();
+      await fee(caseId);
+      const commissionId = await commission(caseId);
+      const { id } = await invoice(caseId, 20);
+      await send(id);
+      await pay(id, null, 20);
+      await as(
+        "server",
+        "INSERT INTO hospital_commission_rules (hospital_id, kind, percent) VALUES ($1, 'percent', 10)",
+        [hospitalId],
+      );
+      await as(
+        "server",
+        "INSERT INTO commission_reminders (commission_id, subject, body) VALUES ($1, 's', 'b')",
+        [commissionId],
+      );
+      for (const table of [
+        "case_money",
+        "commissions",
+        "invoices",
+        "finance",
+        "hospital_commission_rules",
+        "commission_reminders",
+      ]) {
+        assert.ok((await as("admin", `SELECT 1 FROM ${table}`)).length, table);
+        for (const who of ["staff", "viewer"] as const) {
+          assert.equal((await as(who, `SELECT 1 FROM ${table}`)).length, 0, `${who} ${table}`);
+        }
+        await assert.rejects(as("admin", `DELETE FROM ${table}`), /permission denied/, table);
+      }
+      await assert.rejects(as("admin", "SELECT 1 FROM invoice_numbers"), /permission denied/);
+      await assert.rejects(
+        as("staff", "SELECT cancel_invoice($1, 'made up', NULL)", [id]),
+        /permission denied/,
+      );
+      await assert.rejects(
+        as("server", "UPDATE hospital_commission_rules SET kind = 'fixed'"),
+        /check constraint/,
+      );
+    });
+  });
+
+  describe("0029: a serious complication", () => {
+    const start = async (caseId: string, who: Who = "staff") =>
+      (
+        await as(who, "SELECT start_protocol($1, 'staff', 'made up', 'نص', 'text') AS id", [caseId])
+      )[0].id as string;
+    const inIndia = async () => {
+      const caseId = await newCase();
+      await putAt(caseId, "admission");
+      return caseId;
+    };
+    const step = (id: string, name: string, state: string | null, who: Who = "staff") =>
+      as(who, "SELECT set_protocol_step($1, $2, $3, '')", [id, name, state]);
+
+    it("starts once, by staff, for a patient who is in India", async () => {
+      const early = await newCase();
+      await assert.rejects(start(early), /who is in India/);
+      const caseId = await inIndia();
+      await assert.rejects(start(caseId, "viewer"), /cannot change leads/);
+      await start(caseId);
+      await assert.rejects(start(caseId), /open already/);
+    });
+
+    it("keeps the first time of a step, and only the embassy can be not needed", async () => {
+      const id = await start(await inIndia());
+      await step(id, "owner_called", "done");
+      const time = async () =>
+        (
+          await as(
+            "staff",
+            "SELECT done_at::text AS at FROM protocol_steps WHERE protocol_id = $1",
+            [id],
+          )
+        )[0]?.at;
+      const first = await time();
+      await step(id, "owner_called", "done", "admin");
+      assert.equal(await time(), first);
+      await step(id, "owner_called", null);
+      assert.equal(await time(), undefined);
+      await assert.rejects(step(id, "doctor_contacted", "not_needed"), /check constraint/);
+      await step(id, "embassy_contacted", "not_needed");
+    });
+
+    it("ticks the family once the message went out", async () => {
+      const id = await start(await inIndia());
+      await as(
+        "server",
+        "UPDATE protocol_messages SET status = 'sent', decided_by = $2, decided_at = now() WHERE protocol_id = $1",
+        [id, null],
+      );
+      const rows = await as("staff", "SELECT step FROM protocol_steps WHERE protocol_id = $1", [
+        id,
+      ]);
+      assert.deepEqual(rows, [{ step: "family_informed" }]);
+    });
+
+    it("closes with a summary, and makes a record that only admins read", async () => {
+      const caseId = await inIndia();
+      const id = await start(caseId);
+      await db.query(
+        "UPDATE complication_protocols SET started_at = now() - interval '10 hours' WHERE id = $1",
+        [id],
+      );
+      await step(id, "owner_called", "done");
+      await as("staff", "SELECT add_protocol_update($1, 'The patient is stable', 'Desk')", [id]);
+      await db.query(
+        "UPDATE protocol_updates SET created_at = now() - interval '7 hours' WHERE protocol_id = $1",
+        [id],
+      );
+      const close = (summary: string) =>
+        as("staff", "SELECT close_protocol($1, $2)", [id, summary]);
+      await assert.rejects(close("short"), /short summary/);
+      await close("Made-up summary of the event.");
+      await assert.rejects(step(id, "documents_saved", "done"), /closed/);
+      assert.equal((await as("staff", "SELECT 1 FROM incident_records")).length, 0);
+      const [record] = await as("admin", "SELECT * FROM incident_records WHERE protocol_id = $1", [
+        id,
+      ]);
+      assert.equal(record.owner_minutes, 600);
+      assert.equal(record.doctor_minutes, null);
+      assert.equal(record.update_count, 1);
+      assert.equal(record.longest_gap_minutes, 420);
+      assert.deepEqual(record.missing_steps, [
+        "doctor_contacted",
+        "family_informed",
+        "embassy_contacted",
+        "documents_saved",
+      ]);
+      // The next one can start again.
+      await start(caseId);
+    });
+
+    it("closes also when nothing was ticked, and moves no lead", async () => {
+      const caseId = await inIndia();
+      const id = await start(caseId);
+      await as("staff", "SELECT close_protocol($1, 'It was a false alarm.')", [id]);
+      const [record] = await as("admin", "SELECT * FROM incident_records WHERE protocol_id = $1", [
+        id,
+      ]);
+      assert.equal((record.missing_steps as string[]).length, 5);
+      assert.equal(record.owner_minutes, null);
+      const [lead] = await as("server", "SELECT workflow_stage FROM cases WHERE id = $1", [caseId]);
+      assert.equal(lead.workflow_stage, "admission");
     });
   });
 });

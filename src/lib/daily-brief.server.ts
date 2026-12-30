@@ -171,13 +171,16 @@ export async function sendDailyBrief(
 
   const { emailSendingConfigured, sendEmail } = await import("@/lib/email/resend.server");
   const recipients = dailyBriefRecipients();
+  // Money goes only into the owner's email: all staff can read the saved brief.
+  const { overdueForBrief } = await import("@/lib/finance.server");
+  const overdue = await overdueForBrief(admin, now, appUrl()).catch(() => null);
   const result =
     emailSendingConfigured() && recipients.length
       ? await sendEmail({
           to: recipients,
           subject: brief.subject,
-          text: brief.text,
-          html: brief.html,
+          text: brief.text + (overdue?.text ?? ""),
+          html: brief.html + (overdue?.html ?? ""),
         })
       : ({ ok: false, message: "Email sending is not set up." } as const);
   if (briefId) {

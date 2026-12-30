@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { MAX_ATTEMPTS, hospitalLine } from "@/lib/night-alert";
 import { listNightAlerts, pressOnIt } from "@/lib/night-alert.functions";
 import type { NightAlert } from "@/lib/night-alert.server";
+import { StartProtocol } from "./StartProtocol";
 
 /** The emergencies at night that nobody took yet, with the numbers to call. */
 export function NightAlerts({ caseId = null }: { caseId?: string | null }) {
@@ -80,6 +81,7 @@ function Alert({ alert, isInLead }: { alert: NightAlert; isInLead: boolean }) {
             </Link>
           </Button>
         )}
+        <StartProtocol caseId={alert.caseId} from="alert" />
       </div>
     </section>
   );

@@ -39,6 +39,12 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
   and no family offers, for good. Never contact a family member who did not write to us.
   Special days are entered by the admin in Settings > Greetings, never calculated. The Meta
   templates live in `src/lib/retention.ts`: a changed text needs a new template name.
+- **Money:** everything about money is admin only, also in the timeline, the chat and the saved
+  daily brief (`src/lib/finance.ts`). Invoices, commission emails and payment reminders go out
+  only after the admin approves. An invoice is cancelled with a reason, never deleted or
+  changed, and its number is never used again.
+- **Serious complication:** the hospital decides about the treatment. The protocol
+  (`src/lib/complication.ts`) only records who did what and when.
 - **Language:** Arabic for patients in Gulf dialect, with the English meaning shown to staff.
 - **After each task:** run all tests, deploy, and report in plain words: what changed, URLs to
   check, any migration file name, and how to test with a made-up patient.

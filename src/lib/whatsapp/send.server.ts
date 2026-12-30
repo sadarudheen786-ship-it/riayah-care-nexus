@@ -54,6 +54,18 @@ export async function sendWhatsAppImage(
   return postMessage(to, { type: "image", image: { link, caption } });
 }
 
+/** A PDF that WhatsApp fetches from a short-lived link. */
+export async function sendWhatsAppDocument(
+  to: string,
+  file: { url: string; fileName: string },
+  caption: string,
+): Promise<SendResult> {
+  return postMessage(to, {
+    type: "document",
+    document: { link: file.url, filename: file.fileName, caption },
+  });
+}
+
 /** A text that Meta approved, the only kind WhatsApp takes after the 24 hours. */
 export async function sendWhatsAppTemplate(
   to: string,

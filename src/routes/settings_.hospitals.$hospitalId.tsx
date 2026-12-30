@@ -10,6 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Eye, ImagePlus, Star, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { HospitalCommissionForm } from "@/components/finance/HospitalCommissionForm";
 import { PageHeader } from "@/components/common/PageHeader";
 import { HospitalWordingForm } from "@/components/hospitals/HospitalWordingForm";
 import { Badge } from "@/components/ui/badge";
@@ -119,6 +120,7 @@ function EditHospitalPage() {
           <ExtraPhotos hospital={hospital.data} />
           <HospitalWordingForm key={`wording-${hospital.data.id}`} hospital={hospital.data} />
           <ContactsSection hospital={hospital.data} />
+          <HospitalCommissionForm hospitalId={hospital.data.id} />
         </>
       )}
     </div>

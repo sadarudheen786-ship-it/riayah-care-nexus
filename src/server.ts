@@ -68,6 +68,8 @@ async function runInternalJob(): Promise<Response> {
   let handover: unknown = null;
   let retention: unknown = null;
   let greetings: unknown = null;
+  let commissions: unknown = null;
+  let complications: unknown = null;
   let isAiFree = false;
   let ok = true;
   // First, because a reminder is about the next hour.
@@ -94,6 +96,14 @@ async function runInternalJob(): Promise<Response> {
   } catch {
     ok = false;
     console.error("[cron] the arrival job failed.");
+  }
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runProtocolJob } = await import("./lib/complication.server");
+    complications = await runProtocolJob(supabaseAdmin as never);
+  } catch {
+    ok = false;
+    console.error("[cron] the complication protocols failed.");
   }
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
@@ -191,6 +201,14 @@ async function runInternalJob(): Promise<Response> {
     ok = false;
     console.error("[cron] the daily brief job failed.");
   }
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { draftCommissionReminders } = await import("./lib/finance.server");
+    commissions = await draftCommissionReminders(supabaseAdmin as never);
+  } catch {
+    ok = false;
+    console.error("[cron] the reminders for commissions failed.");
+  }
   // Not in the run that sends the brief: each run has to stay within the Workers limits.
   if (dailyBrief === "skipped") {
     try {
@@ -259,6 +277,8 @@ async function runInternalJob(): Promise<Response> {
       handover,
       retention,
       greetings,
+      commissions,
+      complications,
     },
     { status: ok ? 200 : 500 },
   );

@@ -27,6 +27,7 @@ import {
   Plug,
   Workflow,
   Settings,
+  Siren,
   X,
   LogOut,
   type LucideIcon,
@@ -102,6 +103,7 @@ const ALL_NAV: NavItem[] = [
   { label: "Greetings", to: "/settings/greetings", icon: Gift, group: "Office" },
   { label: "Funnel ads", to: "/funnel-ads", icon: Megaphone, group: "Office" },
   { label: "Finance", to: "/finance", icon: Wallet, group: "Office" },
+  { label: "Incident review", to: "/incidents", icon: Siren, group: "Office" },
   { label: "Reports", to: "/reports", icon: BarChart3, group: "Office", parked: true },
   { label: "Documents", to: "/documents", icon: Files, group: "Office", parked: true },
   {

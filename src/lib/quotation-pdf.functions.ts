@@ -6,7 +6,6 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -21,11 +20,6 @@ import {
 import { loadPhotos } from "./quotation-photos";
 
 type Row = Record<string, unknown>;
-
-/** The part of Cloudflare Browser Run used here. */
-type BrowserBinding = {
-  quickAction: (action: "pdf", options: Record<string, unknown>) => Promise<Response>;
-};
 
 const TRY_AGAIN = "Could not make the PDF. Try again, or use Preview and Print or save PDF.";
 
@@ -47,37 +41,11 @@ export const createQuotationPdf = createServerFn({ method: "POST" })
     const { requireCheckedQuotation } = await import("./quotation-check.server");
     await requireCheckedQuotation(db, data.id);
 
-    const env = (globalThis as { __env__?: Record<string, unknown> }).__env__;
-    const browser = env?.BROWSER as BrowserBinding | undefined;
     const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
-    if (!browser || !secret) throw new Error(TRY_AGAIN);
-
+    if (!secret) throw new Error(TRY_AGAIN);
     const { makePrintKey } = await import("./quotation-print-key.server");
-    const { origin } = new URL(getRequest().url);
-    let response: Response;
-    try {
-      response = await browser.quickAction("pdf", {
-        // After the "#", so the key never reaches a server log.
-        url: `${origin}${PRINT_PATH}#${makePrintKey(data.id, secret)}`,
-        viewport: { width: 1280, height: 1200 },
-        gotoOptions: { waitUntil: "load", timeout: 30_000 },
-        waitForSelector: { selector: "[data-print-ready]", timeout: 30_000 },
-        pdfOptions: { printBackground: true, preferCSSPageSize: true },
-      });
-    } catch {
-      console.error("[quotation-pdf] the browser could not be started.");
-      throw new Error(TRY_AGAIN);
-    }
-    if (response.status === 429) {
-      throw new Error(
-        "Too many PDFs at once. Wait 10 seconds and try again. If it goes on, today's free limit is used up: use Preview and Print or save PDF.",
-      );
-    }
-    const file = Buffer.from(await response.arrayBuffer());
-    if (!response.ok || file.subarray(0, 5).toString("latin1") !== "%PDF-") {
-      console.error(`[quotation-pdf] no PDF came back (status ${response.status}).`);
-      throw new Error(TRY_AGAIN);
-    }
+    const { printToPdf } = await import("./pdf.server");
+    const file = await printToPdf(`${PRINT_PATH}#${makePrintKey(data.id, secret)}`);
     return { base64: file.toString("base64") };
   });
 

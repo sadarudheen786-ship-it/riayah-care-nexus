@@ -26,8 +26,10 @@ import { Route as FunnelAdsRouteImport } from './routes/funnel-ads'
 import { Route as HandoverRouteImport } from './routes/handover'
 import { Route as HospitalOpinionsRouteImport } from './routes/hospital-opinions'
 import { Route as HospitalsRouteImport } from './routes/hospitals'
+import { Route as IncidentsRouteImport } from './routes/incidents'
 import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as IntegrationsRouteImport } from './routes/integrations'
+import { Route as InvoicePrintRouteImport } from './routes/invoice-print'
 import { Route as LeadsRouteImport } from './routes/leads'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MedicalIntelligenceRouteImport } from './routes/medical-intelligence'
@@ -49,6 +51,8 @@ import { Route as QuotationsPreviewRouteImport } from './routes/quotations.previ
 import { Route as SettingsAdsRouteImport } from './routes/settings_.ads'
 import { Route as SettingsAgentsRouteImport } from './routes/settings_.agents'
 import { Route as SettingsCallsRouteImport } from './routes/settings_.calls'
+import { Route as SettingsEmbassiesRouteImport } from './routes/settings_.embassies'
+import { Route as SettingsFinanceRouteImport } from './routes/settings_.finance'
 import { Route as SettingsGreetingsRouteImport } from './routes/settings_.greetings'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
 import { Route as QuotationsPreviewMobileRouteImport } from './routes/quotations.preview_.mobile'
@@ -146,6 +150,11 @@ const HospitalsRoute = HospitalsRouteImport.update({
   path: '/hospitals',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IncidentsRoute = IncidentsRouteImport.update({
+  id: '/incidents',
+  path: '/incidents',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const InsightsRoute = InsightsRouteImport.update({
   id: '/insights',
   path: '/insights',
@@ -154,6 +163,11 @@ const InsightsRoute = InsightsRouteImport.update({
 const IntegrationsRoute = IntegrationsRouteImport.update({
   id: '/integrations',
   path: '/integrations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvoicePrintRoute = InvoicePrintRouteImport.update({
+  id: '/invoice-print',
+  path: '/invoice-print',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LeadsRoute = LeadsRouteImport.update({
@@ -261,6 +275,16 @@ const SettingsCallsRoute = SettingsCallsRouteImport.update({
   path: '/settings/calls',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsEmbassiesRoute = SettingsEmbassiesRouteImport.update({
+  id: '/settings_/embassies',
+  path: '/settings/embassies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsFinanceRoute = SettingsFinanceRouteImport.update({
+  id: '/settings_/finance',
+  path: '/settings/finance',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsGreetingsRoute = SettingsGreetingsRouteImport.update({
   id: '/settings_/greetings',
   path: '/settings/greetings',
@@ -337,8 +361,10 @@ export interface FileRoutesByFullPath {
   '/handover': typeof HandoverRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
+  '/incidents': typeof IncidentsRoute
   '/insights': typeof InsightsRoute
   '/integrations': typeof IntegrationsRoute
+  '/invoice-print': typeof InvoicePrintRoute
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/medical-intelligence': typeof MedicalIntelligenceRoute
@@ -359,6 +385,8 @@ export interface FileRoutesByFullPath {
   '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/calls': typeof SettingsCallsRoute
+  '/settings/embassies': typeof SettingsEmbassiesRoute
+  '/settings/finance': typeof SettingsFinanceRoute
   '/settings/greetings': typeof SettingsGreetingsRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
@@ -390,8 +418,10 @@ export interface FileRoutesByTo {
   '/handover': typeof HandoverRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
+  '/incidents': typeof IncidentsRoute
   '/insights': typeof InsightsRoute
   '/integrations': typeof IntegrationsRoute
+  '/invoice-print': typeof InvoicePrintRoute
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/medical-intelligence': typeof MedicalIntelligenceRoute
@@ -412,6 +442,8 @@ export interface FileRoutesByTo {
   '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/calls': typeof SettingsCallsRoute
+  '/settings/embassies': typeof SettingsEmbassiesRoute
+  '/settings/finance': typeof SettingsFinanceRoute
   '/settings/greetings': typeof SettingsGreetingsRoute
   '/quotations': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
@@ -444,8 +476,10 @@ export interface FileRoutesById {
   '/handover': typeof HandoverRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
+  '/incidents': typeof IncidentsRoute
   '/insights': typeof InsightsRoute
   '/integrations': typeof IntegrationsRoute
+  '/invoice-print': typeof InvoicePrintRoute
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/medical-intelligence': typeof MedicalIntelligenceRoute
@@ -466,6 +500,8 @@ export interface FileRoutesById {
   '/settings_/ads': typeof SettingsAdsRoute
   '/settings_/agents': typeof SettingsAgentsRoute
   '/settings_/calls': typeof SettingsCallsRoute
+  '/settings_/embassies': typeof SettingsEmbassiesRoute
+  '/settings_/finance': typeof SettingsFinanceRoute
   '/settings_/greetings': typeof SettingsGreetingsRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
@@ -499,8 +535,10 @@ export interface FileRouteTypes {
     | '/handover'
     | '/hospital-opinions'
     | '/hospitals'
+    | '/incidents'
     | '/insights'
     | '/integrations'
+    | '/invoice-print'
     | '/leads'
     | '/login'
     | '/medical-intelligence'
@@ -521,6 +559,8 @@ export interface FileRouteTypes {
     | '/settings/ads'
     | '/settings/agents'
     | '/settings/calls'
+    | '/settings/embassies'
+    | '/settings/finance'
     | '/settings/greetings'
     | '/quotations/'
     | '/api/intake/lead'
@@ -552,8 +592,10 @@ export interface FileRouteTypes {
     | '/handover'
     | '/hospital-opinions'
     | '/hospitals'
+    | '/incidents'
     | '/insights'
     | '/integrations'
+    | '/invoice-print'
     | '/leads'
     | '/login'
     | '/medical-intelligence'
@@ -574,6 +616,8 @@ export interface FileRouteTypes {
     | '/settings/ads'
     | '/settings/agents'
     | '/settings/calls'
+    | '/settings/embassies'
+    | '/settings/finance'
     | '/settings/greetings'
     | '/quotations'
     | '/api/intake/lead'
@@ -605,8 +649,10 @@ export interface FileRouteTypes {
     | '/handover'
     | '/hospital-opinions'
     | '/hospitals'
+    | '/incidents'
     | '/insights'
     | '/integrations'
+    | '/invoice-print'
     | '/leads'
     | '/login'
     | '/medical-intelligence'
@@ -627,6 +673,8 @@ export interface FileRouteTypes {
     | '/settings_/ads'
     | '/settings_/agents'
     | '/settings_/calls'
+    | '/settings_/embassies'
+    | '/settings_/finance'
     | '/settings_/greetings'
     | '/quotations/'
     | '/api/intake/lead'
@@ -659,8 +707,10 @@ export interface RootRouteChildren {
   HandoverRoute: typeof HandoverRoute
   HospitalOpinionsRoute: typeof HospitalOpinionsRoute
   HospitalsRoute: typeof HospitalsRoute
+  IncidentsRoute: typeof IncidentsRoute
   InsightsRoute: typeof InsightsRoute
   IntegrationsRoute: typeof IntegrationsRoute
+  InvoicePrintRoute: typeof InvoicePrintRoute
   LeadsRoute: typeof LeadsRoute
   LoginRoute: typeof LoginRoute
   MedicalIntelligenceRoute: typeof MedicalIntelligenceRoute
@@ -681,6 +731,8 @@ export interface RootRouteChildren {
   SettingsAdsRoute: typeof SettingsAdsRoute
   SettingsAgentsRoute: typeof SettingsAgentsRoute
   SettingsCallsRoute: typeof SettingsCallsRoute
+  SettingsEmbassiesRoute: typeof SettingsEmbassiesRoute
+  SettingsFinanceRoute: typeof SettingsFinanceRoute
   SettingsGreetingsRoute: typeof SettingsGreetingsRoute
   QuotationsIndexRoute: typeof QuotationsIndexRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
@@ -816,6 +868,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof HospitalsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/incidents': {
+      id: '/incidents'
+      path: '/incidents'
+      fullPath: '/incidents'
+      preLoaderRoute: typeof IncidentsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/insights': {
       id: '/insights'
       path: '/insights'
@@ -828,6 +887,13 @@ declare module '@tanstack/react-router' {
       path: '/integrations'
       fullPath: '/integrations'
       preLoaderRoute: typeof IntegrationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invoice-print': {
+      id: '/invoice-print'
+      path: '/invoice-print'
+      fullPath: '/invoice-print'
+      preLoaderRoute: typeof InvoicePrintRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/leads': {
@@ -977,6 +1043,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsCallsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/embassies': {
+      id: '/settings_/embassies'
+      path: '/settings/embassies'
+      fullPath: '/settings/embassies'
+      preLoaderRoute: typeof SettingsEmbassiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings_/finance': {
+      id: '/settings_/finance'
+      path: '/settings/finance'
+      fullPath: '/settings/finance'
+      preLoaderRoute: typeof SettingsFinanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings_/greetings': {
       id: '/settings_/greetings'
       path: '/settings/greetings'
@@ -1075,8 +1155,10 @@ const rootRouteChildren: RootRouteChildren = {
   HandoverRoute: HandoverRoute,
   HospitalOpinionsRoute: HospitalOpinionsRoute,
   HospitalsRoute: HospitalsRoute,
+  IncidentsRoute: IncidentsRoute,
   InsightsRoute: InsightsRoute,
   IntegrationsRoute: IntegrationsRoute,
+  InvoicePrintRoute: InvoicePrintRoute,
   LeadsRoute: LeadsRoute,
   LoginRoute: LoginRoute,
   MedicalIntelligenceRoute: MedicalIntelligenceRoute,
@@ -1097,6 +1179,8 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsAdsRoute: SettingsAdsRoute,
   SettingsAgentsRoute: SettingsAgentsRoute,
   SettingsCallsRoute: SettingsCallsRoute,
+  SettingsEmbassiesRoute: SettingsEmbassiesRoute,
+  SettingsFinanceRoute: SettingsFinanceRoute,
   SettingsGreetingsRoute: SettingsGreetingsRoute,
   QuotationsIndexRoute: QuotationsIndexRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,

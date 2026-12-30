@@ -29,6 +29,7 @@ import { ReviewsList } from "@/components/agents/ReviewCard";
 import { CareDraftsList } from "@/components/care/CareDraftsList";
 import { GreetingsToApprove } from "@/components/care/GreetingsToApprove";
 import { UpcomingFollowUps } from "@/components/care/UpcomingFollowUps";
+import { OpenProtocols } from "@/components/care/OpenProtocols";
 import { NightAlerts } from "@/components/care/NightAlerts";
 import { TrustPacksList } from "@/components/agents/TrustPackCard";
 import { DoctorCallsList } from "@/components/calls/DoctorCallCard";
@@ -211,6 +212,7 @@ function CommandCenterPage() {
       ) : (
         <>
           <NightAlerts />
+          <OpenProtocols />
           <DraftsToApprove />
           <TrustPacksList />
           <PulsesList />

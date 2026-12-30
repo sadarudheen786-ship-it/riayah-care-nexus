@@ -1,0 +1,127 @@
+/*
+ * An invoice: one A4 page in the look of the patient quotation (quotation.css), English at the
+ * left and Arabic at the right.
+ */
+.inv-both {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6mm;
+}
+
+.inv-label {
+  color: var(--qd-gold-text);
+  font-size: 0.94em;
+}
+
+.inv-title {
+  padding-bottom: 1mm;
+  font-size: 1.9em;
+  line-height: 1.3;
+}
+
+.inv-parties {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10mm;
+}
+
+.inv-parties p,
+.inv-bank p {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.inv-parties strong {
+  color: var(--qd-deep);
+  font-size: 1.12em;
+  font-weight: 600;
+}
+
+.inv-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-block: 0.25mm solid var(--qd-gold);
+}
+
+.inv-facts > div {
+  padding: 2mm 3mm;
+}
+
+.inv-facts > div + div {
+  border-left: 0.2mm solid var(--qd-line);
+}
+
+.inv-facts dd {
+  font-weight: 600;
+}
+
+.inv-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.inv-table :is(th, td) {
+  padding: 2.5mm 3mm;
+  border-bottom: 0.2mm solid var(--qd-line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.inv-table :is(th, td):last-child {
+  width: 46mm;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.inv-table thead th {
+  border-block: 0.3mm solid var(--qd-gold);
+  background: var(--qd-cream);
+  font-weight: 500;
+}
+
+.inv-table td p.qd-ar {
+  margin-top: 1mm;
+  text-align: right;
+}
+
+.inv-table tfoot tr:last-child > * {
+  border-block: 0.3mm solid var(--qd-gold);
+  background: var(--qd-cream);
+  color: var(--qd-deep);
+  font-weight: 600;
+}
+
+.inv-table tfoot tr:last-child > :last-child {
+  font-size: 1.3em;
+}
+
+.inv-bank {
+  padding: 3mm 4mm;
+  border: 0.25mm solid var(--qd-line);
+  background: var(--qd-cream);
+}
+
+.inv-cancelled {
+  padding: 1.5mm 4mm;
+  border: 0.5mm solid #b91c1c;
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.inv-screen {
+  overflow-x: auto;
+  padding: 4mm;
+}
+
+@media print {
+  .inv-screen {
+    overflow: visible;
+    padding: 0;
+  }
+
+  .inv-screen .qd-page {
+    min-height: 296mm;
+    box-shadow: none;
+  }
+}

@@ -20,6 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   isPatientPage,
   pageAfterSignIn,
+  INVOICE_PRINT_PATH,
   PRINT_PATH,
   requiresPageAuthentication,
 } from "@/lib/auth-access";
@@ -169,7 +170,13 @@ function RootComponent() {
   // The sign-in pages, and the quotation as a patient sees it on a phone.
   const isWithoutMenus =
     isPatientPage(pathname) ||
-    ["/login", "/reset-password", "/quotations/preview/mobile", PRINT_PATH].includes(pathname);
+    [
+      "/login",
+      "/reset-password",
+      "/quotations/preview/mobile",
+      PRINT_PATH,
+      INVOICE_PRINT_PATH,
+    ].includes(pathname);
 
   return (
     <QueryClientProvider client={queryClient}>

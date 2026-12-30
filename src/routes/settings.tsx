@@ -8,10 +8,12 @@ import {
   ChevronRight,
   Gift,
   Copy,
+  Landmark,
   Megaphone,
   Phone,
   UserPlus,
   Users,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -84,6 +86,18 @@ const SETTINGS_PAGES = [
     icon: Megaphone,
     title: "Ad costs",
     about: "What each ad or campaign costs a day, for the Funnel.",
+  },
+  {
+    to: "/settings/finance",
+    icon: Wallet,
+    title: "Finance and invoices",
+    about: "Your business and bank details, invoice numbers, tax and exchange rates.",
+  },
+  {
+    to: "/settings/embassies",
+    icon: Landmark,
+    title: "Embassy contacts",
+    about: "Who staff call for a patient's country after a serious complication.",
   },
 ] as const;
 
@@ -438,7 +452,8 @@ function HospitalsSection() {
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
         Partner hospitals and where "Send to hospital" emails go: the hospital's medical-opinions
-        contact, else its own email. Open "Edit profile" for photos, specialties and contacts.
+        contact, else its own email. Open "Edit profile" for photos, specialties, contacts and the
+        commission.
       </p>
       <div className="mt-4 grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <ul className="divide-y divide-border">
