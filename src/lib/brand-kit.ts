@@ -77,6 +77,23 @@ export function readKit(value: unknown): Kit {
   return read.success ? read.data : { colours: [], fonts: [] };
 }
 
+/** The colours and fonts of the logo, the website and the quotation. */
+export const PACK_KIT: Kit = {
+  colours: [
+    { name: "Brand green", hex: "#0e5f56" },
+    { name: "Gold", hex: "#d1a64c" },
+    { name: "Mint", hex: "#b6dcd1" },
+    { name: "Deep green", hex: "#0a4640" },
+    { name: "Text", hex: "#12302c" },
+  ],
+  fonts: [
+    { name: "Lora", use: "English headings and the quotation" },
+    { name: "Figtree", use: "English text" },
+    { name: "Amiri", use: "Arabic headings" },
+    { name: "IBM Plex Sans Arabic", use: "Arabic text" },
+  ],
+};
+
 /* ---------- "Check a design" ---------- */
 
 type Rgb = [number, number, number];

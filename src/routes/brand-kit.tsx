@@ -46,6 +46,7 @@ import {
 } from "@/lib/brand-kit";
 import {
   addBrandFile,
+  addBrandPack,
   checkDesign,
   getBrandFile,
   getBrandKit,
@@ -130,12 +131,28 @@ function Files({ files, isAdmin }: { files: BrandFile[]; isAdmin: boolean }) {
           ))
         ) : (
           <p className="text-sm text-muted-foreground">
-            {isAdmin ? "No files yet. Add the logo first." : "No files yet. The admin adds them."}
+            {isAdmin ? "No files yet." : "No files yet. The admin adds them."}
           </p>
         )}
+        {isAdmin && !files.some((f) => f.kind === "logo") ? <AddPack /> : null}
         {isAdmin ? <AddFile /> : null}
       </div>
     </Widget>
+  );
+}
+
+function AddPack() {
+  const add = useServerFn(addBrandPack);
+  const adding = useSaving(KEY, () => add());
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-muted p-4 text-sm">
+      <p className="min-w-0 flex-1 basis-64">
+        Your finished brand pack is ready: 7 logos, 5 colours and 4 fonts.
+      </p>
+      <Button className="h-11 sm:h-9" disabled={adding.isPending} onClick={() => adding.mutate()}>
+        {adding.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Add our brand pack
+      </Button>
+    </div>
   );
 }
 
@@ -165,8 +182,10 @@ function FileCard({ file, isAdmin }: { file: BrandFile; isAdmin: boolean }) {
   const removing = useSaving(KEY, () => remove({ data: { id: file.id } }));
   return (
     <li className="overflow-hidden rounded-xl border border-border">
-      {/* White in dark mode too: most logos are made for a light page. */}
-      <div className="flex h-40 items-center justify-center bg-white p-4">
+      {/* White in dark mode too: most logos are made for a light page, the white ones for green. */}
+      <div
+        className={`flex h-40 items-center justify-center p-4 ${/white/i.test(file.name) ? "bg-[#0e5f56]" : "bg-white"}`}
+      >
         {look.data ? (
           <img
             src={`data:${look.data.mimeType};base64,${look.data.base64}`}

@@ -1,13 +1,16 @@
+import { readFileSync, readdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { EMPTY_BRAND, checkBrand, misspelledName, readBrand, type Brand } from "./brand";
 import {
+  PACK_KIT,
   brandFileType,
   colourDistance,
   colourIssue,
   designIssues,
   kitSchema,
   mainColours,
+  readKit,
 } from "./brand-kit";
 
 const brand: Brand = {
@@ -65,6 +68,16 @@ describe("brand voice guard", () => {
 });
 
 describe("brand kit", () => {
+  it("has a pack that the kit accepts", () => {
+    const folder = new URL("../assets/brand-pack/", import.meta.url);
+    const files = readdirSync(folder);
+    assert.equal(files.length, 7);
+    for (const file of files) {
+      assert.equal(brandFileType(readFileSync(new URL(file, folder))), "image/svg+xml", file);
+    }
+    assert.deepEqual(readKit(PACK_KIT), PACK_KIT);
+  });
+
   const bytes = (text: string) => new TextEncoder().encode(text);
   const kit = kitSchema.parse({
     colours: [

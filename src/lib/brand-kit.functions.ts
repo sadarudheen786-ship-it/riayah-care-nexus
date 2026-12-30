@@ -9,6 +9,7 @@ import {
   BRAND_FILE_KEYS,
   BRAND_FILE_TYPES,
   MAX_BRAND_FILE_BYTES,
+  PACK_KIT,
   brandFileType,
   colourIssue,
   designAnswer,
@@ -101,6 +102,38 @@ export const getBrandFile = createServerFn({ method: "GET" })
     },
   );
 
+async function storeFile(
+  admin: SupabaseClient,
+  staffId: string | null,
+  file: { kind: BrandFile["kind"]; name: string; bytes: Uint8Array; mimeType: string },
+) {
+  const path = `${file.kind}/${crypto.randomUUID()}.${BRAND_FILE_TYPES[file.mimeType]}`;
+  // The row first: without the migration there is no place for the file either.
+  const { data: row, error } = await admin
+    .from("brand_files")
+    .insert({
+      kind: file.kind,
+      name: file.name,
+      path,
+      mime_type: file.mimeType,
+      bytes: file.bytes.length,
+      added_by: staffId,
+    })
+    .select("id")
+    .single();
+  if (error) fail(error);
+  const stored = await admin.storage
+    .from(BUCKET)
+    .upload(path, file.bytes, { contentType: file.mimeType });
+  if (stored.error) {
+    await admin
+      .from("brand_files")
+      .delete()
+      .eq("id", (row as Row).id);
+    throw new Error("The file could not be stored. Try again.");
+  }
+}
+
 export const addBrandFile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => {
@@ -123,30 +156,7 @@ export const addBrandFile = createServerFn({ method: "POST" })
     const bytes = base64ToBytes(data.base64);
     const mimeType = brandFileType(bytes);
     if (!mimeType) throw new Error("Use an SVG, PNG, JPG, WebP or PDF file.");
-    const admin = await adminDb();
-    const path = `${data.kind}/${crypto.randomUUID()}.${BRAND_FILE_TYPES[mimeType]}`;
-    // The row first: without the migration there is no place for the file either.
-    const { data: row, error } = await admin
-      .from("brand_files")
-      .insert({
-        kind: data.kind,
-        name: data.name,
-        path,
-        mime_type: mimeType,
-        bytes: bytes.length,
-        added_by: staffId,
-      })
-      .select("id")
-      .single();
-    if (error) fail(error);
-    const stored = await admin.storage.from(BUCKET).upload(path, bytes, { contentType: mimeType });
-    if (stored.error) {
-      await admin
-        .from("brand_files")
-        .delete()
-        .eq("id", (row as Row).id);
-      throw new Error("The file could not be stored. Try again.");
-    }
+    await storeFile(await adminDb(), staffId, { ...data, bytes, mimeType });
     return { message: "Added to the kit." };
   });
 
@@ -167,6 +177,40 @@ export const removeBrandFile = createServerFn({ method: "POST" })
     return { message: "Removed from the kit." };
   });
 
+async function storeKit(admin: SupabaseClient, staffId: string | null, kit: Kit) {
+  const { error } = await admin
+    .from("app_settings")
+    .upsert(
+      { key: "brand_kit", value: kit, updated_by: staffId, updated_at: new Date().toISOString() },
+      { onConflict: "key" },
+    );
+  if (error) fail(error);
+}
+
+/** Our finished logos, colours and fonts in one go. What is already in the kit stays as it is. */
+export const addBrandPack = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ message: string }> => {
+    const staffId = await requireAdmin(context);
+    const { PACK_LOGOS } = await import("./brand-pack.server");
+    const admin = await adminDb();
+    const { data, error } = await admin.from("brand_files").select("name").eq("kind", "logo");
+    if (error) fail(error);
+    const there = new Set((data as Row[]).map((row) => row.name));
+    // One after the other, so that they keep their order.
+    for (const { name, svg } of PACK_LOGOS) {
+      if (there.has(name)) continue;
+      const bytes = new TextEncoder().encode(svg);
+      await storeFile(admin, staffId, { kind: "logo", name, bytes, mimeType: "image/svg+xml" });
+    }
+    const kit = await loadKit(admin);
+    await storeKit(admin, staffId, {
+      colours: kit.colours.length ? kit.colours : PACK_KIT.colours,
+      fonts: kit.fonts.length ? kit.fonts : PACK_KIT.fonts,
+    });
+    return { message: "Your brand pack is in the kit." };
+  });
+
 export const saveKit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => {
@@ -176,16 +220,7 @@ export const saveKit = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }): Promise<{ message: string }> => {
     const staffId = await requireAdmin(context);
-    const { error } = await (await adminDb()).from("app_settings").upsert(
-      {
-        key: "brand_kit",
-        value: data,
-        updated_by: staffId,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "key" },
-    );
-    if (error) fail(error);
+    await storeKit(await adminDb(), staffId, data);
     return { message: "Saved." };
   });
 
