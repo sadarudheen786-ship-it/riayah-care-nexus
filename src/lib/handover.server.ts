@@ -58,6 +58,8 @@ const DRAFTS: [table: string, status: string, label: string][] = [
   ["satisfaction_pulses", "draft", "A question for a rating waits for approval"],
   ["review_requests", "draft", "A review request waits for approval"],
   ["discharge_translations", "draft", "The discharge summary in Arabic waits for a check"],
+  ["retention_messages", "draft", "A reminder or an offer for the family waits for approval"],
+  ["health_followups", "suggested", "A follow-up from a hospital paper waits to be confirmed"],
 ];
 
 type Section = { staffId: string | null; patients: HandoverPatient[] };

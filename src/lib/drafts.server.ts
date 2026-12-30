@@ -1,7 +1,8 @@
 /**
  * A message that the database drafted and a person decides: sent once, from here or from
  * the phone, or skipped. For the questions for a rating, the review requests, the driver
- * details before the arrival and the discharge summary in Arabic.
+ * details before the arrival, the discharge summary in Arabic, and the reminders and offers
+ * of the health calendar and the family health circle.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -15,8 +16,19 @@ export type DraftStaff = { personId: string; person: Row | null | undefined; sta
 /** What staff read after it, and what the timeline says about it. */
 export async function decideDraft(
   admin: SupabaseClient,
-  table: "satisfaction_pulses" | "review_requests" | "arrival_plans" | "discharge_translations",
-  input: { id: string; caseId: string; decision: DraftDecision; staff: DraftStaff },
+  table:
+    | "satisfaction_pulses"
+    | "review_requests"
+    | "arrival_plans"
+    | "discharge_translations"
+    | "retention_messages",
+  input: {
+    id: string;
+    caseId: string;
+    decision: DraftDecision;
+    staff: DraftStaff;
+    template?: Parameters<typeof sendPatientWhatsApp>[1]["template"];
+  },
 ): Promise<{ message: string; event: { event: "sent" | "skipped"; method?: string } }> {
   const { id, caseId, decision, staff } = input;
   await claim(admin, table, id, ["draft"]);
@@ -31,7 +43,12 @@ export async function decideDraft(
   }
   if (decision.kind === "send") {
     try {
-      message = await sendPatientWhatsApp(admin, { caseId, ...staff, text: decision.text });
+      message = await sendPatientWhatsApp(admin, {
+        caseId,
+        ...staff,
+        text: decision.text,
+        template: input.template,
+      });
     } catch (error) {
       await release(admin, table, id);
       throw error;

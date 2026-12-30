@@ -5,6 +5,7 @@
  */
 
 import { ARRIVAL_ACTION, arrivalEventText } from "./arrival";
+import { RETENTION_ACTION, retentionEventText } from "./retention";
 import { CALL_ACTION, callEventText } from "./calls";
 import { CONSENT_ACTION, consentEventText } from "./consent";
 import { COMPLAINT_ACTION, complaintEventText } from "./complaints";
@@ -462,6 +463,8 @@ export function auditEventText(
       return dischargeEventText(change);
     case DISCHARGE_ITEM_ACTION:
       return dischargeItemText(change);
+    case RETENTION_ACTION:
+      return retentionEventText(change);
     case NIGHT_ACTION:
       return nightEventText(change);
     case CALL_ACTION:

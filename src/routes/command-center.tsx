@@ -27,6 +27,8 @@ import { ComplaintSteps } from "@/components/agents/ComplaintCard";
 import { PulsesList } from "@/components/agents/PulseCard";
 import { ReviewsList } from "@/components/agents/ReviewCard";
 import { CareDraftsList } from "@/components/care/CareDraftsList";
+import { GreetingsToApprove } from "@/components/care/GreetingsToApprove";
+import { UpcomingFollowUps } from "@/components/care/UpcomingFollowUps";
 import { NightAlerts } from "@/components/care/NightAlerts";
 import { TrustPacksList } from "@/components/agents/TrustPackCard";
 import { DoctorCallsList } from "@/components/calls/DoctorCallCard";
@@ -214,6 +216,8 @@ function CommandCenterPage() {
           <PulsesList />
           <ReviewsList />
           <CareDraftsList />
+          <GreetingsToApprove />
+          <UpcomingFollowUps isShort />
           <CallsList />
           <DoctorCallsList />
           <div className="grid items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">

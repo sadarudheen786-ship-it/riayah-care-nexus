@@ -49,6 +49,7 @@ import { Route as QuotationsPreviewRouteImport } from './routes/quotations.previ
 import { Route as SettingsAdsRouteImport } from './routes/settings_.ads'
 import { Route as SettingsAgentsRouteImport } from './routes/settings_.agents'
 import { Route as SettingsCallsRouteImport } from './routes/settings_.calls'
+import { Route as SettingsGreetingsRouteImport } from './routes/settings_.greetings'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
 import { Route as QuotationsPreviewMobileRouteImport } from './routes/quotations.preview_.mobile'
 import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
@@ -260,6 +261,11 @@ const SettingsCallsRoute = SettingsCallsRouteImport.update({
   path: '/settings/calls',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsGreetingsRoute = SettingsGreetingsRouteImport.update({
+  id: '/settings_/greetings',
+  path: '/settings/greetings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiIntakeLeadRoute = ApiIntakeLeadRouteImport.update({
   id: '/api/intake/lead',
   path: '/api/intake/lead',
@@ -353,6 +359,7 @@ export interface FileRoutesByFullPath {
   '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/calls': typeof SettingsCallsRoute
+  '/settings/greetings': typeof SettingsGreetingsRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
@@ -405,6 +412,7 @@ export interface FileRoutesByTo {
   '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/calls': typeof SettingsCallsRoute
+  '/settings/greetings': typeof SettingsGreetingsRoute
   '/quotations': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
@@ -458,6 +466,7 @@ export interface FileRoutesById {
   '/settings_/ads': typeof SettingsAdsRoute
   '/settings_/agents': typeof SettingsAgentsRoute
   '/settings_/calls': typeof SettingsCallsRoute
+  '/settings_/greetings': typeof SettingsGreetingsRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview_/mobile': typeof QuotationsPreviewMobileRoute
@@ -512,6 +521,7 @@ export interface FileRouteTypes {
     | '/settings/ads'
     | '/settings/agents'
     | '/settings/calls'
+    | '/settings/greetings'
     | '/quotations/'
     | '/api/intake/lead'
     | '/quotations/preview/mobile'
@@ -564,6 +574,7 @@ export interface FileRouteTypes {
     | '/settings/ads'
     | '/settings/agents'
     | '/settings/calls'
+    | '/settings/greetings'
     | '/quotations'
     | '/api/intake/lead'
     | '/quotations/preview/mobile'
@@ -616,6 +627,7 @@ export interface FileRouteTypes {
     | '/settings_/ads'
     | '/settings_/agents'
     | '/settings_/calls'
+    | '/settings_/greetings'
     | '/quotations/'
     | '/api/intake/lead'
     | '/quotations/preview_/mobile'
@@ -669,6 +681,7 @@ export interface RootRouteChildren {
   SettingsAdsRoute: typeof SettingsAdsRoute
   SettingsAgentsRoute: typeof SettingsAgentsRoute
   SettingsCallsRoute: typeof SettingsCallsRoute
+  SettingsGreetingsRoute: typeof SettingsGreetingsRoute
   QuotationsIndexRoute: typeof QuotationsIndexRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
   QuotationsPreviewMobileRoute: typeof QuotationsPreviewMobileRoute
@@ -964,6 +977,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsCallsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/greetings': {
+      id: '/settings_/greetings'
+      path: '/settings/greetings'
+      fullPath: '/settings/greetings'
+      preLoaderRoute: typeof SettingsGreetingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/intake/lead': {
       id: '/api/intake/lead'
       path: '/api/intake/lead'
@@ -1077,6 +1097,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsAdsRoute: SettingsAdsRoute,
   SettingsAgentsRoute: SettingsAgentsRoute,
   SettingsCallsRoute: SettingsCallsRoute,
+  SettingsGreetingsRoute: SettingsGreetingsRoute,
   QuotationsIndexRoute: QuotationsIndexRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
   QuotationsPreviewMobileRoute: QuotationsPreviewMobileRoute,

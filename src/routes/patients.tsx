@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ModulePlaceholder } from "@/components/common/ModulePlaceholder";
+import { PageHeader } from "@/components/common/PageHeader";
+import { UpcomingFollowUps } from "@/components/care/UpcomingFollowUps";
 
 export const Route = createFileRoute("/patients")({
   head: () => ({
@@ -7,22 +8,18 @@ export const Route = createFileRoute("/patients")({
       { title: "Patients — RiayahOS" },
       {
         name: "description",
-        content: "Complete patient records, journey timelines and care coordination.",
+        content: "The follow-ups that hospitals asked our patients to come back for.",
       },
-      { property: "og:title", content: "Patients — RiayahOS" },
-      {
-        property: "og:description",
-        content: "Complete patient records, journey timelines and care coordination.",
-      },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: () => (
-    <ModulePlaceholder
-      title="Patients"
-      description="Complete patient records, journey timelines and care coordination."
-      eyebrow="Module"
-    />
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Patients"
+        title="Patients"
+        subtitle="What the hospitals asked our patients to come back for, the nearest first."
+      />
+      <UpcomingFollowUps />
+    </div>
   ),
 });

@@ -76,6 +76,8 @@ export async function sendPatientWhatsApp(
     buttons?: readonly { id: string; title: string }[];
     /** Photos after the text. Without a link, a photo could not be read. */
     images?: readonly { url: string | null; label: string }[];
+    /** The same text as an approved template, for when the 24 hours are over. */
+    template?: { name: string; language: string; params: readonly string[] };
   },
 ): Promise<string> {
   const [comms, others] = await Promise.all([
@@ -103,7 +105,8 @@ export async function sendPatientWhatsApp(
   const incoming = [last?.occurred_at, ((others.data ?? []) as Row[])[0]?.received_at]
     .filter((at): at is string => typeof at === "string")
     .map((occurredAt) => ({ kind: "whatsapp", direction: "incoming", occurredAt }));
-  if (!replyWindowEnd(incoming)) {
+  const isOpen = replyWindowEnd(incoming) !== null;
+  if (!isOpen && !params.template) {
     throw new Error(
       "The patient's last message is over 24 hours old, so WhatsApp does not allow a reply from here. Use Open WhatsApp.",
     );
@@ -114,9 +117,15 @@ export async function sendPatientWhatsApp(
     whatsappNumber(text(params.person?.whatsapp_number), text(params.person?.primary_phone));
   if (!to) throw new Error("This lead has no full WhatsApp number.");
 
-  const { sendWhatsAppImage, sendWhatsAppText } = await import("./whatsapp/send.server");
-  const sent = await sendWhatsAppText(to, params.text, params.buttons);
-  if (!sent.ok) throw new Error(`Not sent: ${sent.message}`);
+  const { sendWhatsAppImage, sendWhatsAppTemplate, sendWhatsAppText } =
+    await import("./whatsapp/send.server");
+  const sent =
+    params.template && !isOpen
+      ? await sendWhatsAppTemplate(to, params.template)
+      : await sendWhatsAppText(to, params.text, params.buttons);
+  if (!sent.ok) {
+    throw Object.assign(new Error(`Not sent: ${sent.message}`), { isBusy: sent.isBusy === true });
+  }
   const save = (body: string, messageId: string | null) =>
     admin.from("communications").insert({
       case_id: params.caseId,

@@ -42,7 +42,8 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 /**
  * The cron jobs (only the in-process cron request carries the one-time token):
  * tell hospitals about arrivals, read one new hospital reply or retry one pending AI reading, alert on urgent words and
- * prepare one missed reply suggestion, translate a discharge summary, let the Hospital chaser
+ * prepare one missed reply suggestion, translate a discharge summary or read the follow-ups
+ * in a hospital paper, prepare reminders and greetings and send the approved greetings, let the Hospital chaser
  * send due reminders, once a day after 08:00 India time send the daily brief and after
  * 19:00 the handover, and let
  * the Follow-up agent prepare drafts for staff. On Mondays also the weekly funnel email,
@@ -65,6 +66,8 @@ async function runInternalJob(): Promise<Response> {
   let arrivals: unknown = null;
   let discharge: unknown = null;
   let handover: unknown = null;
+  let retention: unknown = null;
+  let greetings: unknown = null;
   let isAiFree = false;
   let ok = true;
   // First, because a reminder is about the next hour.
@@ -139,6 +142,25 @@ async function runInternalJob(): Promise<Response> {
       isAiFree = false;
       console.error("[cron] the discharge translator failed.");
     }
+  }
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runRetentionJob } = await import("./lib/retention.server");
+    const outcome = await runRetentionJob(supabaseAdmin as never, { mayAskAi: isAiFree });
+    retention = outcome;
+    if (outcome.isAiUsed) isAiFree = false;
+  } catch {
+    ok = false;
+    isAiFree = false;
+    console.error("[cron] the health calendar failed.");
+  }
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runGreetingsJob } = await import("./lib/greetings.server");
+    greetings = await runGreetingsJob(supabaseAdmin as never);
+  } catch {
+    ok = false;
+    console.error("[cron] the greetings failed.");
   }
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
@@ -235,6 +257,8 @@ async function runInternalJob(): Promise<Response> {
       arrivals,
       discharge,
       handover,
+      retention,
+      greetings,
     },
     { status: ok ? 200 : 500 },
   );

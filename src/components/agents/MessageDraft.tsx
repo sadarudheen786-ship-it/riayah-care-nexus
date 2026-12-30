@@ -38,6 +38,7 @@ export function MessageDraft({
   english,
   contact,
   byHand,
+  hasTemplate = false,
   isPending,
   onSend,
   onSentByPhone,
@@ -51,6 +52,8 @@ export function MessageDraft({
   contact: Contact | null;
   /** Why it is always sent by hand, for somebody whose chat is not in RiayahOS. */
   byHand?: string;
+  /** Meta approved this text as it is, so it can go out after the 24 hours too. */
+  hasTemplate?: boolean;
   isPending: boolean;
   onSend: (text: string) => void;
   onSentByPhone?: (text: string) => void;
@@ -58,7 +61,8 @@ export function MessageDraft({
   const [text, setText] = useState(first);
   const [isEditing, setIsEditing] = useState(false);
   const chatUrl = contact && whatsappChatUrl(contact.whatsapp);
-  const canSend = !contact || contact.replyUntil !== null;
+  const usesTemplate = contact?.replyUntil === null && hasTemplate;
+  const canSend = !contact || contact.replyUntil !== null || (usesTemplate && text === first);
   const isEmpty = !text.trim();
   const language = isArabic ? { dir: "rtl", lang: "ar" } : { dir: "ltr", lang: "en" };
   const copy = async () => {
@@ -101,7 +105,14 @@ export function MessageDraft({
           <p className="whitespace-pre-line break-words text-muted-foreground">{english}</p>
         </details>
       ) : null}
-      {canSend ? null : (
+      {usesTemplate ? (
+        <p className="text-[13px] text-muted-foreground">
+          {text === first
+            ? "The patient last wrote more than 24 hours ago. It goes out as the template that Meta approved."
+            : "You changed the text. Meta approved only the first one, so send this one from your phone."}
+        </p>
+      ) : null}
+      {canSend || usesTemplate ? null : (
         <p className="text-[13px] text-muted-foreground">
           {byHand ??
             "The patient last wrote more than 24 hours ago, so WhatsApp does not let RiayahOS send this."}

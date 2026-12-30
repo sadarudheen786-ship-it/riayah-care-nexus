@@ -68,7 +68,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 to 0027", () => {
+describe("migrations 0022 to 0028", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -768,5 +768,162 @@ describe("migrations 0022 to 0027", () => {
     );
     const seen = async (who: Who) => (await as(who, "SELECT * FROM handovers")).length;
     assert.deepEqual([await seen("staff"), await seen("admin"), await seen("viewer")], [1, 2, 0]);
+  });
+
+  describe("0028: staying in touch", () => {
+    /** A made-up patient of their own, at a stage. */
+    const patient = async (stage: string) => {
+      const [person] = await as(
+        "server",
+        "INSERT INTO persons (first_name) VALUES ('Made-up') RETURNING id",
+      );
+      const caseId = await newCase();
+      await db.query("UPDATE cases SET person_id = $2 WHERE id = $1", [caseId, person.id]);
+      await putAt(caseId, stage);
+      return { caseId, personId: person.id as string };
+    };
+    const blocks = async (personId: string) =>
+      (await as("server", "SELECT reasons FROM message_blocks(ARRAY[$1]::uuid[])", [personId]))[0]
+        .reasons as string[];
+    const greeted = async (personId: string) =>
+      (await as("server", "SELECT * FROM greeting_people() WHERE person_id = $1", [personId]))[0];
+
+    it("queues hospital papers to read, and confirms nothing without a date and Arabic", async () => {
+      const { caseId } = await patient("discharge");
+      const add = (type: string) =>
+        as(
+          "server",
+          `INSERT INTO documents (case_id, document_type, title, storage_path)
+           VALUES ($1, $2::document_type, 'made-up.pdf', $3) RETURNING id`,
+          [caseId, type, `cases/${caseId}/${type}`],
+        );
+      const [paper] = await add("discharge_summary");
+      await add("passport");
+      const queue = await as(
+        "staff",
+        "SELECT document_id FROM followup_readings WHERE case_id = $1",
+        [caseId],
+      );
+      assert.deepEqual(queue, [{ document_id: paper.id }]);
+      const line = `INSERT INTO health_followups (case_id, document_id, source_line) VALUES ($1, $2, 'Review after 6 weeks') RETURNING id`;
+      const [found] = await as("server", line, [caseId, paper.id]);
+      await assert.rejects(as("server", line, [caseId, paper.id]), /health_followups_line_idx/);
+      await assert.rejects(
+        as("server", "UPDATE health_followups SET status = 'confirmed' WHERE id = $1", [found.id]),
+        /check constraint/,
+      );
+      await assert.rejects(as("staff", line, [caseId, paper.id]), /permission denied/);
+      assert.equal((await as("viewer", "SELECT * FROM health_followups")).length, 0);
+    });
+
+    it("saves a family note only with how the patient agreed", async () => {
+      const { caseId } = await patient("follow_up");
+      const save = (how: string | null) =>
+        as(
+          "server",
+          `INSERT INTO family_notes (case_id, relation, need, status, agreed_how, decided_at)
+           VALUES ($1, 'mother', 'Her knee hurts', 'saved', $2, now())`,
+          [caseId, how],
+        );
+      await assert.rejects(save(null), /check constraint/);
+      await assert.rejects(save(" "), /check constraint/);
+      await save("On the phone");
+    });
+
+    it("keeps no greetings for good, for all leads of the person", async () => {
+      const { caseId, personId } = await patient("follow_up");
+      const other = await newCase();
+      await db.query("UPDATE cases SET person_id = $2 WHERE id = $1", [other, personId]);
+      const stop = () => as("server", "SELECT stop_greetings($1) AS is_new", [other]);
+      assert.equal((await stop())[0].is_new, true);
+      assert.equal((await stop())[0].is_new, false);
+      assert.deepEqual(await blocks(personId), ["no_greetings"]);
+      const set = (who: Who, rule: string, isOn: boolean) =>
+        as(who, "SELECT set_contact_rule($1, $2, $3)", [caseId, rule, isOn]);
+      await assert.rejects(set("admin", "no_greetings", false), /for good/);
+      await set("staff", "passed_away", true);
+      assert.deepEqual(await blocks(personId), ["passed_away", "no_greetings"]);
+      await assert.rejects(set("staff", "passed_away", false), /Only an admin/);
+      await set("admin", "passed_away", false);
+      await assert.rejects(set("viewer", "do_not_contact", true), /cannot change leads/);
+      assert.deepEqual(await blocks(personId), ["no_greetings"]);
+      await assert.rejects(as("staff", "SELECT stop_greetings($1)", [caseId]), /permission denied/);
+    });
+
+    it("blocks open complaints and low ratings", async () => {
+      const { caseId, personId } = await patient("follow_up");
+      assert.deepEqual(await blocks(personId), []);
+      await as(
+        "server",
+        "INSERT INTO case_feedback (case_id, rating, feedback) VALUES ($1, 3, 'x')",
+        [caseId],
+      );
+      assert.deepEqual(await blocks(personId), ["low_rating"]);
+      await as(
+        "server",
+        "SELECT raise_complaint($1, 'c:1', now(), 'words', '{bad}', 'bad', NULL, NULL)",
+        [caseId],
+      );
+      assert.deepEqual(await blocks(personId), ["complaint", "low_rating"]);
+    });
+
+    it("finds past patients and those who travel, with the day of the discharge", async () => {
+      const [early, travels, past, lost] = [
+        await patient("confirmed"),
+        await patient("arrival"),
+        await patient("follow_up"),
+        await patient("follow_up"),
+      ];
+      await db.query("UPDATE cases SET status = 'lost' WHERE id = $1", [lost.caseId]);
+      await as(
+        "server",
+        `INSERT INTO documents (case_id, document_type, title, storage_path, document_date)
+         VALUES ($1, 'discharge_summary', 'made-up.pdf', 'x', '2026-01-02')`,
+        [past.caseId],
+      );
+      assert.equal(await greeted(early.personId), undefined);
+      assert.equal(await greeted(lost.personId), undefined);
+      assert.equal((await greeted(travels.personId)).is_past, false);
+      const row = await greeted(past.personId);
+      assert.equal(row.is_past, true);
+      assert.equal(new Date(row.treated_on as string).toISOString().slice(0, 10), "2026-01-02");
+    });
+
+    it("shows greetings to admins only, one for each person in a batch", async () => {
+      const { caseId, personId } = await patient("discharge");
+      const [batch] = await as(
+        "server",
+        "INSERT INTO greeting_batches (key, title, for_date) VALUES ('test:1', 'Test', current_date) RETURNING id",
+      );
+      const add = () =>
+        as(
+          "server",
+          `INSERT INTO greetings (batch_id, case_id, person_id, template, params, text_ar)
+           VALUES ($1, $2, $3, 'ramadan', '{x}', 'مبارك عليكم الشهر')`,
+          [batch.id, caseId, personId],
+        );
+      await add();
+      await assert.rejects(add(), /unique constraint/);
+      await assert.rejects(
+        as("server", "UPDATE greeting_batches SET status = 'approved' WHERE id = $1", [batch.id]),
+        /check constraint/,
+      );
+      const seen = async (who: Who) => (await as(who, "SELECT * FROM greetings")).length;
+      assert.deepEqual([await seen("admin"), await seen("staff")], [1, 0]);
+      // A greeting is not the follow-up after the discharge.
+      await said(caseId, "outgoing", "مبارك عليكم الشهر");
+      const [journey] = await as("staff", "SELECT get_case_journey($1) AS j", [caseId]);
+      assert.ok(
+        (journey.j as { missing: string[] }).missing.some((m) => /follow-up message/.test(m)),
+      );
+    });
+
+    it("knows the two new groups of settings", async () => {
+      await as(
+        "server",
+        "INSERT INTO app_settings (key, value) VALUES ('special_days', '{}'), ('templates', '{}')",
+      );
+      await as("server", "DELETE FROM app_settings WHERE key IN ('special_days', 'templates')");
+    });
   });
 });

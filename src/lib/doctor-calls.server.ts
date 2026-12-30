@@ -103,7 +103,9 @@ type DraftTable =
   | "satisfaction_pulses"
   | "review_requests"
   | "arrival_plans"
-  | "discharge_translations";
+  | "discharge_translations"
+  | "retention_messages"
+  | "greetings";
 
 /** Only one person at a time sends something, so that it goes out once. */
 export async function claim(

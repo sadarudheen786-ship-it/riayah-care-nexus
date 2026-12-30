@@ -149,7 +149,7 @@ export async function loadArrivalGaps(
   });
 }
 
-/** The messages of step 5 that wait for a person, for the Command Center. */
+/** The messages of steps 5 and 6 that wait for a person, for the Command Center. */
 export type CareDraft = { id: string; caseId: string; leadId: string; name: string; what: string };
 
 export async function loadCareDrafts(
@@ -183,7 +183,7 @@ export async function loadCareDrafts(
     if (isMissingSchemaError(summaries.error)) return [];
     throw summaries.error;
   }
-  const found = [
+  const waiting = [
     ...arrivals.map((r) => ({ ...r, what: "Driver details for the patient" })),
     ...((summaries.data ?? []) as Row[]).map((r) => ({
       ...r,
@@ -193,8 +193,10 @@ export async function loadCareDrafts(
           : "Discharge summary in Arabic to check",
     })),
   ] as (Row & { what: string })[];
-  return Promise.all(
-    found.map(async (r) => {
+  const { loadRetentionDrafts } = await import("./retention.server");
+  const more = await loadRetentionDrafts(db, admin);
+  const found = await Promise.all(
+    waiting.map(async (r) => {
       const lead = await loadLead(admin, r.case_id as string);
       return {
         id: r.id as string,
@@ -205,6 +207,7 @@ export async function loadCareDrafts(
       };
     }),
   );
+  return [...found, ...more];
 }
 
 /* ---------- the card ---------- */

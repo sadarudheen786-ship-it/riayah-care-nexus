@@ -86,7 +86,7 @@ Rules:
 - "arabic" is the same text in simple Gulf Arabic. Add nothing: no advice, no explanation, no opinion, nothing that is not in "source". Keep every number and date exactly as written, in digits.
 - diagnosis: every diagnosis written. procedures: every operation or procedure done.
 - medicines: only the medicines to take after the discharge. One entry for each. "source" is the whole line. "name", "dose", "times" (how often, when, before or after food) and "duration" are copied exactly out of that line. Keep abbreviations such as BD, TDS or 1-0-1 as they are in "times". "times_arabic" and "duration_arabic" say only the same in Arabic.
-- follow_up: the date and place of the next visit, only if written.
+- follow_up: every visit, check or test after the discharge that is written, with its date, time span and place: the next visit, removing stitches, tests to repeat, yearly checks. One entry for each. Only if written.
 - warning_signs: only the signs that the document itself lists as a reason to come back or to call. If it lists none, the list is empty.
 - If something is not written, or you cannot read it surely, use null. Never guess.
 - Leave out names, addresses, phone numbers and every patient, passport or ID number.
@@ -134,7 +134,7 @@ const isArabic = (text: string) => /[\u0600-\u06ff]/.test(text);
 const plain = (text: string) => western(text).toLowerCase().replace(/\s+/g, "");
 const isIn = (whole: string, part: string) => plain(whole).includes(plain(part));
 
-function checkedPart(source: string | null, arabic: string | null): Part {
+export function checkedPart(source: string | null, arabic: string | null): Part {
   const isSure = source && arabic && isArabic(arabic) && hasSameNumbers(source, arabic);
   return { source, ar: isSure ? arabic : null };
 }

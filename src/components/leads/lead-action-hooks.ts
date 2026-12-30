@@ -50,6 +50,9 @@ const LEAD_VIEWS = [
   "night-alerts",
   "discharge",
   "handover",
+  "retention",
+  "upcoming-follow-ups",
+  "greetings",
 ];
 
 /** Refreshes every view that shows leads after a change. */

@@ -34,6 +34,8 @@ import {
   type CoachReading,
   type Coaching,
 } from "./reply-coach";
+import { RELATION_KEYS, checkFamilyMention } from "./retention";
+import { checkStop, suggestFamilyNote } from "./retention.server";
 import { urgentWords } from "./urgent-words";
 import { startNightAlert } from "./night-alert.server";
 
@@ -205,7 +207,12 @@ Reply with JSON only:
   حقكم تسألون. خلونا نشيك مع المستشفى وبنرد عليكم."
 - "unsure": true when you do not understand what the patient wants, when the patient is angry or in
   distress in a way that needs a voice, or when no reply can keep these rules. Then the replies are
-  empty texts and "unsure_reason" says in one short line why a call is better. Otherwise false and "".`;
+  empty texts and "unsure_reason" says in one short line why a call is better. Otherwise false and "".
+- "family": only when the patient's LAST message says that another member of the family has a health
+  problem or may need care, e.g. "my mother also has knee pain". Never the patient whose case this is, and
+  never somebody who only travels along. "relation" is one of: ${RELATION_KEYS.join(", ")}.
+  "first_name" only when it is written. "words" are the patient's own words about it, copied letter by
+  letter out of that message. No diagnosis and no guess. Otherwise null.`;
 
 const line = z
   .string()
@@ -229,6 +236,18 @@ const readingSchema = z.object({
     .catch({ short: NO_DRAFT, warm: NO_DRAFT, detailed: NO_DRAFT }),
   unsure: z.boolean().catch(true),
   unsure_reason: line,
+  family: z
+    .object({
+      relation: z.string().nullable(),
+      first_name: z
+        .string()
+        .nullish()
+        .transform((s) => s ?? null),
+      words: z.string().nullable(),
+    })
+    .nullish()
+    .transform((f) => f ?? null)
+    .catch(null),
 });
 const strings = { type: "array", items: { type: "string" } };
 const draftJson = {
@@ -254,6 +273,21 @@ const readingJsonSchema = {
     },
     unsure: { type: "boolean" },
     unsure_reason: { type: "string" },
+    family: {
+      anyOf: [
+        {
+          type: "object",
+          properties: {
+            relation: { type: "string", enum: [...RELATION_KEYS] },
+            first_name: { type: ["string", "null"] },
+            words: { type: "string" },
+          },
+          required: ["relation", "first_name", "words"],
+          additionalProperties: false,
+        },
+        { type: "null" },
+      ],
+    },
   },
   required: [
     "wants",
@@ -265,6 +299,7 @@ const readingJsonSchema = {
     "replies",
     "unsure",
     "unsure_reason",
+    "family",
   ],
   additionalProperties: false,
 };
@@ -463,7 +498,7 @@ export async function runReplyCoach(
       maxTokens: 2200,
     });
     if (!answer) return await fail("The AI gave no usable answer. Try again.", false);
-    const { unsure, unsure_reason, replies, ...reading } = answer.data;
+    const { unsure, unsure_reason, replies, family, ...reading } = answer.data;
     const coaching = applyCoachRules(
       {
         ...reading,
@@ -487,6 +522,12 @@ export async function runReplyCoach(
       feedback_by: null,
       feedback_at: null,
     });
+    const mention = checkFamilyMention(family, newest.text);
+    if (mention) {
+      await suggestFamilyNote(admin, { caseId, key: newest.key, mention }).catch(() =>
+        console.error("[coach] a family note could not be suggested."),
+      );
+    }
     if (coaching.mood === "angry") {
       const { key, at, text: message } = newest;
       await raiseComplaint(admin, { caseId, key, at, reason: "angry", message }).catch(() =>
@@ -551,12 +592,14 @@ export async function watchMessage(
   message: { caseId: string; key: string; at: string; text: string | null },
 ): Promise<boolean> {
   // Both always run: a problem with one never hides the other.
-  const [urgent, complaint] = await Promise.allSettled([
+  const [urgent, complaint, stop] = await Promise.allSettled([
     checkUrgent(admin, message),
     checkComplaint(admin, message),
+    checkStop(admin, message),
   ]);
   if (urgent.status === "rejected") throw urgent.reason;
   if (complaint.status === "rejected") throw complaint.reason;
+  if (stop.status === "rejected") throw stop.reason;
   return urgent.value;
 }
 

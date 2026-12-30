@@ -54,6 +54,26 @@ export async function sendWhatsAppImage(
   return postMessage(to, { type: "image", image: { link, caption } });
 }
 
+/** A text that Meta approved, the only kind WhatsApp takes after the 24 hours. */
+export async function sendWhatsAppTemplate(
+  to: string,
+  template: { name: string; language: string; params: readonly string[] },
+): Promise<SendResult> {
+  return postMessage(to, {
+    type: "template",
+    template: {
+      name: template.name,
+      language: { code: template.language },
+      components: [
+        {
+          type: "body",
+          parameters: template.params.map((text) => ({ type: "text", text })),
+        },
+      ],
+    },
+  });
+}
+
 async function postMessage(
   to: string,
   message: Record<string, unknown>,

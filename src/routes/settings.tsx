@@ -6,6 +6,7 @@ import {
   Bot,
   Building2,
   ChevronRight,
+  Gift,
   Copy,
   Megaphone,
   Phone,
@@ -71,6 +72,12 @@ const SETTINGS_PAGES = [
     icon: Phone,
     title: "Calls and Google Calendar",
     about: "The hours when patients can have a call with you, and your calendar.",
+  },
+  {
+    to: "/settings/greetings",
+    icon: Gift,
+    title: "Greetings and message templates",
+    about: "Ramadan, Eid and national days, the batches to approve, and the texts for Meta.",
   },
   {
     to: "/settings/ads",

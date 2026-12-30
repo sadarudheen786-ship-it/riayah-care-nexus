@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ChevronRight, HeartPulse } from "lucide-react";
 import { listCareDrafts } from "@/lib/arrival.functions";
 
-/** Command Center: driver details and discharge summaries that wait for approval. */
+/** Command Center: what waits for approval around and after the treatment. */
 export function CareDraftsList() {
   const list = useServerFn(listCareDrafts);
   const { data } = useQuery({
@@ -14,10 +14,10 @@ export function CareDraftsList() {
   });
   if (!data?.length) return null;
   return (
-    <section aria-label="Arrival and discharge messages" className="min-w-0 print:hidden">
+    <section aria-label="Patient care messages" className="min-w-0 print:hidden">
       <h2 className="mb-3 flex items-center gap-2 px-1.5 font-medium">
         <HeartPulse className="h-[18px] w-[18px]" aria-hidden />
-        <span className="flex-1">Arrival and discharge messages</span>
+        <span className="flex-1">Patient care messages</span>
         <span className="tabular min-w-7 rounded-full bg-surface px-2 py-0.5 text-center text-sm">
           {data.length}
         </span>

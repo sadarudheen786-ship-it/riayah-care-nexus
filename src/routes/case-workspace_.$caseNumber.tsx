@@ -24,6 +24,8 @@ import { ComplaintCard } from "@/components/agents/ComplaintCard";
 import { PulseCard } from "@/components/agents/PulseCard";
 import { ArrivalCard } from "@/components/care/ArrivalCard";
 import { DischargeCard } from "@/components/care/DischargeCard";
+import { ContactRules, FamilyCircleCard } from "@/components/care/FamilyCircleCard";
+import { HealthCalendarCard } from "@/components/care/HealthCalendarCard";
 import { NightAlerts } from "@/components/care/NightAlerts";
 import { ReviewCard } from "@/components/agents/ReviewCard";
 import { TrustPackCard } from "@/components/agents/TrustPackCard";
@@ -304,9 +306,11 @@ function CaseWorkspacePage() {
               contact={contact}
               isAsked={action === "arrival"}
             />
+            <HealthCalendarCard caseId={ws.caseId} stage={ws.workflowStage} contact={contact} />
             <DischargeCard caseId={ws.caseId} stage={ws.workflowStage} contact={contact} />
             <ReviewCard caseId={ws.caseId} stage={ws.workflowStage} contact={contact} />
             <PulseCard caseId={ws.caseId} contact={contact} />
+            <FamilyCircleCard caseId={ws.caseId} contact={contact} />
             <ServicesCard caseId={ws.caseId} stage={ws.workflowStage} />
             <DoctorCallCard ws={ws} contact={contact} />
             <TrustPackCard ws={ws} contact={contact} />
@@ -548,6 +552,7 @@ function PatientPanel({ ws }: { ws: CaseWorkspace }) {
             <Field label="Coordinator" value={ws.coordinator?.name ?? "Unassigned"} />
           </dl>
         )}
+        {canManage ? <ContactRules caseId={ws.caseId} /> : null}
       </div>
     </section>
   );

@@ -64,6 +64,7 @@ const ADMIN_ONLY_PATHS = [
   "/settings/agents",
   "/settings/ads",
   "/settings/calls",
+  "/settings/greetings",
 ];
 
 export function isAdminOnlyPath(pathname: string): boolean {

@@ -34,6 +34,11 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
   the reminder 1 hour before a call or doctor video call, and the emergency text at night to a
   patient in India (call 112 or go to the hospital's emergency department, we are calling you
   now; approved by an admin in Settings > Agents).
+- **Greetings and offers:** never to a patient with an open complaint or a low rating, one who
+  asked not to be contacted, or one who passed away. "Stop" from a patient means no greetings
+  and no family offers, for good. Never contact a family member who did not write to us.
+  Special days are entered by the admin in Settings > Greetings, never calculated. The Meta
+  templates live in `src/lib/retention.ts`: a changed text needs a new template name.
 - **Language:** Arabic for patients in Gulf dialect, with the English meaning shown to staff.
 - **After each task:** run all tests, deploy, and report in plain words: what changed, URLs to
   check, any migration file name, and how to test with a made-up patient.
