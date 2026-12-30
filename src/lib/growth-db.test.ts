@@ -2,8 +2,8 @@
  * The rules of migrations 0022 (ads, insights, calls), 0023 (first reply, doctor calls,
  * trust packs), 0024 (consent, quotation checks, ratings, services), 0025 (the public form,
  * the content calendar), 0026 (reviews, complaints), 0027 (arrival, night alerts, discharge,
- * handover), 0028 (staying in touch) and 0029 (money, serious complications) in the database,
- * tested on a small local database with every real migration applied. Made-up data only.
+ * handover), 0028 (staying in touch), 0029 (money, serious complications) and 0030 (weekly
+ * review, assistant, system health) in the database, tested on a small local database with every real migration applied. Made-up data only.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -68,7 +68,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 to 0029", () => {
+describe("migrations 0022 to 0030", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -1234,5 +1234,78 @@ describe("migrations 0022 to 0029", () => {
       const [lead] = await as("server", "SELECT workflow_stage FROM cases WHERE id = $1", [caseId]);
       assert.equal(lead.workflow_stage, "admission");
     });
+  });
+
+  it("keeps the review, the assistant's log and the health checks for admins", async () => {
+    await as("server", `INSERT INTO app_settings (key, value) VALUES ('assistant', '{}')`);
+    await as(
+      "server",
+      `INSERT INTO weekly_reviews (week_start, report) VALUES ('2026-12-28', '{"week":"x"}')`,
+    );
+    await as(
+      "server",
+      `INSERT INTO assistant_log (channel, message_id, asked_by, question)
+       VALUES ('whatsapp', 'made-up-1', 'Test Owner', 'help')`,
+    );
+    await as("server", "INSERT INTO system_signals (name, at) VALUES ('cron', now())");
+    await as("server", "INSERT INTO system_checks (name, is_ok, note) VALUES ('ai', true, 'ok')");
+    await as("server", "INSERT INTO backup_runs (day) VALUES ('2026-12-30')");
+    for (const table of [
+      "weekly_reviews",
+      "assistant_log",
+      "system_signals",
+      "system_checks",
+      "backup_runs",
+    ]) {
+      assert.equal((await as("admin", `SELECT * FROM ${table}`)).length, 1, table);
+      for (const who of ["staff", "viewer"] as const) {
+        assert.equal((await as(who, `SELECT * FROM ${table}`)).length, 0, `${who} ${table}`);
+      }
+      await assert.rejects(as("admin", `DELETE FROM ${table}`), /permission denied/, table);
+    }
+  });
+
+  it("answers a WhatsApp question once, and sends a week once", async () => {
+    const ask = (id: string | null) =>
+      as(
+        "server",
+        `INSERT INTO assistant_log (channel, message_id, asked_by, question)
+         VALUES ('whatsapp', $1, 'Test Owner', 'help') ON CONFLICT (message_id) DO NOTHING RETURNING id`,
+        [id],
+      );
+    assert.equal((await ask("made-up-2")).length, 1);
+    assert.equal((await ask("made-up-2")).length, 0);
+    await assert.rejects(ask(null), /check constraint/);
+    const week = () =>
+      as(
+        "server",
+        "INSERT INTO weekly_reviews (week_start) VALUES ('2027-01-04') ON CONFLICT DO NOTHING RETURNING week_start",
+      );
+    assert.equal((await week()).length, 1);
+    assert.equal((await week()).length, 0);
+  });
+
+  it("lists every table for the backup, without the secret of the calendar", async () => {
+    const found = await as("server", "SELECT * FROM backup_tables()");
+    const names = found.map((r) => r.table_name as string);
+    for (const table of ["cases", "persons", "communications", "invoices", "assistant_log"]) {
+      assert.ok(names.includes(table), table);
+    }
+    const left = ["google_calendar", "form_hits", "dashboard_snapshots", "system_signals"];
+    left.push("system_checks", "backup_runs");
+    const { rows: all } = await db.query<{ tablename: string }>(
+      "SELECT tablename FROM pg_tables WHERE schemaname = 'public'",
+    );
+    // A new table without a primary key would be missing here.
+    assert.deepEqual(
+      all
+        .map((t) => t.tablename)
+        .filter((t) => !names.includes(t))
+        .sort(),
+      left.sort(),
+    );
+    for (const row of found)
+      assert.ok((row.key_columns as string[]).length, String(row.table_name));
+    await assert.rejects(as("admin", "SELECT * FROM backup_tables()"), /permission denied/);
   });
 });

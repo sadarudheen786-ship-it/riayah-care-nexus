@@ -14,9 +14,10 @@ import {
   type Spend,
 } from "./funnel";
 import { isMissingSchemaError } from "./hospital-profile";
-import { addDays, indiaDate, indiaDayStart, isMondayFrom, weekStart } from "./india-week";
+import { addDays, indiaDate, indiaDayStart, weekStart } from "./india-week";
 import { leadOrigin } from "./lead-origin";
 import { stageIndex } from "./lead-stages";
+import { onceAWeek } from "./once-a-week.server";
 import { countryFromPhone } from "./phone-country";
 
 type Row = Record<string, unknown>;
@@ -198,7 +199,6 @@ export async function loadAdMoney(
 
 /** With the insights: Monday 07:00 India time. */
 export const WEEKLY_HOUR = 7;
-const MAX_TRIES = 3;
 
 export async function sendWeeklyFunnel(admin: SupabaseClient, now = new Date()): Promise<string> {
   const { emailSendingConfigured, sendEmail } = await import("./email/resend.server");
@@ -229,44 +229,7 @@ export async function sendWeeklyFunnel(admin: SupabaseClient, now = new Date()):
 }
 
 /** The cron step: once a week, tried again when the email could not go out. */
-export async function runWeeklyFunnelJob(
-  admin: SupabaseClient,
-  now = new Date(),
-): Promise<"skipped" | "sent" | "failed"> {
-  if (!isMondayFrom(now, WEEKLY_HOUR)) return "skipped";
-  const week = indiaDate(now);
-  const table = () => admin.from("weekly_reports");
-  const { data, error } = await table().select("status, attempts").eq("week_start", week);
-  if (error) {
-    if (isMissingSchemaError(error)) return "skipped";
-    throw error;
-  }
-  const row = ((data ?? []) as Row[])[0];
-  if (row && (row.status !== "failed" || Number(row.attempts) >= MAX_TRIES)) return "skipped";
-  // Claimed first, so that two runs never send it twice.
-  const claim = { status: "sending", updated_at: now.toISOString() };
-  const { data: claimed, error: claimError } = row
-    ? await table()
-        .update({ ...claim, attempts: Number(row.attempts) + 1 })
-        .eq("week_start", week)
-        .eq("status", "failed")
-        .select("week_start")
-    : await table()
-        .upsert(
-          { week_start: week, ...claim },
-          { onConflict: "week_start", ignoreDuplicates: true },
-        )
-        .select("week_start");
-  if (claimError) throw claimError;
-  if (!claimed?.length) return "skipped";
-  let status: "sent" | "failed" = "sent";
-  let note: string | null = null;
-  try {
-    await sendWeeklyFunnel(admin, now);
-  } catch (e) {
-    status = "failed";
-    note = e instanceof Error ? e.message.slice(0, 300) : "It did not work.";
-  }
-  await table().update({ status, note }).eq("week_start", week);
-  return status;
-}
+export const runWeeklyFunnelJob = (admin: SupabaseClient, now = new Date()) =>
+  onceAWeek(admin, { table: "weekly_reports", hour: WEEKLY_HOUR, now }, () =>
+    sendWeeklyFunnel(admin, now),
+  );

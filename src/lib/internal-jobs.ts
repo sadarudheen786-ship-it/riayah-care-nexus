@@ -7,7 +7,7 @@
  */
 
 export const INTERNAL_JOB_PATH = "/_internal/jobs/retry-ai";
-/** Every minute: only the emergency alerts at night. */
+/** Every minute: the emergency alerts at night, the hourly health check, the backup. */
 export const NIGHT_JOB_PATH = "/_internal/jobs/night-alerts";
 export const NIGHT_CRON = "* * * * *";
 export const INTERNAL_JOB_HEADER = "x-riayah-internal-job";

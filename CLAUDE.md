@@ -6,8 +6,9 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
 
 - RiayahOS is the CRM of RiayahCare: medical tourism, GCC patients to Kerala hospitals.
 - Stack: TanStack Start, React, shadcn + Lucide, Supabase (RLS), Resend email, and the
-  Cloudflare Worker `riayahos` (Workers AI, `*/15` cron and an every-minute cron for night alerts, `BROWSER` binding). It has its own
-  Supabase project and no longer runs on Lovable.
+  Cloudflare Worker `riayahos` (Workers AI, `*/15` cron and an every-minute cron for night
+  alerts, the health check and the backup, `BROWSER` binding). It has its own Supabase project
+  and no longer runs on Lovable.
 - WhatsApp Cloud API runs in coexistence with the WhatsApp Business phone app. Never migrate
   or deregister the number.
 - The patient journey has 17 locked steps. Stages move only through the proof rules
@@ -45,6 +46,14 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
   changed, and its number is never used again.
 - **Serious complication:** the hospital decides about the treatment. The protocol
   (`src/lib/complication.ts`) only records who did what and when.
+- **Past patients:** the similar cases (`src/lib/past-cases.ts`) are for staff only. Never send
+  them to a patient or give them to the AI, and never show our fee, commission or profit there.
+- **Assistant:** the "Assistant numbers" are kept in `app_settings` only, never in the repo. A
+  message from one of them is a question to the CRM, never a lead. The assistant only reads: no
+  stage change, no message to a patient, no approval, no diagnosis, and money only for a number
+  marked admin. The weekly review only suggests.
+- **Backups:** in a private R2 bucket (binding `BACKUPS`), kept 30 days, never public. Every new
+  table needs a primary key, or it is not in the backup (`backup_tables()`).
 - **Language:** Arabic for patients in Gulf dialect, with the English meaning shown to staff.
 - **After each task:** run all tests, deploy, and report in plain words: what changed, URLs to
   check, any migration file name, and how to test with a made-up patient.
@@ -83,8 +92,9 @@ tracked by git. Never log patient names, phones, messages or medical content.
 | `OPENAI_TRANSCRIBE_MODEL`                                                               | OpenAI transcription model                                                                   | No; default `gpt-4o-transcribe`                                     |
 
 Workers AI needs no secret: `wrangler.json` (merged by Nitro into the generated Worker config)
-declares the `AI` binding and two cron triggers: every minute (only the emergency alerts at
-night, 21:00 to 08:00 India time) and every 15 minutes (everything else). The latter
+declares the `AI` binding and two cron triggers: every minute (the emergency alerts at night,
+21:00 to 08:00 India time; the hourly health check; the backup in small steps from 02:00 India
+time) and every 15 minutes (everything else). The latter
 (`src/server-plugins/scheduled-jobs.ts`, registered in `nitro.config.ts`) retries one WhatsApp
 file or message whose AI reading is still pending, e.g. after the daily free Workers AI limit
 (10,000 neurons, resets 00:00 UTC). The local dev server has no `AI` binding, so with the

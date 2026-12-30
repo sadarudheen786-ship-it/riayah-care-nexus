@@ -47,7 +47,7 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
  * send due reminders, once a day after 08:00 India time send the daily brief and after
  * 19:00 the handover, and let
  * the Follow-up agent prepare drafts for staff. On Mondays also the weekly funnel email,
- * the Patient insights and the posts of the content calendar.
+ * the weekly review, the Patient insights and the posts of the content calendar.
  */
 async function runInternalJob(): Promise<Response> {
   let hospitalReply = "idle";
@@ -61,6 +61,7 @@ async function runInternalJob(): Promise<Response> {
   let funnel: unknown = null;
   let lowRatings: unknown = null;
   let reviews: unknown = null;
+  let weeklyReview: unknown = null;
   let insights: unknown = null;
   let content: unknown = null;
   let arrivals: unknown = null;
@@ -239,6 +240,14 @@ async function runInternalJob(): Promise<Response> {
     }
     try {
       const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { runWeeklyReviewJob } = await import("./lib/weekly-review.server");
+      weeklyReview = await runWeeklyReviewJob(supabaseAdmin as never);
+    } catch {
+      ok = false;
+      console.error("[cron] the weekly review failed.");
+    }
+    try {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
       const { runInsightsJob } = await import("./lib/insights.server");
       insights = await runInsightsJob(supabaseAdmin as never, { mayAskAi: isAiFree });
     } catch {
@@ -256,6 +265,13 @@ async function runInternalJob(): Promise<Response> {
       console.error("[cron] the content calendar failed.");
     }
   }
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { noteSignal } = await import("./lib/system-health.server");
+    await noteSignal(supabaseAdmin as never, "cron", ok ? null : "One job in it failed.");
+  } catch {
+    console.error("[cron] the run could not be noted.");
+  }
   return Response.json(
     {
       ok,
@@ -270,6 +286,7 @@ async function runInternalJob(): Promise<Response> {
       lowRatings,
       reviews,
       funnel,
+      weeklyReview,
       insights,
       content,
       arrivals,
@@ -284,18 +301,48 @@ async function runInternalJob(): Promise<Response> {
   );
 }
 
-/** Every minute: rings the owner about an emergency at night. Does nothing in the daytime. */
-async function runNightJob(): Promise<Response> {
+/**
+ * Every minute: rings the owner about an emergency at night, makes the backup step by step
+ * between 02:00 and 06:00 India time, and once an hour checks that everything works. The
+ * check is here and not in the other timer, so that it notices when that one has stopped.
+ */
+async function runMinuteJob(): Promise<Response> {
+  const now = new Date();
+  let ok = true;
+  let night: unknown = "daytime";
+  let health: unknown = null;
+  let backup: unknown = null;
   try {
     const { isNightJobTime } = await import("./lib/night-alert");
-    if (!isNightJobTime(new Date())) return Response.json({ ok: true, night: "daytime" });
-    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
-    const { runNightAlertJob } = await import("./lib/night-alert.server");
-    return Response.json({ ok: true, night: await runNightAlertJob(supabaseAdmin as never) });
+    if (isNightJobTime(now)) {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { runNightAlertJob } = await import("./lib/night-alert.server");
+      night = await runNightAlertJob(supabaseAdmin as never);
+    }
   } catch {
+    ok = false;
     console.error("[cron] the night alert job failed.");
-    return Response.json({ ok: false }, { status: 500 });
   }
+  try {
+    const { isHealthTime } = await import("./lib/system-health");
+    if (isHealthTime(now)) {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { runHealthCheck } = await import("./lib/system-health.server");
+      health = await runHealthCheck(supabaseAdmin as never, { now });
+    }
+  } catch {
+    ok = false;
+    console.error("[cron] the health check failed.");
+  }
+  try {
+    const { runBackupStep } = await import("./lib/backup.server");
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    backup = await runBackupStep(supabaseAdmin as never, now);
+  } catch {
+    ok = false;
+    console.error("[cron] the backup failed.");
+  }
+  return Response.json({ ok, night, health, backup }, { status: ok ? 200 : 500 });
 }
 
 /** Keeps a patient's private address out of search engines, caches and other websites. */
@@ -311,7 +358,7 @@ function protectPatientPage(request: Request, response: Response): Response {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     if (isInternalJobRequest(request)) {
-      return new URL(request.url).pathname === NIGHT_JOB_PATH ? runNightJob() : runInternalJob();
+      return new URL(request.url).pathname === NIGHT_JOB_PATH ? runMinuteJob() : runInternalJob();
     }
     try {
       const handler = await getServerEntry();

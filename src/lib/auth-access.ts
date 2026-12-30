@@ -76,6 +76,9 @@ const ADMIN_ONLY_PATHS = [
   "/settings/greetings",
   "/settings/finance",
   "/settings/embassies",
+  "/settings/assistant",
+  "/settings/health",
+  "/weekly-review",
 ];
 
 export function isAdminOnlyPath(pathname: string): boolean {

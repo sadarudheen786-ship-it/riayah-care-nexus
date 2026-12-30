@@ -72,6 +72,25 @@ async function runModel(ai: WorkersAiBinding, model: string, input: unknown): Pr
   }
 }
 
+/** One tiny question, to see that the service answers. Null when it does, else why not. */
+export async function testWorkersAi(): Promise<string | null> {
+  const ai = workersAiBinding();
+  if (!ai) return "Workers AI is not connected here.";
+  try {
+    const answer = runModel(ai, workersAiModel(), {
+      messages: [{ role: "user", content: "Reply with the word OK." }],
+      max_tokens: 5,
+    });
+    const isInTime = await Promise.race([
+      answer.then(() => true),
+      new Promise<false>((done) => setTimeout(() => done(false), 20_000)),
+    ]);
+    return isInTime ? null : "Workers AI did not answer within 20 seconds.";
+  } catch (error) {
+    return error instanceof Error && error.message ? error.message.slice(0, 250) : "It failed.";
+  }
+}
+
 async function pdfText(ai: WorkersAiBinding, bytes: Uint8Array): Promise<string> {
   if (typeof ai.toMarkdown !== "function") return "";
   try {

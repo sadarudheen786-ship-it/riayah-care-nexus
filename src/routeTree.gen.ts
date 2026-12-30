@@ -41,6 +41,7 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as WeeklyReviewRouteImport } from './routes/weekly-review'
 import { Route as CaseWorkspaceCaseNumberRouteImport } from './routes/case-workspace_.$caseNumber'
 import { Route as DoctorsDoctorIdRouteImport } from './routes/doctors_.$doctorId'
 import { Route as HospitalsHospitalIdRouteImport } from './routes/hospitals_.$hospitalId'
@@ -50,10 +51,12 @@ import { Route as QuotationsQuotationIdRouteImport } from './routes/quotations.$
 import { Route as QuotationsPreviewRouteImport } from './routes/quotations.preview'
 import { Route as SettingsAdsRouteImport } from './routes/settings_.ads'
 import { Route as SettingsAgentsRouteImport } from './routes/settings_.agents'
+import { Route as SettingsAssistantRouteImport } from './routes/settings_.assistant'
 import { Route as SettingsCallsRouteImport } from './routes/settings_.calls'
 import { Route as SettingsEmbassiesRouteImport } from './routes/settings_.embassies'
 import { Route as SettingsFinanceRouteImport } from './routes/settings_.finance'
 import { Route as SettingsGreetingsRouteImport } from './routes/settings_.greetings'
+import { Route as SettingsHealthRouteImport } from './routes/settings_.health'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
 import { Route as QuotationsPreviewMobileRouteImport } from './routes/quotations.preview_.mobile'
 import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
@@ -225,6 +228,11 @@ const SettingsRoute = SettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WeeklyReviewRoute = WeeklyReviewRouteImport.update({
+  id: '/weekly-review',
+  path: '/weekly-review',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CaseWorkspaceCaseNumberRoute = CaseWorkspaceCaseNumberRouteImport.update({
   id: '/case-workspace_/$caseNumber',
   path: '/case-workspace/$caseNumber',
@@ -270,6 +278,11 @@ const SettingsAgentsRoute = SettingsAgentsRouteImport.update({
   path: '/settings/agents',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAssistantRoute = SettingsAssistantRouteImport.update({
+  id: '/settings_/assistant',
+  path: '/settings/assistant',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsCallsRoute = SettingsCallsRouteImport.update({
   id: '/settings_/calls',
   path: '/settings/calls',
@@ -288,6 +301,11 @@ const SettingsFinanceRoute = SettingsFinanceRouteImport.update({
 const SettingsGreetingsRoute = SettingsGreetingsRouteImport.update({
   id: '/settings_/greetings',
   path: '/settings/greetings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsHealthRoute = SettingsHealthRouteImport.update({
+  id: '/settings_/health',
+  path: '/settings/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiIntakeLeadRoute = ApiIntakeLeadRouteImport.update({
@@ -376,6 +394,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
   '/settings': typeof SettingsRoute
+  '/weekly-review': typeof WeeklyReviewRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/doctors/$doctorId': typeof DoctorsDoctorIdRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
@@ -384,10 +403,12 @@ export interface FileRoutesByFullPath {
   '/quotations/preview': typeof QuotationsPreviewRoute
   '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
+  '/settings/assistant': typeof SettingsAssistantRoute
   '/settings/calls': typeof SettingsCallsRoute
   '/settings/embassies': typeof SettingsEmbassiesRoute
   '/settings/finance': typeof SettingsFinanceRoute
   '/settings/greetings': typeof SettingsGreetingsRoute
+  '/settings/health': typeof SettingsHealthRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
@@ -433,6 +454,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
   '/settings': typeof SettingsRoute
+  '/weekly-review': typeof WeeklyReviewRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/doctors/$doctorId': typeof DoctorsDoctorIdRoute
   '/hospitals/$hospitalId': typeof HospitalsHospitalIdRoute
@@ -441,10 +463,12 @@ export interface FileRoutesByTo {
   '/quotations/preview': typeof QuotationsPreviewRoute
   '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
+  '/settings/assistant': typeof SettingsAssistantRoute
   '/settings/calls': typeof SettingsCallsRoute
   '/settings/embassies': typeof SettingsEmbassiesRoute
   '/settings/finance': typeof SettingsFinanceRoute
   '/settings/greetings': typeof SettingsGreetingsRoute
+  '/settings/health': typeof SettingsHealthRoute
   '/quotations': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
@@ -491,6 +515,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
   '/settings': typeof SettingsRoute
+  '/weekly-review': typeof WeeklyReviewRoute
   '/case-workspace_/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/doctors_/$doctorId': typeof DoctorsDoctorIdRoute
   '/hospitals_/$hospitalId': typeof HospitalsHospitalIdRoute
@@ -499,10 +524,12 @@ export interface FileRoutesById {
   '/quotations/preview': typeof QuotationsPreviewRoute
   '/settings_/ads': typeof SettingsAdsRoute
   '/settings_/agents': typeof SettingsAgentsRoute
+  '/settings_/assistant': typeof SettingsAssistantRoute
   '/settings_/calls': typeof SettingsCallsRoute
   '/settings_/embassies': typeof SettingsEmbassiesRoute
   '/settings_/finance': typeof SettingsFinanceRoute
   '/settings_/greetings': typeof SettingsGreetingsRoute
+  '/settings_/health': typeof SettingsHealthRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/quotations/preview_/mobile': typeof QuotationsPreviewMobileRoute
@@ -550,6 +577,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/reviews'
     | '/settings'
+    | '/weekly-review'
     | '/case-workspace/$caseNumber'
     | '/doctors/$doctorId'
     | '/hospitals/$hospitalId'
@@ -558,10 +586,12 @@ export interface FileRouteTypes {
     | '/quotations/preview'
     | '/settings/ads'
     | '/settings/agents'
+    | '/settings/assistant'
     | '/settings/calls'
     | '/settings/embassies'
     | '/settings/finance'
     | '/settings/greetings'
+    | '/settings/health'
     | '/quotations/'
     | '/api/intake/lead'
     | '/quotations/preview/mobile'
@@ -607,6 +637,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/reviews'
     | '/settings'
+    | '/weekly-review'
     | '/case-workspace/$caseNumber'
     | '/doctors/$doctorId'
     | '/hospitals/$hospitalId'
@@ -615,10 +646,12 @@ export interface FileRouteTypes {
     | '/quotations/preview'
     | '/settings/ads'
     | '/settings/agents'
+    | '/settings/assistant'
     | '/settings/calls'
     | '/settings/embassies'
     | '/settings/finance'
     | '/settings/greetings'
+    | '/settings/health'
     | '/quotations'
     | '/api/intake/lead'
     | '/quotations/preview/mobile'
@@ -664,6 +697,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/reviews'
     | '/settings'
+    | '/weekly-review'
     | '/case-workspace_/$caseNumber'
     | '/doctors_/$doctorId'
     | '/hospitals_/$hospitalId'
@@ -672,10 +706,12 @@ export interface FileRouteTypes {
     | '/quotations/preview'
     | '/settings_/ads'
     | '/settings_/agents'
+    | '/settings_/assistant'
     | '/settings_/calls'
     | '/settings_/embassies'
     | '/settings_/finance'
     | '/settings_/greetings'
+    | '/settings_/health'
     | '/quotations/'
     | '/api/intake/lead'
     | '/quotations/preview_/mobile'
@@ -722,6 +758,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReviewsRoute: typeof ReviewsRoute
   SettingsRoute: typeof SettingsRoute
+  WeeklyReviewRoute: typeof WeeklyReviewRoute
   CaseWorkspaceCaseNumberRoute: typeof CaseWorkspaceCaseNumberRoute
   DoctorsDoctorIdRoute: typeof DoctorsDoctorIdRoute
   HospitalsHospitalIdRoute: typeof HospitalsHospitalIdRoute
@@ -730,10 +767,12 @@ export interface RootRouteChildren {
   QuotationsPreviewRoute: typeof QuotationsPreviewRoute
   SettingsAdsRoute: typeof SettingsAdsRoute
   SettingsAgentsRoute: typeof SettingsAgentsRoute
+  SettingsAssistantRoute: typeof SettingsAssistantRoute
   SettingsCallsRoute: typeof SettingsCallsRoute
   SettingsEmbassiesRoute: typeof SettingsEmbassiesRoute
   SettingsFinanceRoute: typeof SettingsFinanceRoute
   SettingsGreetingsRoute: typeof SettingsGreetingsRoute
+  SettingsHealthRoute: typeof SettingsHealthRoute
   QuotationsIndexRoute: typeof QuotationsIndexRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
   QuotationsPreviewMobileRoute: typeof QuotationsPreviewMobileRoute
@@ -973,6 +1012,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/weekly-review': {
+      id: '/weekly-review'
+      path: '/weekly-review'
+      fullPath: '/weekly-review'
+      preLoaderRoute: typeof WeeklyReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/case-workspace_/$caseNumber': {
       id: '/case-workspace_/$caseNumber'
       path: '/case-workspace/$caseNumber'
@@ -1036,6 +1082,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAgentsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/assistant': {
+      id: '/settings_/assistant'
+      path: '/settings/assistant'
+      fullPath: '/settings/assistant'
+      preLoaderRoute: typeof SettingsAssistantRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings_/calls': {
       id: '/settings_/calls'
       path: '/settings/calls'
@@ -1062,6 +1115,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/greetings'
       fullPath: '/settings/greetings'
       preLoaderRoute: typeof SettingsGreetingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings_/health': {
+      id: '/settings_/health'
+      path: '/settings/health'
+      fullPath: '/settings/health'
+      preLoaderRoute: typeof SettingsHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/intake/lead': {
@@ -1170,6 +1230,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ReviewsRoute: ReviewsRoute,
   SettingsRoute: SettingsRoute,
+  WeeklyReviewRoute: WeeklyReviewRoute,
   CaseWorkspaceCaseNumberRoute: CaseWorkspaceCaseNumberRoute,
   DoctorsDoctorIdRoute: DoctorsDoctorIdRoute,
   HospitalsHospitalIdRoute: HospitalsHospitalIdRoute,
@@ -1178,10 +1239,12 @@ const rootRouteChildren: RootRouteChildren = {
   QuotationsPreviewRoute: QuotationsPreviewRoute,
   SettingsAdsRoute: SettingsAdsRoute,
   SettingsAgentsRoute: SettingsAgentsRoute,
+  SettingsAssistantRoute: SettingsAssistantRoute,
   SettingsCallsRoute: SettingsCallsRoute,
   SettingsEmbassiesRoute: SettingsEmbassiesRoute,
   SettingsFinanceRoute: SettingsFinanceRoute,
   SettingsGreetingsRoute: SettingsGreetingsRoute,
+  SettingsHealthRoute: SettingsHealthRoute,
   QuotationsIndexRoute: QuotationsIndexRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
   QuotationsPreviewMobileRoute: QuotationsPreviewMobileRoute,

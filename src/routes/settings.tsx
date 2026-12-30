@@ -8,8 +8,10 @@ import {
   ChevronRight,
   Gift,
   Copy,
+  HeartPulse,
   Landmark,
   Megaphone,
+  MessageCircleQuestion,
   Phone,
   UserPlus,
   Users,
@@ -98,6 +100,18 @@ const SETTINGS_PAGES = [
     icon: Landmark,
     title: "Embassy contacts",
     about: "Who staff call for a patient's country after a serious complication.",
+  },
+  {
+    to: "/settings/assistant",
+    icon: MessageCircleQuestion,
+    title: "Assistant numbers",
+    about: "Which phones may ask the CRM questions on WhatsApp, and what was asked.",
+  },
+  {
+    to: "/settings/health",
+    icon: HeartPulse,
+    title: "System health",
+    about: "Whether WhatsApp, email, the timer, AI and the database work, and the nightly backup.",
   },
 ] as const;
 

@@ -12,6 +12,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
+import { AskBox } from "@/components/AskBox";
 import { PageHeader } from "@/components/common/PageHeader";
 import { CountryFlag } from "@/components/common/CountryFlag";
 import { StatCard } from "@/components/common/StatCard";
@@ -116,6 +117,8 @@ function Dashboard() {
           The dashboard couldn't load. Check your connection and try Refresh.
         </div>
       )}
+
+      <AskBox />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Link to="/leads" search={{ filter: "active_leads" }} className={CARD_LINK}>

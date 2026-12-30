@@ -6,12 +6,14 @@
  * after Meta has received its 200. Delivery/read statuses update the history.
  * Replies typed in the WhatsApp Business app on the phone arrive as message
  * echoes (webhook field "smb_message_echoes") and are saved as outgoing messages.
+ * A message from one of the "Assistant numbers" (Settings) is a question to the CRM, never a lead.
  */
 
 import { createFileRoute } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { runAfterResponse } from "@/lib/after-response.server";
+import { askerOf } from "@/lib/assistant";
 import { ingestIntakeEvent } from "@/lib/intake/pipeline.server";
 import { verifyMetaSignature } from "@/lib/intake/security.server";
 import { wantsCall } from "@/lib/first-reply";
@@ -101,8 +103,17 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
         const { bookFromReply, prepareWishedCall } = await import("@/lib/calls.server");
         const booked = new Set<string>();
         let processedMessages = 0;
+        const { answerOnWhatsApp, loadAskers } = await import("@/lib/assistant.server");
+        const askers =
+          parsed.messages.length || parsed.echoes.length ? await loadAskers(admin as never) : [];
 
         for (const message of parsed.messages) {
+          // The owner asks the CRM something: never a lead, and never read by the patient AI.
+          const asker = askerOf(askers, message.from);
+          if (asker) {
+            backgroundJobs.push(() => answerOnWhatsApp(admin as never, asker, message));
+            continue;
+          }
           // Duplicate deliveries of the same WhatsApp message id are ignored here,
           // so background work never runs twice for one message.
           const fromPage = readOpinionMessage(message.text);
@@ -196,6 +207,7 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
         if (parsed.echoes.length > 0) {
           const { recordBusinessReply } = await import("@/lib/whatsapp/echo.server");
           for (const echo of parsed.echoes) {
+            if (askerOf(askers, echo.to)) continue;
             const outcome = await recordBusinessReply(admin, echo, null).catch(() => {
               console.error("[whatsapp] a phone-app reply could not be recorded.");
               return "failed" as const;
@@ -204,16 +216,19 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
           }
         }
 
-        if (backgroundJobs.length > 0) {
-          await runAfterResponse(request, "whatsapp", async () => {
+        await runAfterResponse(request, "whatsapp", async () => {
+          if (backgroundJobs.length > 0) {
             for (const job of backgroundJobs) {
               await job().catch(() => console.error("[whatsapp] a background step failed."));
             }
             // A booked call was confirmed already: there is nothing to suggest.
             for (const caseId of booked) wroteNow.delete(caseId);
             await coachAfterMessages(wroteNow);
-          });
-        }
+          }
+          // For Settings > System health.
+          const { noteWebhook } = await import("@/lib/system-health.server");
+          await noteWebhook(admin as never);
+        });
 
         return json({
           ok: true,

@@ -19,6 +19,8 @@ export type SendEmailInput = {
   attachments?: EmailAttachment[];
   /** Extra email headers, e.g. References for matching replies to a request. */
   headers?: Record<string, string>;
+  /** Resend sends only one email a day with the same key. */
+  idempotencyKey?: string;
 };
 
 export type SendEmailResult = { ok: true; id: string | null } | { ok: false; message: string };
@@ -56,13 +58,23 @@ export function senderDisplayName(): string {
   return name.split("·")[0]?.trim() || "RiayahCare";
 }
 
+/** For Settings > System health. */
+async function noteEmail(isOk: boolean, note?: string): Promise<void> {
+  const health = await import("@/lib/system-health.server");
+  await health.noteEmail(isOk, note);
+}
+
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const key = env("RESEND_API_KEY");
   if (!key) return { ok: false, message: "Email sending is not set up (RESEND_API_KEY missing)." };
   try {
     const response = await fetch(RESEND_URL, {
       method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+        ...(input.idempotencyKey ? { "Idempotency-Key": input.idempotencyKey } : {}),
+      },
       body: JSON.stringify({
         from: senderAddress(),
         to: input.to,
@@ -81,6 +93,10 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       name?: string;
     } | null;
     if (!response.ok) {
+      // A wrong address is not a problem of the email service.
+      if ([401, 403, 429].includes(response.status) || response.status >= 500) {
+        await noteEmail(false, body?.message ?? `The email service said ${response.status}.`);
+      }
       return {
         ok: false,
         message: body?.message
@@ -88,8 +104,10 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
           : `Email was not sent (${response.status}).`,
       };
     }
+    await noteEmail(true);
     return { ok: true, id: body?.id ?? null };
   } catch {
+    await noteEmail(false, "The email service could not be reached.");
     return { ok: false, message: "Email was not sent: the email service could not be reached." };
   }
 }

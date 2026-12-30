@@ -896,12 +896,19 @@ export async function decideReminder(
   return to ? "Reminder sent." : "Skipped. A new one is prepared in 30 days.";
 }
 
-/** The overdue commissions for the owner's email. Never saved with the brief that staff read. */
-export async function overdueForBrief(
+export type OverdueMoney = {
+  commissions: OverdueLine[];
+  /** Invoices for the service fee that are not paid after as many days. */
+  invoices: (Omit<OverdueLine, "hospital"> & { number: string })[];
+  /** Everything together; null when an exchange rate is missing. */
+  inr: number | null;
+};
+
+/** What should have been paid by now, the oldest first. Null before migration 0029. */
+export async function loadOverdueMoney(
   admin: SupabaseClient,
   now: Date,
-  url: string,
-): Promise<{ text: string; html: string } | null> {
+): Promise<OverdueMoney | null> {
   let ledger: Ledger;
   try {
     ledger = await loadLedger(admin, null, now);
@@ -910,16 +917,46 @@ export async function overdueForBrief(
     throw error;
   }
   const today = indiaDate(now);
-  const lines = ledger.commissions
+  const oldest = (a: { days: number }, b: { days: number }) => b.days - a.days;
+  const commissions = ledger.commissions
     .filter((c) => c.state === "overdue")
-    .map((c): OverdueLine => ({
+    .map((c) => ({
       leadId: c.leadId,
       hospital: c.hospital,
       open: { amount: c.open, currency: c.currency },
       days: daysSince(c.invoicedOn!, today),
     }))
-    .sort((a, b) => b.days - a.days)
-    .map(overdueText);
+    .sort(oldest);
+  const invoices = ledger.invoices
+    .filter((i) => i.kind === "service_fee" && (i.state === "unpaid" || i.state === "part_paid"))
+    .map((i) => ({
+      leadId: i.leadId,
+      number: i.number,
+      open: { amount: round2(i.total - i.paid), currency: i.currency },
+      days: daysSince(i.issuedOn, today),
+    }))
+    .filter((i) => i.days >= OVERDUE_DAYS)
+    .sort(oldest);
+  const all = [...commissions, ...invoices];
+  const rates = all.length ? await loadRates(admin) : {};
+  const amounts = all.map(({ open }) => {
+    const rate = rateOf(rates, open.currency);
+    return rate === null ? null : open.amount * rate;
+  });
+  return {
+    commissions,
+    invoices,
+    inr: amounts.includes(null) ? null : amounts.reduce<number>((sum, a) => sum + a!, 0),
+  };
+}
+
+/** The overdue commissions for the owner's email. Never saved with the brief that staff read. */
+export async function overdueForBrief(
+  admin: SupabaseClient,
+  now: Date,
+  url: string,
+): Promise<{ text: string; html: string } | null> {
+  const lines = ((await loadOverdueMoney(admin, now))?.commissions ?? []).map(overdueText);
   if (!lines.length) return null;
   const title = `Overdue commissions (${lines.length}), only for you`;
   return {

@@ -16,6 +16,7 @@ import {
   Megaphone,
   Gift,
   CalendarDays,
+  ChartNoAxesColumn,
   ClipboardList,
   Lightbulb,
   CalendarClock,
@@ -96,6 +97,7 @@ const ALL_NAV: NavItem[] = [
 
   { label: "Quotations", to: "/quotations", icon: FileText, group: "Office" },
   { label: "Follow-ups", to: "/follow-ups", icon: CalendarClock, group: "Office" },
+  { label: "Weekly review", to: "/weekly-review", icon: ChartNoAxesColumn, group: "Office" },
   { label: "Funnel", to: "/funnel", icon: Filter, group: "Office" },
   { label: "Patient insights", to: "/insights", icon: Lightbulb, group: "Office" },
   { label: "Content calendar", to: "/content", icon: CalendarDays, group: "Office" },

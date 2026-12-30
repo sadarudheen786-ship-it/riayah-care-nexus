@@ -43,6 +43,7 @@ import { CurrentStepCard } from "@/components/case-workspace/CurrentStepCard";
 import { HospitalIds } from "@/components/case-workspace/HospitalIds";
 import { CapturedFacts, LeadAssessment } from "@/components/case-workspace/LeadAssessment";
 import { JourneyHero } from "@/components/case-workspace/JourneyHero";
+import { PastCases } from "@/components/case-workspace/PastCases";
 import { ServicesCard } from "@/components/case-workspace/ServicesCard";
 import { QuotationTab } from "@/components/case-workspace/QuotationTab";
 import { REPLY_BOX_ID, ReplyBox } from "@/components/case-workspace/ReplyBox";
@@ -412,6 +413,7 @@ function CaseWorkspacePage() {
           </div>
           <div className={cn("min-w-0", isEditing && "print:hidden")}>
             <PatientPanel ws={ws} />
+            <PastCases caseId={ws.caseId} />
           </div>
         </div>
       </div>
