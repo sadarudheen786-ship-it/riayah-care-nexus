@@ -8,9 +8,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { isFollowUpLead } from "./agents";
+import { emailAlerts } from "./alert-emails.server";
 import { listedStage } from "./case-journey";
 import { VOICE_PREFIX, parseVoiceNote } from "./case-workspace";
 import { isOpenLead } from "./command-center";
+import { checkComplaint, raiseComplaint } from "./complaints.server";
 import { escapeHtml, tidyPatientName } from "./email/hospital-email";
 import { PATIENT_EMAIL_PROVIDER } from "./email/patient-email";
 import { isMissingSchemaError } from "./hospital-profile";
@@ -484,6 +486,12 @@ export async function runReplyCoach(
       feedback_by: null,
       feedback_at: null,
     });
+    if (coaching.mood === "angry") {
+      const { key, at, text: message } = newest;
+      await raiseComplaint(admin, { caseId, key, at, reason: "angry", message }).catch(() =>
+        console.error("[coach] a warning about an angry patient could not be saved."),
+      );
+    }
     return "ready";
   } catch (e) {
     const reason = retryLaterReason(e);
@@ -502,8 +510,6 @@ export async function runReplyCoach(
 /* ---------- urgent words ---------- */
 
 const DAY_MS = 24 * 3_600_000;
-/** A patient who writes five messages in a row alerts by email once. */
-const EMAIL_PAUSE_MS = 30 * 60_000;
 
 /**
  * Looks for urgent medical words in one patient message and alerts staff at once: on
@@ -532,72 +538,29 @@ export async function checkUrgent(
   return true;
 }
 
-/** Emails the alerts that wait, also those whose email failed before. */
-export async function emailUrgentAlerts(admin: SupabaseClient, now = new Date()): Promise<number> {
-  const waiting = await optionalRows(
-    admin
-      .from("urgent_alerts")
-      .select(
-        "id, case_id, words, message_at, created_at, handled_at, cases ( case_number, is_demo, persons!cases_person_id_fkey ( first_name, last_name ) )",
-      )
-      .eq("email_status", "waiting")
-      .order("created_at")
-      .limit(10),
-  );
-  if (!waiting.length) return 0;
-  const { emailSendingConfigured, sendEmail } = await import("./email/resend.server");
-  const { appUrl, dailyBriefRecipients } = await import("./daily-brief.server");
-  const to = dailyBriefRecipients();
-  if (!emailSendingConfigured() || !to.length) return 0;
-
-  let sent = 0;
-  for (const alert of waiting) {
-    const mark = async (change: Row, from = "waiting") => {
-      const { data, error } = await admin
-        .from("urgent_alerts")
-        .update(change)
-        .eq("id", alert.id as string)
-        .eq("email_status", from)
-        .select("id");
-      if (error) throw error;
-      return Boolean(data?.length);
-    };
-    const lead = one(alert.cases);
-    const isOld = now.getTime() - time(alert.created_at as string) > DAY_MS;
-    const recent = await rows(
-      admin
-        .from("urgent_alerts")
-        .select("id")
-        .eq("case_id", alert.case_id as string)
-        .eq("email_status", "sent")
-        .is("handled_at", null)
-        .gte("emailed_at", new Date(now.getTime() - EMAIL_PAUSE_MS).toISOString())
-        .limit(1),
-    );
-    if (alert.handled_at || isOld || lead?.is_demo === true || recent.length) {
-      await mark({ email_status: "skipped" });
-      continue;
-    }
-    // Marked first: two runs at the same time never send it twice.
-    if (!(await mark({ email_status: "sent", emailed_at: now.toISOString() }))) continue;
-    const person = one(lead?.persons);
-    const email = urgentEmail({
-      leadId: leadDisplayId(text(lead?.case_number), alert.case_id as string),
-      name: tidyPatientName(
-        [text(person?.first_name), text(person?.last_name)].filter(Boolean).join(" "),
-      ),
-      words: list(alert.words),
-      appUrl: appUrl(),
-    });
-    const result = await sendEmail({ to, ...email });
-    if (result.ok) sent += 1;
-    else {
-      console.error("[coach] an urgent alert email was not sent; it is tried again.");
-      await mark({ email_status: "waiting", emailed_at: null }, "sent");
-    }
-  }
-  return sent;
+/** Everything that staff have to know at once about one patient message. */
+export async function watchMessage(
+  admin: SupabaseClient,
+  message: { caseId: string; key: string; at: string; text: string | null },
+): Promise<boolean> {
+  // Both always run: a problem with one never hides the other.
+  const [urgent, complaint] = await Promise.allSettled([
+    checkUrgent(admin, message),
+    checkComplaint(admin, message),
+  ]);
+  if (urgent.status === "rejected") throw urgent.reason;
+  if (complaint.status === "rejected") throw complaint.reason;
+  return urgent.value;
 }
+
+/** Emails the alerts that wait, also those whose email failed before. */
+export const emailUrgentAlerts = (admin: SupabaseClient, now = new Date()): Promise<number> =>
+  emailAlerts(
+    admin,
+    "urgent_alerts",
+    (alert, lead) => urgentEmail({ ...lead, words: list(alert.words) }),
+    now,
+  );
 
 /** For staff. The subject has no name: a locked phone shows it. */
 export function urgentEmail(input: {
@@ -686,7 +649,7 @@ export async function runCoachJob(
 
   let alerted = 0;
   for (const m of seen) {
-    if (m.isFromPatient && (await checkUrgent(admin, m))) alerted += 1;
+    if (m.isFromPatient && (await watchMessage(admin, m))) alerted += 1;
   }
   await emailUrgentAlerts(admin, now);
 

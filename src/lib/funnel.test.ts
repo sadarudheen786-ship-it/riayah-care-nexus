@@ -5,6 +5,7 @@ import {
   countryName,
   dropOf,
   stepReached,
+  reviewLine,
   trustLine,
   type FunnelLead,
 } from "./funnel";
@@ -121,5 +122,19 @@ describe("the conversion funnel", () => {
     // Late on Sunday in UTC it is Monday already in India.
     assert.equal(indiaDate("2026-12-27T19:00:00Z"), "2026-12-28");
     assert.equal(weekStart("2027-01-03"), "2026-12-28");
+  });
+});
+
+describe("the reviews in the funnel", () => {
+  it("counts only patients who are back home", () => {
+    const leads = [
+      lead(6, { isBackHome: true, wasAskedForReview: true, hasPostedReview: true }),
+      lead(6, { isBackHome: true }),
+      lead(2, { hasPostedReview: true }),
+    ];
+    const { reviews } = buildFunnel({ leads, spend: [], ads, filter });
+    assert.deepEqual(reviews, { home: 2, asked: 1, posted: 1 });
+    assert.match(reviewLine(reviews), /Reviews posted: 1 of 2 patients back home/);
+    assert.match(reviewLine({ home: 0, asked: 0, posted: 0 }), /no patient/);
   });
 });

@@ -8,6 +8,7 @@ import { isMissingSchemaError } from "./hospital-profile";
 import { HOSPITAL_PHOTO_BUCKET } from "./hospitals.functions";
 import { parseHospitalWording } from "./quotation-draft";
 import {
+  MAX_REVIEW_LENGTH,
   TRUST_PACK_ACTION,
   buildTrustPack,
   reviewsFor,
@@ -52,8 +53,10 @@ export async function draftTrustPack(
     rows(
       admin
         .from("patient_reviews")
-        .select("treatment, country_ar, text_ar, case_feedback!inner ( case_id )")
-        .neq("case_feedback.case_id", input.caseId)
+        // Everything, because migration 0026 adds the kind and the case of a review.
+        .select("*, case_feedback ( case_id )")
+        .not("approved_at", "is", null)
+        .not("text_ar", "is", null)
         .order("approved_at", { ascending: false })
         .limit(300),
     ),
@@ -84,11 +87,18 @@ export async function draftTrustPack(
     hospitals,
     reviews: reviewsFor(
       condition,
-      reviews.map((r) => ({
-        treatment: r.treatment as string,
-        countryAr: (r.country_ar as string) ?? "",
-        textAr: r.text_ar as string,
-      })),
+      reviews
+        .filter(
+          (r) =>
+            r.kind !== "video" &&
+            (r.case_id ?? one(r.case_feedback)?.case_id) !== input.caseId &&
+            (r.text_ar as string).length <= MAX_REVIEW_LENGTH,
+        )
+        .map((r) => ({
+          treatment: r.treatment as string,
+          countryAr: (r.country_ar as string) ?? "",
+          textAr: r.text_ar as string,
+        })),
     ),
   });
   const { error: clearing } = await admin

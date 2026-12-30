@@ -1,8 +1,8 @@
 /**
  * The rules of migrations 0022 (ads, insights, calls), 0023 (first reply, doctor calls,
- * trust packs), 0024 (consent, quotation checks, ratings, services) and 0025 (the public
- * form, the content calendar) in the database, tested on a small local database with every
- * real migration applied. Made-up data only.
+ * trust packs), 0024 (consent, quotation checks, ratings, services), 0025 (the public form,
+ * the content calendar) and 0026 (reviews, complaints) in the database, tested on a small
+ * local database with every real migration applied. Made-up data only.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -67,7 +67,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 to 0025", () => {
+describe("migrations 0022 to 0026", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -198,7 +198,7 @@ describe("migrations 0022 to 0025", () => {
     const review = (hasAgreed: boolean) =>
       as(
         "server",
-        "INSERT INTO patient_reviews (feedback_id, treatment, text_ar, patient_agreed) VALUES ($1, 'knee', 'ممتاز', $2)",
+        "INSERT INTO patient_reviews (feedback_id, treatment, text_ar, patient_agreed, approved_at) VALUES ($1, 'knee', 'ممتاز', $2, now())",
         [feedback.id, hasAgreed],
       );
     await assert.rejects(review(false), /check/);
@@ -439,5 +439,182 @@ describe("migrations 0022 to 0025", () => {
       as("admin", "UPDATE content_posts SET status = 'skipped'"),
       /permission denied/,
     );
+  });
+
+  /** A made-up patient who has been in aftercare for some days. */
+  const homeCase = async (daysAgo: number, phone: string | null = null) => {
+    const [person] = await as(
+      "server",
+      "INSERT INTO persons (first_name, emergency_contact_phone) VALUES ('Test', $1) RETURNING id",
+      [phone],
+    );
+    const [found] = await as("server", "INSERT INTO cases (person_id) VALUES ($1) RETURNING id", [
+      person.id,
+    ]);
+    await putAt(found.id as string, "follow_up");
+    await as(
+      "server",
+      `INSERT INTO ai_intake_audit (case_id, action, human_change, created_at)
+       VALUES ($1, 'stage_change', '{"to":"follow_up"}', now() - make_interval(days => $2))`,
+      [found.id, daysAgo],
+    );
+    return found.id as string;
+  };
+  const draftReviews = () => as("server", "SELECT draft_review_requests(4)");
+  const kinds = async (caseId: string) =>
+    (
+      await as("staff", "SELECT kind FROM review_requests WHERE case_id = $1 ORDER BY kind", [
+        caseId,
+      ])
+    ).map((r) => r.kind);
+  const rate = (caseId: string, moment: string, rating: number, hoursAgo: number) =>
+    as(
+      "server",
+      `INSERT INTO satisfaction_pulses (case_id, moment, status, rating, rated_at)
+       VALUES ($1, $2, 'sent', $3, now() - make_interval(hours => $4))`,
+      [caseId, moment, rating, hoursAgo],
+    );
+  const raise = async (caseId: string, key: string, reason: string, pulse: string | null = null) =>
+    (
+      await as(
+        "server",
+        "SELECT raise_complaint($1, $2, now(), $3, ARRAY['refund'], 'made-up words', NULL, $4) AS ok",
+        [caseId, key, reason, pulse],
+      )
+    )[0].ok;
+  const close = async (caseId: string, note: string) =>
+    (await as("server", "SELECT close_complaints($1, now(), $2, NULL) AS n", [caseId, note]))[0].n;
+
+  it("asks for a review after the wait, and the companion when a phone is saved", async () => {
+    const [ready, early, old, withCompanion] = [
+      await homeCase(5),
+      await homeCase(2),
+      await homeCase(120),
+      await homeCase(5, "+968 9000 0001"),
+    ];
+    await draftReviews();
+    await draftReviews();
+    assert.deepEqual(await kinds(ready), ["request"]);
+    assert.deepEqual(await kinds(early), []);
+    assert.deepEqual(await kinds(old), []);
+    assert.deepEqual(await kinds(withCompanion), ["companion", "request"]);
+    // Staff know better when the patient came home.
+    await as("server", "INSERT INTO case_reviews (case_id, home_on) VALUES ($1, now()::date - 9)", [
+      early,
+    ]);
+    await draftReviews();
+    assert.deepEqual(await kinds(early), ["request"]);
+  });
+
+  it("asks only when the latest rating is good and no complaint is open", async () => {
+    const [good, bad, solved, complained] = [
+      await homeCase(5),
+      await homeCase(5),
+      await homeCase(5),
+      await homeCase(5),
+    ];
+    await rate(good, "arrival", 5, 40);
+    await rate(bad, "arrival", 5, 40);
+    await rate(bad, "discharge", 3, 20);
+    await rate(solved, "arrival", 2, 40);
+    await rate(solved, "discharge", 4, 20);
+    await raise(complained, "c:1", "words");
+    await draftReviews();
+    assert.deepEqual(await kinds(good), ["request"]);
+    for (const caseId of [bad, solved, complained]) assert.deepEqual(await kinds(caseId), []);
+    // Solved: the good rating counts now. The other two are still not asked.
+    await as("server", "UPDATE satisfaction_pulses SET handled_at = now() WHERE rating <= 3");
+    await close(complained, "Called, all fine");
+    await draftReviews();
+    assert.deepEqual(await kinds(solved), ["request"]);
+    for (const caseId of [bad, complained]) assert.deepEqual(await kinds(caseId), []);
+    // A complaint takes back a draft that waits.
+    await raise(good, "c:2", "angry");
+    await draftReviews();
+    assert.deepEqual(await kinds(good), []);
+
+    // After a finished journey a message opens a new lead: its complaint counts too.
+    const [again] = await as(
+      "server",
+      "INSERT INTO cases (person_id) SELECT person_id FROM cases WHERE id = $1 RETURNING id",
+      [solved],
+    );
+    await raise(again.id as string, "c:3", "words");
+    await draftReviews();
+    assert.deepEqual(await kinds(solved), []);
+  });
+
+  it("reminds once after seven days, and never after the review was seen", async () => {
+    const [quiet, posted] = [await homeCase(20), await homeCase(20)];
+    await draftReviews();
+    await as(
+      "server",
+      `UPDATE review_requests SET status = 'sent', decided_at = now() - interval '8 days'
+       WHERE case_id IN ($1, $2)`,
+      [quiet, posted],
+    );
+    await as(
+      "server",
+      "INSERT INTO case_reviews (case_id, posted_on, posted_at) VALUES ($1, 'google', now())",
+      [posted],
+    );
+    await draftReviews();
+    assert.deepEqual(await kinds(quiet), ["reminder", "request"]);
+    assert.deepEqual(await kinds(posted), ["request"]);
+  });
+
+  it("keeps one warning for a message, and closes it with its low rating", async () => {
+    const caseId = await homeCase(1);
+    await rate(caseId, "discharge", 2, 1);
+    const [pulse] = await as("server", "SELECT id FROM satisfaction_pulses WHERE case_id = $1", [
+      caseId,
+    ]);
+    assert.equal(await raise(caseId, "c:9", "words"), true);
+    assert.equal(await raise(caseId, "c:9", "rating", pulse.id as string), false);
+    assert.equal(await raise(caseId, "c:9", "rating", pulse.id as string), false);
+    const [open] = await as("staff", "SELECT * FROM complaint_alerts WHERE case_id = $1", [caseId]);
+    assert.deepEqual(open.reasons, ["words", "rating"]);
+    await assert.rejects(close(caseId, "  "), /short note/);
+    assert.equal(await close(caseId, "Called the family"), 1);
+    assert.equal(await close(caseId, "Again"), 0);
+    const [solved] = await as(
+      "server",
+      "SELECT handled_note FROM satisfaction_pulses WHERE id = $1",
+      [pulse.id],
+    );
+    assert.equal(solved.handled_note, "Called the family");
+    assert.equal((await as("viewer", "SELECT * FROM complaint_alerts")).length, 0);
+    for (const who of ["admin", "staff"] as const) {
+      await assert.rejects(as(who, "DELETE FROM complaint_alerts"), /permission denied/);
+      await assert.rejects(as(who, "SELECT draft_review_requests(4)"), /permission denied/);
+    }
+  });
+
+  it("shows a name only with the recorded consent, and the library to admins", async () => {
+    const add = (columns: string, values: string) =>
+      as(
+        "server",
+        `INSERT INTO patient_reviews (kind, treatment, ${columns}) VALUES ('google', 'knee', ${values}) RETURNING id`,
+      );
+    await assert.rejects(add("text_ar, person_name", "'ممتاز', 'Test'"), /name_check/);
+    await assert.rejects(add("text_ar, name_agreed", "'ممتاز', true"), /name_check/);
+    await assert.rejects(add("text_ar, approved_at", "'ممتاز', now()"), /approved_check/);
+    await assert.rejects(add("link", "'https://example.com'"), /words_check/);
+    const [review] = await add(
+      "text_ar, patient_agreed, consent_method, consent_note, name_agreed, person_name, approved_at",
+      "'ممتاز', true, 'phone', 'said yes', true, 'Test', now()",
+    );
+    assert.equal((await as("staff", "SELECT * FROM patient_reviews")).length, 0);
+    assert.ok((await as("admin", "SELECT * FROM patient_reviews")).length > 0);
+
+    // A post with a review that leaves the library goes back to draft.
+    await as(
+      "server",
+      "UPDATE content_posts SET status = 'approved', approved_at = now(), review_id = $1 WHERE slot = 1",
+      [review.id],
+    );
+    await as("server", "DELETE FROM patient_reviews WHERE id = $1", [review.id]);
+    const [post] = await as("server", "SELECT status, review_id FROM content_posts WHERE slot = 1");
+    assert.deepEqual(post, { status: "draft", review_id: review.id });
   });
 });

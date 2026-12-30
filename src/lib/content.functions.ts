@@ -18,6 +18,8 @@ import type { WeekStep } from "./content.server";
 import { isMissingSchemaError } from "./hospital-profile";
 import { addDays, indiaDate, weekStart } from "./india-week";
 import { NEEDS_MARKETING_MIGRATION } from "./opinion";
+import { postReviewProblem, reviewPost, reviewWho } from "./review-library";
+import { NEEDS_REVIEWS_MIGRATION } from "./reviews";
 
 type Row = Record<string, unknown>;
 type Done = { message: string };
@@ -48,6 +50,15 @@ async function requireStaff(context: { supabase: unknown; userId: string }) {
   };
 }
 
+/** Whether each post shows a review as it is in the review library, or none. */
+async function reviewCheck(posts: Row[]) {
+  const ids = posts.flatMap((row) => (row.review_id as string | null) ?? []);
+  const { reviewsById } = await import("./review-library.server");
+  const reviews = ids.length ? await reviewsById(await adminDb(), ids).catch(fail) : new Map();
+  return (row: Row, words: Pick<PostWords, "captionAr" | "captionEn">) =>
+    postReviewProblem(words, row.review_id ? reviews.get(row.review_id as string) : null);
+}
+
 const ADMIN_ONLY = "Only the admin can do this.";
 
 export type ContentPost = PostWords & {
@@ -59,6 +70,8 @@ export type ContentPost = PostWords & {
   questionAr: string;
   questionEn: string;
   status: ContentStatus;
+  /** It shows a review from the review library instead of answering the question. */
+  hasReview: boolean;
   /** Why it cannot be approved as it is. */
   problem: string | null;
 };
@@ -105,10 +118,12 @@ export const getContentWeek = createServerFn({ method: "GET" })
       return { ...page, isReady: false, posts: [], left: 0, note: null };
     }
     const { readPostRow } = await import("./content.server");
+    const found = (posts.data ?? []) as Row[];
+    const reviewProblem = await reviewCheck(found);
     return {
       ...page,
       isReady: true,
-      posts: ((posts.data ?? []) as Row[]).map((row): ContentPost => {
+      posts: found.map((row): ContentPost => {
         const words = readPostRow(row);
         return {
           ...words,
@@ -120,7 +135,8 @@ export const getContentWeek = createServerFn({ method: "GET" })
           questionAr: row.question_ar as string,
           questionEn: row.question_en as string,
           status: row.status as ContentStatus,
-          problem: contentProblem(words),
+          hasReview: Boolean(row.review_id),
+          problem: contentProblem(words) ?? reviewProblem(row, words),
         };
       }),
       left: ((state.data as Row | null)?.todo as number[] | undefined)?.length ?? 0,
@@ -241,7 +257,8 @@ export const decideContentPost = createServerFn({ method: "POST" })
         throw new Error("The text was changed a moment ago. Read it again, then approve it.");
       }
       const { readPostRow } = await import("./content.server");
-      const problem = contentProblem(readPostRow(row));
+      const words = readPostRow(row);
+      const problem = contentProblem(words) ?? (await reviewCheck([row]))(row, words);
       if (problem) throw new Error(`It cannot be approved, because ${problem}.`);
     }
     const change = {
@@ -273,4 +290,62 @@ export const decideContentPost = createServerFn({ method: "POST" })
         posted: "Marked as posted.",
       }[data.action],
     };
+  });
+
+export type ReviewChoice = { id: string; who: string; textAr: string; problem: string | null };
+
+/** The reviews of the library, and why a post may not show one. */
+export const listReviewsForPost = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ReviewChoice[]> => {
+    if (!(await requireStaff(context)).isAdmin) throw new Error(ADMIN_ONLY);
+    const { loadLibrary } = await import("./review-library.server");
+    const library = await loadLibrary(context.supabase as unknown as SupabaseClient).catch(fail);
+    if (!library) throw new Error(NEEDS_REVIEWS_MIGRATION);
+    return library.reviews
+      .filter((review) => review.isApproved && review.textAr)
+      .map((review) => ({
+        id: review.id,
+        who: reviewWho(review).en,
+        textAr: review.textAr,
+        problem: review.textEn
+          ? contentProblem({ ...reviewPost(review), hashtags: [], scenes: [], sticker: null })
+          : "its English meaning is missing in the library",
+      }));
+  });
+
+/** Puts a review from the library in a draft, with fixed words around it. */
+export const showReviewInPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) =>
+    z.object({ id: z.string().uuid(), reviewId: z.string().uuid() }).parse(input),
+  )
+  .handler(async ({ data, context }): Promise<Done> => {
+    const { isAdmin, staffId } = await requireStaff(context);
+    if (!isAdmin) throw new Error(ADMIN_ONLY);
+    const db = await adminDb();
+    const { reviewsById } = await import("./review-library.server");
+    const review = (await reviewsById(db, [data.reviewId]).catch(fail)).get(data.reviewId);
+    if (!review?.isApproved || !review.textAr || !review.textEn) {
+      throw new Error("This review cannot be used. Look at it in the review library.");
+    }
+    const words = reviewPost(review);
+    const { data: saved, error } = await db
+      .from("content_posts")
+      .update({
+        review_id: review.id,
+        caption_ar: words.captionAr,
+        caption_en: words.captionEn,
+        visual: words.visual,
+        updated_by: staffId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id)
+      .eq("status", "draft")
+      // A script or a question sticker does not go with a review.
+      .eq("kind", "image")
+      .select("id");
+    if (error) fail(error);
+    if (!saved?.length) throw new Error("Only an image post that is still a draft can do this.");
+    return { message: "The review is in the draft. Read it, then approve it." };
   });

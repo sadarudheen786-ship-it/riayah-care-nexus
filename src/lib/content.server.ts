@@ -356,6 +356,14 @@ async function savePost(
     .eq("slot", plan.slot)
     .eq("status", "draft");
   if (replacing) throw replacing;
+  // The new words answer a question again. The column comes with migration 0026.
+  const { error: clearing } = await admin
+    .from("content_posts")
+    .update({ review_id: null })
+    .eq("week_start", week)
+    .eq("slot", plan.slot)
+    .eq("status", "draft");
+  if (clearing && !isMissingSchemaError(clearing)) throw clearing;
 }
 
 /* ---------- every Monday ---------- */

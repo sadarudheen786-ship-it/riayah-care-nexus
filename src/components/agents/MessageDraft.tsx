@@ -37,6 +37,7 @@ export function MessageDraft({
   isArabic = true,
   english,
   contact,
+  byHand,
   isPending,
   onSend,
   onSentByPhone,
@@ -48,6 +49,8 @@ export function MessageDraft({
   english?: string;
   /** Null for an email, which can always be sent. */
   contact: Contact | null;
+  /** Why it is always sent by hand, for somebody whose chat is not in RiayahOS. */
+  byHand?: string;
   isPending: boolean;
   onSend: (text: string) => void;
   onSentByPhone?: (text: string) => void;
@@ -100,8 +103,8 @@ export function MessageDraft({
       ) : null}
       {canSend ? null : (
         <p className="text-[13px] text-muted-foreground">
-          The patient last wrote more than 24 hours ago, so WhatsApp does not let RiayahOS send
-          this.
+          {byHand ??
+            "The patient last wrote more than 24 hours ago, so WhatsApp does not let RiayahOS send this."}
           {chatUrl
             ? " Open WhatsApp: the text is copied for you to paste."
             : " This lead has no full WhatsApp number."}

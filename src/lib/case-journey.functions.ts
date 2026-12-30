@@ -274,7 +274,27 @@ export const recordCaseFeedback = createServerFn({ method: "POST" })
       p_feedback: data.feedback,
       p_rating: data.rating,
     });
-    return { message: "Feedback saved." };
+    const { complaintWords } = await import("./complaint-words");
+    const words = complaintWords(data.feedback);
+    const isLow = data.rating !== null && data.rating <= 3;
+    if (!isLow && !words.length) return { message: "Feedback saved." };
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { raiseComplaint } = await import("./complaints.server");
+    const outcome = await raiseComplaint(supabaseAdmin as never, {
+      caseId: data.caseId,
+      key: `f:${crypto.randomUUID()}`,
+      at: new Date().toISOString(),
+      reason: isLow ? "rating" : "words",
+      words,
+      message: data.feedback,
+      ...(data.rating === null ? {} : { rating: data.rating }),
+    }).catch(() => "off" as const);
+    return {
+      message:
+        outcome === "new"
+          ? "Feedback saved. The patient is unhappy, so the owner gets an email."
+          : "Feedback saved.",
+    };
   });
 
 /* ---------- WhatsApp reply ---------- */

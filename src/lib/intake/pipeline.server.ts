@@ -423,8 +423,8 @@ async function alertIfUrgent(
   message: { caseId: string; key: string; at: string; text: string },
 ): Promise<void> {
   try {
-    const { checkUrgent } = await import("@/lib/reply-coach.server");
-    await checkUrgent(admin as unknown as SupabaseClient, message);
+    const { watchMessage } = await import("@/lib/reply-coach.server");
+    await watchMessage(admin as unknown as SupabaseClient, message);
   } catch {
     console.error("[intake] the check for urgent words failed; the cron repeats it.");
   }

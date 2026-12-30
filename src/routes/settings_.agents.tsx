@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Bot, CircleHelp, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { FirstReplySettings } from "@/components/agents/FirstReplySettings";
-import { PatientReviews } from "@/components/agents/PatientReviews";
+import { ReviewSettings } from "@/components/agents/ReviewSettings";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -89,7 +89,7 @@ function AgentSettingsPage() {
           <FirstReplySettings />
           <Switches settings={settings.data} />
           <Answers faq={settings.data.faq} />
-          <PatientReviews />
+          <ReviewSettings />
         </>
       )}
     </div>

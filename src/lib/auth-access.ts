@@ -60,6 +60,7 @@ const ADMIN_ONLY_PATHS = [
   "/funnel",
   "/funnel-ads",
   "/insights",
+  "/reviews",
   "/settings/agents",
   "/settings/ads",
   "/settings/calls",

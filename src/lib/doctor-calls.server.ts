@@ -97,10 +97,12 @@ async function change(
 /** Longer than sending ever takes: after that, a try was cut short. */
 const BUSY_MS = 3 * 60_000;
 
+type DraftTable = "doctor_calls" | "trust_packs" | "satisfaction_pulses" | "review_requests";
+
 /** Only one person at a time sends something, so that it goes out once. */
 export async function claim(
   admin: SupabaseClient,
-  table: "doctor_calls" | "trust_packs" | "satisfaction_pulses",
+  table: DraftTable,
   id: string,
   statuses: string[],
 ): Promise<void> {
@@ -115,11 +117,8 @@ export async function claim(
   );
   if (!claimed.length) throw new Error("This was sent already, or is on its way.");
 }
-export const release = async (
-  admin: SupabaseClient,
-  table: "doctor_calls" | "trust_packs" | "satisfaction_pulses",
-  id: string,
-) => void (await admin.from(table).update({ busy_since: null }).eq("id", id));
+export const release = async (admin: SupabaseClient, table: DraftTable, id: string) =>
+  void (await admin.from(table).update({ busy_since: null }).eq("id", id));
 
 /* ---------- the email to the hospital ---------- */
 

@@ -13,11 +13,13 @@ import {
   Send,
   SkipForward,
   Sparkles,
+  Star,
 } from "lucide-react";
 import { CopyButton } from "@/components/common/CopyButton";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PageState } from "@/components/common/PageState";
 import { PostEditor } from "@/components/content/PostEditor";
+import { ReviewPicker } from "@/components/content/ReviewPicker";
 import { Button } from "@/components/ui/button";
 import { useSaving } from "@/hooks/use-saving";
 import {
@@ -243,6 +245,7 @@ const ACTIONS: Record<ContentAction, { label: string; icon: typeof Check }> = {
 function Post({ post, week }: { post: ContentPost; week: ContentWeek }) {
   const decide = useServerFn(decideContentPost);
   const [isEditing, setIsEditing] = useState(false);
+  const [isPicking, setIsPicking] = useState(false);
   const deciding = useSaving([KEY], (action: ContentAction) =>
     decide({ data: { id: post.id, action, captionAr: post.captionAr } }),
   );
@@ -268,10 +271,16 @@ function Post({ post, week }: { post: ContentPost; week: ContentWeek }) {
         </span>
       </header>
       <p className="text-sm">
-        <span className="text-muted-foreground">Answers the question:</span> {post.questionEn}{" "}
-        <bdi lang="ar" className="text-muted-foreground">
-          {post.questionAr}
-        </bdi>
+        {post.hasReview ? (
+          <span className="text-muted-foreground">Shows a review from the review library</span>
+        ) : (
+          <>
+            <span className="text-muted-foreground">Answers the question:</span> {post.questionEn}{" "}
+            <bdi lang="ar" className="text-muted-foreground">
+              {post.questionAr}
+            </bdi>
+          </>
+        )}
       </p>
       {isEditing ? (
         <PostEditor
@@ -316,7 +325,21 @@ function Post({ post, week }: { post: ContentPost; week: ContentWeek }) {
                 <Pencil /> Edit
               </Button>
             ) : null}
+            {week.isAdmin && post.kind === "image" && post.status === "draft" ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-11 sm:h-9"
+                aria-expanded={isPicking}
+                onClick={() => setIsPicking((on) => !on)}
+              >
+                <Star /> Use a review
+              </Button>
+            ) : null}
           </footer>
+          {isPicking && post.status === "draft" ? (
+            <ReviewPicker postId={post.id} queryKey={[KEY]} onClose={() => setIsPicking(false)} />
+          ) : null}
         </>
       )}
     </article>

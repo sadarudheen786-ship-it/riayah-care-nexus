@@ -16,6 +16,7 @@ import {
 import { isMissingSchemaError } from "./hospital-profile";
 import { addDays, indiaDate, indiaDayStart, isMondayFrom, weekStart } from "./india-week";
 import { leadOrigin } from "./lead-origin";
+import { stageIndex } from "./lead-stages";
 import { countryFromPhone } from "./phone-country";
 
 type Row = Record<string, unknown>;
@@ -47,7 +48,7 @@ export async function loadFunnelLeads(
       .select(`${columns}, cases!inner ( id )`)
       .gte("cases.created_at", start)
       .lt("cases.created_at", end);
-  const [cases, sources, asked, quoted, yes, lost, set, trust] = await Promise.all([
+  const [cases, sources, asked, quoted, yes, lost, set, trust, asks, posts] = await Promise.all([
     allRows((from, to) =>
       db
         .from("cases")
@@ -95,11 +96,20 @@ export async function loadFunnelLeads(
     optional((from, to) =>
       ofLeads("trust_packs", "case_id").eq("status", "sent").order("id").range(from, to),
     ),
+    optional((from, to) =>
+      ofLeads("review_requests", "case_id").eq("status", "sent").order("id").range(from, to),
+    ),
+    optional((from, to) =>
+      ofLeads("case_reviews", "case_id")
+        .not("posted_at", "is", null)
+        .order("case_id")
+        .range(from, to),
+    ),
   ]);
   const firstTouch = new Map(sources.map((s) => [s.case_id, s]));
   const has = (found: Row[]) => new Set(found.map((r) => r.case_id));
   const [atHospital, withQuotation, withYes] = [has(asked), has(quoted), has(yes)];
-  const withTrustPack = has(trust);
+  const [withTrustPack, wasAsked, hasPosted] = [has(trust), has(asks), has(posts)];
   // The newest comes last, so it stays.
   const reasons = new Map(lost.map((l) => [l.case_id, text((l.human_change as Row)?.reason)]));
   const bySet = new Map(set.map((s) => [s.id, s.source_set]));
@@ -120,6 +130,9 @@ export async function loadFunnelLeads(
         hasYes: withYes.has(c.id),
       }),
       hasTrustPack: withTrustPack.has(c.id),
+      isBackHome: stageIndex(c.workflow_stage as string) >= stageIndex("follow_up"),
+      wasAskedForReview: wasAsked.has(c.id),
+      hasPostedReview: hasPosted.has(c.id),
       source: origin.source,
       adId: origin.adId,
       adName: origin.adName,

@@ -11,7 +11,7 @@ import {
   type LeadAction,
   type LeadActionKind,
 } from "./case-workspace";
-import { stageIndex } from "./lead-stages";
+import { stageIndex, stageLabel } from "./lead-stages";
 
 const IST_OFFSET_MS = 330 * 60_000; // Asia/Kolkata is UTC+5:30 all year.
 const HOUR_MS = 3_600_000;
@@ -66,10 +66,19 @@ export type CcRequest = {
 };
 export type CcAlert = { caseId: string; words: string[]; messageAt: string };
 export type CcLowRating = { caseId: string; rating: number; moment: string; ratedAt: string };
+/** An unhappy patient: one for each lead, with everything they wrote joined. */
+export type CcComplaint = {
+  caseId: string;
+  why: string;
+  message: string | null;
+  since: string;
+  until: string;
+};
 export type CcReport = { caseId: string; createdAt: string };
 
 export type ActionReason =
   | "urgent_words"
+  | "complaint"
   | "low_rating"
   | "patient_waiting"
   | "hospital_replied"
@@ -81,6 +90,7 @@ export type ActionReason =
 /** Lower is more urgent. */
 export const ACTION_SEVERITY: Record<ActionReason, number> = {
   urgent_words: 0,
+  complaint: 0,
   low_rating: 0,
   patient_waiting: 1,
   hospital_replied: 1,
@@ -105,6 +115,8 @@ export type ActionItem = {
   whatsapp: string | null;
   /** The hospital was reminded before. */
   isReminded?: boolean;
+  /** For an unhappy patient: the words, and the newest message this item knows. */
+  complaint?: { message: string | null; until: string };
 };
 
 /** Report sent to a hospital, plan not back yet. */
@@ -143,6 +155,8 @@ export function needsActionItems(input: {
   alerts?: readonly CcAlert[];
   /** Ratings of 1 to 3 that nobody has solved. */
   lowRatings?: readonly CcLowRating[];
+  /** Unhappy patients whom nobody has called. */
+  complaints?: readonly CcComplaint[];
   now?: Date;
 }): ActionItem[] {
   const now = (input.now ?? new Date()).getTime();
@@ -160,6 +174,7 @@ export function needsActionItems(input: {
   const reportsByCase = group(input.reports);
   const alertsByCase = group(input.alerts ?? []);
   const lowByCase = group(input.lowRatings ?? []);
+  const complaintsByCase = group(input.complaints ?? []);
   const items: ActionItem[] = [];
 
   for (const c of input.cases) {
@@ -187,6 +202,16 @@ export function needsActionItems(input: {
       add("urgent_words", `Call now. The patient wrote about: ${words}`, first.messageAt);
     }
     // Also after the journey: an unhappy patient still needs a call.
+    const [complaint] = complaintsByCase.get(c.caseId) ?? [];
+    if (complaint) {
+      add(
+        "complaint",
+        `Call before they post. The patient ${complaint.why}. Stage: ${stageLabel(c.workflowStage)}`,
+        complaint.since,
+      );
+      const { message, until } = complaint;
+      items[items.length - 1].complaint = { message, until };
+    }
     for (const low of lowByCase.get(c.caseId) ?? []) {
       add(
         "low_rating",
@@ -197,9 +222,9 @@ export function needsActionItems(input: {
     }
     if (!isOpenLead(c.status, c.workflowStage)) continue;
 
-    // Messages: has the patient been answered? One card per patient: urgent words say it already.
+    // Messages: has the patient been answered? One card per patient: a call says it already.
     const { isContacted, waitingSince } = replyState(messagesByCase.get(c.caseId) ?? []);
-    if (alerts.length) {
+    if (alerts.length || complaint) {
       // Nothing to add.
     } else if (c.workflowStage === "lead_captured" && !isContacted) {
       add("new_lead_uncontacted", "New lead, no message sent yet", waitingSince ?? c.createdAt);
@@ -256,7 +281,7 @@ export function needsActionItems(input: {
 export const ACTION_LANES: ReadonlyArray<{ title: string; reasons: readonly ActionReason[] }> = [
   {
     title: "Answer patients",
-    reasons: ["urgent_words", "low_rating", "patient_waiting", "new_lead_uncontacted"],
+    reasons: ["urgent_words", "complaint", "low_rating", "patient_waiting", "new_lead_uncontacted"],
   },
   { title: "Hospitals to contact", reasons: ["reports_not_sent", "hospital_overdue"] },
   { title: "Ready to move on", reasons: ["hospital_replied"] },
@@ -287,6 +312,7 @@ export function todayProgress(
 
 const ACTION_FOR_REASON: Record<ActionReason, LeadActionKind> = {
   urgent_words: "reply",
+  complaint: "reply",
   low_rating: "reply",
   patient_waiting: "reply",
   new_lead_uncontacted: "reply",

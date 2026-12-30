@@ -44,6 +44,10 @@ export type FunnelLead = {
   step: number;
   /** A trust pack was sent to the patient. */
   hasTrustPack?: boolean;
+  /** Back home (Aftercare or later), and what became of the review. */
+  isBackHome?: boolean;
+  wasAskedForReview?: boolean;
+  hasPostedReview?: boolean;
   source: LeadSource;
   adId: string | null;
   adName: string | null;
@@ -109,7 +113,25 @@ export type Funnel = {
   lost: { reason: string; label: string; count: number }[];
   lostTotal: number;
   trust: TrustNumbers;
+  reviews: ReviewNumbers;
 };
+
+/** Of the patients who are back home: who was asked for a review, and who posted one. */
+export type ReviewNumbers = { home: number; asked: number; posted: number };
+
+function reviewNumbers(leads: readonly FunnelLead[]): ReviewNumbers {
+  const home = leads.filter((lead) => lead.isBackHome);
+  return {
+    home: home.length,
+    asked: home.filter((lead) => lead.wasAskedForReview).length,
+    posted: home.filter((lead) => lead.hasPostedReview).length,
+  };
+}
+
+export function reviewLine({ home, asked, posted }: ReviewNumbers): string {
+  if (!home) return "Reviews: no patient of this period is back home yet.";
+  return `Reviews posted: ${posted} of ${home} ${home === 1 ? "patient" : "patients"} back home. Asked for a review: ${asked}.`;
+}
 
 /** Of the leads with a quotation: who got a trust pack, and how many of each said yes. */
 export type TrustNumbers = {
@@ -323,6 +345,7 @@ export function buildFunnel(input: {
       .sort((a, b) => b.count - a.count),
     lostTotal: lostLeads.length,
     trust: trustNumbers(leads),
+    reviews: reviewNumbers(leads),
   };
 }
 
@@ -396,6 +419,7 @@ export function renderWeeklyFunnel(input: WeeklyInput): {
     "",
     dropLine,
     trustLine(month.trust),
+    reviewLine(month.reviews),
     "",
     "Ad costs",
     ...costs.map((l) => `- ${l}`),
@@ -424,7 +448,7 @@ ${steps
   )
   .join("\n")}
 </table>
-<p style="font-size:15px;line-height:1.6;">${escapeHtml(dropLine)}<br>${escapeHtml(trustLine(month.trust))}</p>
+<p style="font-size:15px;line-height:1.6;">${escapeHtml(dropLine)}<br>${escapeHtml(trustLine(month.trust))}<br>${escapeHtml(reviewLine(month.reviews))}</p>
 <h2 style="${heading}">Ad costs</h2>${list(costs)}
 <h2 style="${heading}">Why leads were lost (last 30 days)</h2>${lost.length ? list(lost) : "<p>None.</p>"}
 <p style="margin:24px 0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:#0e5f56;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-size:15px;">Open the funnel</a></p>

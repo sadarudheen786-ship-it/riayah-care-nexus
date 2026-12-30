@@ -318,8 +318,8 @@ async function alertIfUrgent(
 ): Promise<void> {
   if (!communicationId) return;
   try {
-    const { checkUrgent } = await import("@/lib/reply-coach.server");
-    await checkUrgent(untypedDb(admin), {
+    const { watchMessage } = await import("@/lib/reply-coach.server");
+    await watchMessage(untypedDb(admin), {
       caseId: attachment.lead_id,
       key: `c:${communicationId}`,
       at: attachment.created_at,

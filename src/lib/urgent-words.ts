@@ -19,7 +19,7 @@ export function normalizeText(text: string): string {
 
 /** Arabic has no word boundary in JavaScript: a word starts after anything but a letter. */
 const AR = "(?<![\\u0621-\\u064a])[وف]?";
-const ar = (pattern: string) => new RegExp(AR + `(?:${pattern})`);
+export const ar = (pattern: string) => new RegExp(AR + `(?:${pattern})`);
 
 const URGENT: ReadonlyArray<{ word: string; patterns: RegExp[] }> = [
   {
@@ -96,24 +96,32 @@ const URGENT: ReadonlyArray<{ word: string; patterns: RegExp[] }> = [
 
 /** Right before the word: "no chest pain", "بدون نزيف", "risk of bleeding". */
 const NOT_NOW =
-  /(?:\b(?:no|not|without|never had|denies|risk of|chance of|any)|(?<![\u0621-\u064a])(?:بدون|بلا|من غير|لا يوجد|لا توجد|ما (?:في|فيه|عندي|عنده|عندها|يوجد)|مافي|مافيه|خطر|احتمال))(?: (?:any|اي))? ?(?:ال)?$/;
+  /(?:\b(?:no|not|without|never had|denies|risk of|chance of|any)|(?<![\u0621-\u064a])(?:بدون|بلا|من غير|لا يوجد|لا توجد|ما (?:في|فيه|عندي|عنده|عندها|عندنا|عندهم|يوجد)|مافي|مافيه|خطر|احتمال))(?: (?:any|اي))? ?(?:ال)?$/;
 /** The same sentence says that it was long ago, and nothing says that it goes on. */
 const LONG_AGO =
   /\b(years?|months?) ago\b|\blast year\b|\bin (19|20)\d\d\b|قبل \S*(?: \S+)? ?(?:سنه|سنوات|سنين|سنتين|شهور|اشهر|شهرين)|السنه (?:الماضيه|اللي فاتت|اللي راحت)|(?:في|سنه|عام) (?:19|20)\d\d/;
 const STILL =
   /\b(now|today|again|still|since|keeps?|always)\b|الحين|الان|اليوم|لسه|للحين|مازال|ما زال|من (?:امس|البارح)|منذ|رجع/;
 
+/** The parts of a message, each with one spelling for every letter. */
+export const clauses = (text: string): string[] =>
+  normalizeText(text).split(/[.,،؛;!?؟\n]+(?!\d)|\bbut\b|\s(?:بس|لكن)\s/);
+
+/** "No", "without" and the like stand right before this place. */
+export const isNegated = (clause: string, at: number): boolean =>
+  NOT_NOW.test(clause.slice(0, at).trimEnd());
+
 /** The urgent things a message mentions, in plain English; empty when there are none. */
 export function urgentWords(text: string | null | undefined): string[] {
   if (!text) return [];
   const found = new Set<string>();
-  for (const clause of normalizeText(text).split(/[.,،؛;!?؟\n]+(?!\d)|\bbut\b|\s(?:بس|لكن)\s/)) {
+  for (const clause of clauses(text)) {
     const isOver = LONG_AGO.test(clause) && !STILL.test(clause);
     if (isOver) continue;
     for (const { word, patterns } of URGENT) {
       const isThere = patterns.some((pattern) =>
         [...clause.matchAll(new RegExp(pattern.source, "g"))].some(
-          (match) => !NOT_NOW.test(clause.slice(0, match.index).trimEnd()),
+          (match) => !isNegated(clause, match.index),
         ),
       );
       if (isThere) found.add(word);

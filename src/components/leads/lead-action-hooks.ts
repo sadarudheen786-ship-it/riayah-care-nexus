@@ -41,6 +41,9 @@ const LEAD_VIEWS = [
   "consent",
   "pulses",
   "services",
+  "case-review",
+  "review-drafts",
+  "complaints",
   "quotation-check",
 ];
 

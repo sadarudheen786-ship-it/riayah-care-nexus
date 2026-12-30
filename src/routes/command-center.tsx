@@ -22,7 +22,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
+import { ComplaintSteps } from "@/components/agents/ComplaintCard";
 import { PulsesList } from "@/components/agents/PulseCard";
+import { ReviewsList } from "@/components/agents/ReviewCard";
 import { TrustPacksList } from "@/components/agents/TrustPackCard";
 import { DoctorCallsList } from "@/components/calls/DoctorCallCard";
 import { FirstReplyCard } from "@/components/agents/FirstReplyCard";
@@ -206,6 +208,7 @@ function CommandCenterPage() {
           <DraftsToApprove />
           <TrustPacksList />
           <PulsesList />
+          <ReviewsList />
           <CallsList />
           <DoctorCallsList />
           <div className="grid items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-4">
@@ -420,6 +423,9 @@ function QuickAction({
   const canManage = useCanManageLeads();
   const { kind, label } = actionForItem(item);
   if (!canManage) return null;
+  if (item.complaint) {
+    return <ComplaintSteps caseId={item.caseId} phone={item.whatsapp} {...item.complaint} />;
+  }
   if (kind === "assign") {
     return (
       <CoordinatorPicker

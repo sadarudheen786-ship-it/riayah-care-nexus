@@ -467,3 +467,35 @@ describe("today's progress", () => {
     assert.deepEqual([...shown].sort(), Object.keys(ACTION_SEVERITY).sort());
   });
 });
+
+describe("an unhappy patient", () => {
+  const complaint = {
+    caseId: "c1",
+    why: "gave 2 of 5",
+    message: "bad service",
+    since: "2026-03-10T03:00:00Z",
+    until: "2026-03-10T05:00:00Z",
+  };
+  const items = (over: Partial<CcCase>) =>
+    needsActionItems({
+      now,
+      cases: [lead(over)],
+      messages: [{ caseId: "c1", direction: "incoming", occurredAt: "2026-03-08T05:00:00Z" }],
+      requests: [],
+      reports: [],
+      complaints: [complaint],
+    });
+
+  it("is one urgent item with the words, instead of a reply that waits", () => {
+    const [first, ...rest] = items({});
+    assert.equal(first.reason, "complaint");
+    assert.equal(ACTION_SEVERITY[first.reason], 0);
+    assert.match(first.text, /^Call before they post\. The patient gave 2 of 5\. Stage: \w/);
+    assert.deepEqual(first.complaint, { message: "bad service", until: complaint.until });
+    assert.ok(!rest.some((item) => item.reason === "patient_waiting"));
+  });
+
+  it("also shows for a lead that is lost or closed", () => {
+    assert.ok(items({ status: "lost" }).some((item) => item.reason === "complaint"));
+  });
+});

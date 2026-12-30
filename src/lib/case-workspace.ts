@@ -6,7 +6,9 @@
 
 import { CALL_ACTION, callEventText } from "./calls";
 import { CONSENT_ACTION, consentEventText } from "./consent";
+import { COMPLAINT_ACTION, complaintEventText } from "./complaints";
 import { PULSE_ACTION, pulseEventText } from "./pulse";
+import { REVIEW_ACTION, reviewEventText } from "./reviews";
 import { EXCEPTION_ACTION, exceptionEventText } from "./quotation-check";
 import { SERVICE_ACTION, serviceEventText } from "./services";
 import { DOCTOR_CALL_ACTION, doctorCallEventText } from "./doctor-calls";
@@ -457,6 +459,10 @@ export function auditEventText(
       return exceptionEventText(change);
     case PULSE_ACTION:
       return pulseEventText(change);
+    case REVIEW_ACTION:
+      return reviewEventText(change);
+    case COMPLAINT_ACTION:
+      return complaintEventText(change);
     case SERVICE_ACTION:
       return serviceEventText(change);
     case "source_set":

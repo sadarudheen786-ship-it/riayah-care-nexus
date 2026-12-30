@@ -8,6 +8,7 @@ import {
   Mail,
   Megaphone,
   ShieldCheck,
+  Star,
   TrendingDown,
 } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
@@ -18,13 +19,7 @@ import { Widget } from "@/components/common/Widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { ListFilter } from "@/components/common/ListFilter";
 import {
   Table,
   TableBody,
@@ -38,6 +33,7 @@ import {
   ENOUGH_LEADS,
   FUNNEL_STEPS,
   money,
+  reviewLine,
   trustLine,
   type AdCurrency,
   type Funnel,
@@ -69,7 +65,6 @@ const lastDays = (days: number) => {
   const to = indiaDate(new Date());
   return { from: addDays(to, 1 - days), to };
 };
-const ALL = "all";
 
 function FunnelPage() {
   const fetchFunnel = useServerFn(getFunnel);
@@ -146,14 +141,14 @@ function FunnelPage() {
             );
           })}
         </div>
-        <Filter
+        <ListFilter
           label="Country"
           every="All countries"
           value={country}
           onChange={setCountry}
           choices={(data?.countries ?? []).map((c) => ({ value: c, label: c }))}
         />
-        <Filter
+        <ListFilter
           label="Ad or source"
           every="All ads and sources"
           value={ad}
@@ -167,7 +162,7 @@ function FunnelPage() {
             })),
           ]}
         />
-        <Filter
+        <ListFilter
           label="Coordinator"
           every="All coordinators"
           value={coordinator}
@@ -247,44 +242,6 @@ function DateField(props: {
   );
 }
 
-function Filter({
-  label,
-  every,
-  value,
-  choices,
-  onChange,
-}: {
-  label: string;
-  every: string;
-  value: string | null;
-  choices: Choice[];
-  onChange: (value: string | null) => void;
-}) {
-  // What was chosen stays in the list, also when this period has none of it.
-  const shown =
-    value && !choices.some((c) => c.value === value)
-      ? [...choices, { value, label: value.replace(/^\w+:/, "") }]
-      : choices;
-  return (
-    <div className="space-y-1.5">
-      <Label>{label}</Label>
-      <Select value={value ?? ALL} onValueChange={(v) => onChange(v === ALL ? null : v)}>
-        <SelectTrigger className="h-11 w-52 text-sm sm:h-9" aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{every}</SelectItem>
-          {shown.map((c) => (
-            <SelectItem key={c.value} value={c.value}>
-              <bdi>{c.label}</bdi>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
 function Steps({ funnel }: { funnel: Funnel }) {
   const { counts, rates, biggestDrop } = funnel;
   const most = Math.max(counts[0], 1);
@@ -336,6 +293,10 @@ function Steps({ funnel }: { funnel: Funnel }) {
       <p className="mt-3 flex items-start gap-2 border-t border-border pt-3 text-sm">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
         {trustLine(funnel.trust)}
+      </p>
+      <p className="mt-2 flex items-start gap-2 text-sm">
+        <Star className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+        {reviewLine(funnel.reviews)}
       </p>
     </Widget>
   );

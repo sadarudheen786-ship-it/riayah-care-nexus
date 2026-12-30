@@ -20,7 +20,9 @@ import {
   User,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ComplaintCard } from "@/components/agents/ComplaintCard";
 import { PulseCard } from "@/components/agents/PulseCard";
+import { ReviewCard } from "@/components/agents/ReviewCard";
 import { TrustPackCard } from "@/components/agents/TrustPackCard";
 import { DoctorCallCard } from "@/components/calls/DoctorCallCard";
 import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
@@ -285,12 +287,14 @@ function CaseWorkspacePage() {
           )}
         >
           <div className="min-w-0 space-y-4 print:hidden">
+            <ComplaintCard caseId={ws.caseId} phone={ws.patient.phone ?? ws.patient.whatsapp} />
             <DraftsToApprove caseId={ws.caseId} />
             <CallCard caseId={ws.caseId} contact={contact} />
             <CurrentStepCard
               ws={ws}
               actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}
             />
+            <ReviewCard caseId={ws.caseId} stage={ws.workflowStage} contact={contact} />
             <PulseCard caseId={ws.caseId} contact={contact} />
             <ServicesCard caseId={ws.caseId} stage={ws.workflowStage} />
             <DoctorCallCard ws={ws} contact={contact} />

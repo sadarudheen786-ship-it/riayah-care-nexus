@@ -6,8 +6,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { LEAD_COLUMNS, loadLead, readLead } from "./calls.server";
-import { sendPatientWhatsApp } from "./case-journey.server";
-import { claim, isClosed, release } from "./doctor-calls.server";
+import { isClosed } from "./doctor-calls.server";
+import { decideDraft, type DraftDecision, type DraftStaff } from "./drafts.server";
 import { escapeHtml } from "./email/hospital-email";
 import { isMissingSchemaError } from "./hospital-profile";
 import { isLastQuestion } from "./last-question.server";
@@ -49,7 +49,6 @@ async function logPulse(
   if (error) console.error("[pulse] a timeline entry could not be saved.");
 }
 
-type Staff = { personId: string; person: Row | null | undefined; staffId: string };
 type Of = { pulseId: string; caseId: string };
 
 async function loadPulse(admin: SupabaseClient, { pulseId, caseId }: Of): Promise<Row> {
@@ -62,53 +61,12 @@ async function loadPulse(admin: SupabaseClient, { pulseId, caseId }: Of): Promis
 
 export async function decidePulse(
   admin: SupabaseClient,
-  input: Of & {
-    decision: { kind: "send" | "phone"; text: string } | { kind: "skip" };
-    staff: Staff;
-  },
+  input: Of & { decision: DraftDecision; staff: DraftStaff },
 ): Promise<string> {
-  const { pulseId, caseId, decision, staff } = input;
+  const { pulseId: id, caseId, staff } = input;
   const moment = (await loadPulse(admin, input)).moment as PulseMoment;
-  await claim(admin, "satisfaction_pulses", pulseId, ["draft"]);
-  let message = decision.kind === "skip" ? "Skipped." : "Written down as sent.";
-  if (decision.kind !== "skip") {
-    // Before it is sent: the database must know that this message is no follow-up.
-    const { error } = await admin
-      .from("satisfaction_pulses")
-      .update({ text_ar: decision.text })
-      .eq("id", pulseId);
-    if (error) {
-      await release(admin, "satisfaction_pulses", pulseId);
-      throw error;
-    }
-  }
-  if (decision.kind === "send") {
-    try {
-      message = await sendPatientWhatsApp(admin, { caseId, ...staff, text: decision.text });
-    } catch (error) {
-      await release(admin, "satisfaction_pulses", pulseId);
-      throw error;
-    }
-  }
-  const method = decision.kind === "send" ? "whatsapp" : "phone";
-  const isSent = decision.kind !== "skip";
-  const { error } = await admin
-    .from("satisfaction_pulses")
-    .update({
-      status: isSent ? "sent" : "skipped",
-      busy_since: null,
-      decided_by: staff.staffId,
-      decided_at: new Date().toISOString(),
-      ...(isSent ? { method } : {}),
-    })
-    .eq("id", pulseId);
-  if (error) console.error("[pulse] a sent question could not be marked.");
-  await logPulse(
-    admin,
-    caseId,
-    { event: isSent ? "sent" : "skipped", moment, ...(isSent ? { method } : {}) },
-    staff.staffId,
-  );
+  const { message, event } = await decideDraft(admin, "satisfaction_pulses", { ...input, id });
+  await logPulse(admin, caseId, { ...event, moment }, staff.staffId);
   return message;
 }
 
@@ -148,6 +106,31 @@ async function emailOwner(admin: SupabaseClient, pulse: Row): Promise<void> {
   if (error) console.error("[pulse] an email to the owner could not be marked.");
 }
 
+/** The warning "Call before they post" also emails the owner; before migration 0026 this does. */
+async function warnOwner(admin: SupabaseClient, pulse: Row): Promise<void> {
+  try {
+    const { raiseComplaint } = await import("./complaints.server");
+    const outcome = await raiseComplaint(admin, {
+      caseId: pulse.case_id as string,
+      key: pulse.communication_id ? `c:${pulse.communication_id}` : `p:${pulse.id}`,
+      at: pulse.rated_at as string,
+      reason: "rating",
+      message: text(pulse.words),
+      rating: pulse.rating as number,
+      pulseId: pulse.id as string,
+    });
+    if (outcome === "off") return await emailOwner(admin, pulse);
+    // One email for one rating.
+    const { error } = await admin
+      .from("satisfaction_pulses")
+      .update({ owner_emailed_at: new Date().toISOString() })
+      .eq("id", pulse.id);
+    if (error) throw error;
+  } catch {
+    console.error("[pulse] the owner could not be warned; the timed job tries again.");
+  }
+}
+
 async function saveRating(
   admin: SupabaseClient,
   pulse: { id: string; caseId: string; moment: PulseMoment },
@@ -177,11 +160,7 @@ async function saveRating(
     { event: "rated", moment: pulse.moment, rating: given.rating, ...(words ? { words } : {}) },
     staffId,
   );
-  if (isLow(given.rating)) {
-    await emailOwner(admin, saved).catch(() =>
-      console.error("[pulse] the owner could not be emailed; the timed job tries again."),
-    );
-  }
+  if (isLow(given.rating)) await warnOwner(admin, saved);
   return true;
 }
 
@@ -264,6 +243,17 @@ export async function handleLowRating(
       .select("moment"),
   );
   if (!done) throw new Error("This was solved already.");
+  // Its warning is solved with it. Before migration 0026 there is none.
+  const { error } = await admin
+    .from("complaint_alerts")
+    .update({
+      handled_by: input.staffId,
+      handled_at: new Date().toISOString(),
+      handled_note: input.note,
+    })
+    .eq("pulse_id", input.pulseId)
+    .is("handled_at", null);
+  if (error && !isMissingSchemaError(error)) throw error;
   await logPulse(
     admin,
     input.caseId,

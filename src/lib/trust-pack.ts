@@ -23,6 +23,8 @@ export type TrustPack = { text: string; photos: TrustPhoto[]; missing: string[] 
 export const MAX_PHOTOS = 3;
 const MAX_SPECIALTIES = 5;
 const MAX_REVIEWS = 2;
+/** A longer one does not fit in a WhatsApp message with everything else. */
+export const MAX_REVIEW_LENGTH = 400;
 
 /** Reviews of the same treatment; more than half of the words have to be the same. */
 export function reviewsFor<T extends PatientReview>(condition: string, reviews: readonly T[]): T[] {
@@ -98,7 +100,8 @@ export function buildTrustPack(input: {
   const missing: string[] = [];
   const blocks = input.hospitals.map((h) => hospitalLines(h, missing));
   const photos = choosePhotos(input.hospitals, missing);
-  if (!input.reviews.length) missing.push("An approved patient review for the same treatment");
+  if (!input.reviews.length)
+    missing.push("An approved patient review for the same treatment in the review library");
   const reviews = input.reviews.map(
     (r) => `«${r.textAr}»${r.countryAr ? `\nمن مرضانا في ${r.countryAr}` : ""}`,
   );
