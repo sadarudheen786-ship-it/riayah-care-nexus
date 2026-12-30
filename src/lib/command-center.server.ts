@@ -6,6 +6,10 @@
  * after the leads have been read. No financial columns are read here.
  */
 
+import { ARRIVAL_ACTION } from "./arrival";
+import { loadArrivalGaps } from "./arrival.server";
+import { DISCHARGE_ACTION, DISCHARGE_ITEM_ACTION } from "./discharge";
+import { NIGHT_ACTION } from "./night-alert";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { AGENT_ACTION } from "@/lib/agent-timeline";
 import { CALL_ACTION } from "@/lib/calls";
@@ -195,6 +199,10 @@ export async function loadCommandCenter(
             REVIEW_ACTION,
             COMPLAINT_ACTION,
             SERVICE_ACTION,
+            ARRIVAL_ACTION,
+            NIGHT_ACTION,
+            DISCHARGE_ACTION,
+            DISCHARGE_ITEM_ACTION,
           ])
           .not("changed_by", "is", null)
           .gte("created_at", todayRange.start)
@@ -245,8 +253,11 @@ export async function loadCommandCenter(
   // Unhappy patients; the table arrives with migration 0026. They cover their low ratings.
   const complaints = await loadComplaints(db, null);
   const unhappy = new Set(complaints.map((c) => c.caseId));
+  // Arrivals of today and tomorrow; their table arrives with migration 0027.
+  const arrivals = await loadArrivalGaps(db, now);
   const actions = needsActionItems({
     now,
+    arrivals,
     complaints,
     lowRatings: ((lowRows ?? []) as Row[])
       .filter((r) => !unhappy.has(r.case_id as string))

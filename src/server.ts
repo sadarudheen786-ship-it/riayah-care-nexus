@@ -2,7 +2,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
-import { isInternalJobRequest } from "./lib/internal-jobs";
+import { NIGHT_JOB_PATH, isInternalJobRequest } from "./lib/internal-jobs";
 import { isPatientPage } from "./lib/auth-access";
 
 type ServerEntry = {
@@ -41,9 +41,10 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 
 /**
  * The cron jobs (only the in-process cron request carries the one-time token):
- * read one new hospital reply or retry one pending AI reading, alert on urgent words and
- * prepare one missed reply suggestion, let the Hospital chaser
- * send due reminders, once a day after 08:00 India time send the daily brief, and let
+ * tell hospitals about arrivals, read one new hospital reply or retry one pending AI reading, alert on urgent words and
+ * prepare one missed reply suggestion, translate a discharge summary, let the Hospital chaser
+ * send due reminders, once a day after 08:00 India time send the daily brief and after
+ * 19:00 the handover, and let
  * the Follow-up agent prepare drafts for staff. On Mondays also the weekly funnel email,
  * the Patient insights and the posts of the content calendar.
  */
@@ -61,6 +62,9 @@ async function runInternalJob(): Promise<Response> {
   let reviews: unknown = null;
   let insights: unknown = null;
   let content: unknown = null;
+  let arrivals: unknown = null;
+  let discharge: unknown = null;
+  let handover: unknown = null;
   let isAiFree = false;
   let ok = true;
   // First, because a reminder is about the next hour.
@@ -79,6 +83,14 @@ async function runInternalJob(): Promise<Response> {
   } catch {
     ok = false;
     console.error("[cron] the doctor calls job failed.");
+  }
+  try {
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runArrivalJob } = await import("./lib/arrival.server");
+    arrivals = await runArrivalJob(supabaseAdmin as never);
+  } catch {
+    ok = false;
+    console.error("[cron] the arrival job failed.");
   }
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
@@ -116,6 +128,18 @@ async function runInternalJob(): Promise<Response> {
     ok = false;
     console.error("[cron] the AI retry job failed.");
   }
+  if (isAiFree) {
+    try {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { translateNext } = await import("./lib/discharge.server");
+      discharge = await translateNext(supabaseAdmin as never);
+      isAiFree = discharge === "none";
+    } catch {
+      ok = false;
+      isAiFree = false;
+      console.error("[cron] the discharge translator failed.");
+    }
+  }
   try {
     const { supabaseAdmin } = await import("./integrations/supabase/client.server");
     const { runCoachJob } = await import("./lib/reply-coach.server");
@@ -147,6 +171,16 @@ async function runInternalJob(): Promise<Response> {
   }
   // Not in the run that sends the brief: each run has to stay within the Workers limits.
   if (dailyBrief === "skipped") {
+    try {
+      const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+      const { runHandoverJob } = await import("./lib/handover.server");
+      handover = await runHandoverJob(supabaseAdmin as never);
+    } catch {
+      ok = false;
+      console.error("[cron] the daily handover failed.");
+    }
+  }
+  if (dailyBrief === "skipped" && !(handover as { isBuilt?: boolean } | null)?.isBuilt) {
     try {
       const { supabaseAdmin } = await import("./integrations/supabase/client.server");
       const { runFollowUpAgent } = await import("./lib/agents.server");
@@ -198,9 +232,26 @@ async function runInternalJob(): Promise<Response> {
       funnel,
       insights,
       content,
+      arrivals,
+      discharge,
+      handover,
     },
     { status: ok ? 200 : 500 },
   );
+}
+
+/** Every minute: rings the owner about an emergency at night. Does nothing in the daytime. */
+async function runNightJob(): Promise<Response> {
+  try {
+    const { isNightJobTime } = await import("./lib/night-alert");
+    if (!isNightJobTime(new Date())) return Response.json({ ok: true, night: "daytime" });
+    const { supabaseAdmin } = await import("./integrations/supabase/client.server");
+    const { runNightAlertJob } = await import("./lib/night-alert.server");
+    return Response.json({ ok: true, night: await runNightAlertJob(supabaseAdmin as never) });
+  } catch {
+    console.error("[cron] the night alert job failed.");
+    return Response.json({ ok: false }, { status: 500 });
+  }
 }
 
 /** Keeps a patient's private address out of search engines, caches and other websites. */
@@ -215,7 +266,9 @@ function protectPatientPage(request: Request, response: Response): Response {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    if (isInternalJobRequest(request)) return runInternalJob();
+    if (isInternalJobRequest(request)) {
+      return new URL(request.url).pathname === NIGHT_JOB_PATH ? runNightJob() : runInternalJob();
+    }
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

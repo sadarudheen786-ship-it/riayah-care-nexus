@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { DISCHARGE_ITEMS } from "./discharge";
 import { describe, it } from "node:test";
 import {
   CASE_DOCUMENT_TYPES,
@@ -28,6 +29,7 @@ describe("journey steps", () => {
     const offered = new Set([
       ...STAGE_CHOICES.flatMap(({ value }) => journeyStep(value).uploads),
       ...TRAVEL_ITEMS.flatMap(({ upload }) => (upload ? [upload] : [])),
+      ...Object.values(DISCHARGE_ITEMS).flatMap(({ upload }) => (upload ? [upload] : [])),
     ]);
     assert.deepEqual([...offered].sort(), [...CASE_DOCUMENT_TYPES].sort());
     assert.equal(documentLabel("passport"), "Passport copy");

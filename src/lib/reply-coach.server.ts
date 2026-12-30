@@ -35,6 +35,7 @@ import {
   type Coaching,
 } from "./reply-coach";
 import { urgentWords } from "./urgent-words";
+import { startNightAlert } from "./night-alert.server";
 
 type Row = Record<string, unknown>;
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -534,6 +535,12 @@ export async function checkUrgent(
   }
   if (!data?.length) return false;
   await logCoachEvent(admin, message.caseId, { event: "urgent", words });
+  try {
+    await startNightAlert(admin, { caseId: message.caseId, words, at: new Date() });
+  } catch {
+    // The job that runs every minute at night starts it then.
+    console.error("[night-alert] an alert could not be started at once.");
+  }
   await emailUrgentAlerts(admin);
   return true;
 }

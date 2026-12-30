@@ -23,6 +23,7 @@ import { Route as FinanceRouteImport } from './routes/finance'
 import { Route as FollowUpsRouteImport } from './routes/follow-ups'
 import { Route as FunnelRouteImport } from './routes/funnel'
 import { Route as FunnelAdsRouteImport } from './routes/funnel-ads'
+import { Route as HandoverRouteImport } from './routes/handover'
 import { Route as HospitalOpinionsRouteImport } from './routes/hospital-opinions'
 import { Route as HospitalsRouteImport } from './routes/hospitals'
 import { Route as InsightsRouteImport } from './routes/insights'
@@ -127,6 +128,11 @@ const FunnelRoute = FunnelRouteImport.update({
 const FunnelAdsRoute = FunnelAdsRouteImport.update({
   id: '/funnel-ads',
   path: '/funnel-ads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HandoverRoute = HandoverRouteImport.update({
+  id: '/handover',
+  path: '/handover',
   getParentRoute: () => rootRouteImport,
 } as any)
 const HospitalOpinionsRoute = HospitalOpinionsRouteImport.update({
@@ -322,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/follow-ups': typeof FollowUpsRoute
   '/funnel': typeof FunnelRoute
   '/funnel-ads': typeof FunnelAdsRoute
+  '/handover': typeof HandoverRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
   '/insights': typeof InsightsRoute
@@ -373,6 +380,7 @@ export interface FileRoutesByTo {
   '/follow-ups': typeof FollowUpsRoute
   '/funnel': typeof FunnelRoute
   '/funnel-ads': typeof FunnelAdsRoute
+  '/handover': typeof HandoverRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
   '/insights': typeof InsightsRoute
@@ -425,6 +433,7 @@ export interface FileRoutesById {
   '/follow-ups': typeof FollowUpsRoute
   '/funnel': typeof FunnelRoute
   '/funnel-ads': typeof FunnelAdsRoute
+  '/handover': typeof HandoverRoute
   '/hospital-opinions': typeof HospitalOpinionsRoute
   '/hospitals': typeof HospitalsRoute
   '/insights': typeof InsightsRoute
@@ -478,6 +487,7 @@ export interface FileRouteTypes {
     | '/follow-ups'
     | '/funnel'
     | '/funnel-ads'
+    | '/handover'
     | '/hospital-opinions'
     | '/hospitals'
     | '/insights'
@@ -529,6 +539,7 @@ export interface FileRouteTypes {
     | '/follow-ups'
     | '/funnel'
     | '/funnel-ads'
+    | '/handover'
     | '/hospital-opinions'
     | '/hospitals'
     | '/insights'
@@ -580,6 +591,7 @@ export interface FileRouteTypes {
     | '/follow-ups'
     | '/funnel'
     | '/funnel-ads'
+    | '/handover'
     | '/hospital-opinions'
     | '/hospitals'
     | '/insights'
@@ -632,6 +644,7 @@ export interface RootRouteChildren {
   FollowUpsRoute: typeof FollowUpsRoute
   FunnelRoute: typeof FunnelRoute
   FunnelAdsRoute: typeof FunnelAdsRoute
+  HandoverRoute: typeof HandoverRoute
   HospitalOpinionsRoute: typeof HospitalOpinionsRoute
   HospitalsRoute: typeof HospitalsRoute
   InsightsRoute: typeof InsightsRoute
@@ -767,6 +780,13 @@ declare module '@tanstack/react-router' {
       path: '/funnel-ads'
       fullPath: '/funnel-ads'
       preLoaderRoute: typeof FunnelAdsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/handover': {
+      id: '/handover'
+      path: '/handover'
+      fullPath: '/handover'
+      preLoaderRoute: typeof HandoverRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/hospital-opinions': {
@@ -1032,6 +1052,7 @@ const rootRouteChildren: RootRouteChildren = {
   FollowUpsRoute: FollowUpsRoute,
   FunnelRoute: FunnelRoute,
   FunnelAdsRoute: FunnelAdsRoute,
+  HandoverRoute: HandoverRoute,
   HospitalOpinionsRoute: HospitalOpinionsRoute,
   HospitalsRoute: HospitalsRoute,
   InsightsRoute: InsightsRoute,

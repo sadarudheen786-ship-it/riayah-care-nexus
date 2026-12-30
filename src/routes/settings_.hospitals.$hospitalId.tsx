@@ -169,6 +169,7 @@ function ProfileForm({ hospital }: { hospital: HospitalProfile }) {
     contactPerson: hospital.contactPerson ?? "",
     internationalDesk: hospital.internationalDesk,
     internationalDeskContact: hospital.internationalDeskContact ?? "",
+    emergencyPhone: hospital.emergencyPhone ?? "",
     googleMapsUrl: hospital.googleMapsUrl ?? "",
     accreditation: hospital.accreditation ?? "",
     accreditations: hospital.accreditations,
@@ -242,6 +243,9 @@ function ProfileForm({ hospital }: { hospital: HospitalProfile }) {
             />
             <Label htmlFor="hospital-internationalDesk">Has an international patient desk</Label>
           </div>
+          <Field id="hospital-emergencyPhone" label="Emergency phone (24 hours)">
+            <Input {...bind("emergencyPhone")} type="tel" maxLength={40} />
+          </Field>
           <Field id="hospital-internationalDeskContact" label="International desk contact">
             <Input {...bind("internationalDeskContact")} maxLength={200} />
           </Field>

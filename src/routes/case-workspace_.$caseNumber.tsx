@@ -22,6 +22,9 @@ import {
 import { toast } from "sonner";
 import { ComplaintCard } from "@/components/agents/ComplaintCard";
 import { PulseCard } from "@/components/agents/PulseCard";
+import { ArrivalCard } from "@/components/care/ArrivalCard";
+import { DischargeCard } from "@/components/care/DischargeCard";
+import { NightAlerts } from "@/components/care/NightAlerts";
 import { ReviewCard } from "@/components/agents/ReviewCard";
 import { TrustPackCard } from "@/components/agents/TrustPackCard";
 import { DoctorCallCard } from "@/components/calls/DoctorCallCard";
@@ -287,6 +290,7 @@ function CaseWorkspacePage() {
           )}
         >
           <div className="min-w-0 space-y-4 print:hidden">
+            <NightAlerts caseId={ws.caseId} />
             <ComplaintCard caseId={ws.caseId} phone={ws.patient.phone ?? ws.patient.whatsapp} />
             <DraftsToApprove caseId={ws.caseId} />
             <CallCard caseId={ws.caseId} contact={contact} />
@@ -294,6 +298,13 @@ function CaseWorkspacePage() {
               ws={ws}
               actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}
             />
+            <ArrivalCard
+              caseId={ws.caseId}
+              stage={ws.workflowStage}
+              contact={contact}
+              isAsked={action === "arrival"}
+            />
+            <DischargeCard caseId={ws.caseId} stage={ws.workflowStage} contact={contact} />
             <ReviewCard caseId={ws.caseId} stage={ws.workflowStage} contact={contact} />
             <PulseCard caseId={ws.caseId} contact={contact} />
             <ServicesCard caseId={ws.caseId} stage={ws.workflowStage} />

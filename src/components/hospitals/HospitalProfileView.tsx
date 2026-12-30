@@ -1,4 +1,4 @@
-import { Building2, ExternalLink, Globe, Mail, MapPin, Phone, User } from "lucide-react";
+import { Building2, ExternalLink, Globe, Mail, MapPin, Phone, Siren, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { safeHttpUrl } from "@/lib/hospital-profile";
@@ -87,6 +87,9 @@ export function HospitalProfileView({ hospital }: { hospital: HospitalProfile })
             {hospital.phone}
           </Fact>
         ) : null}
+        <Fact icon={<Siren className="h-4 w-4" />} label="Emergency phone">
+          {hospital.emergencyPhone ?? "Not saved yet"}
+        </Fact>
         <Fact icon={<Mail className="h-4 w-4" />} label="Medical opinions email">
           {hospital.opinionEmail ?? "No email yet"}
         </Fact>

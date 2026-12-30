@@ -45,6 +45,11 @@ const LEAD_VIEWS = [
   "review-drafts",
   "complaints",
   "quotation-check",
+  "arrival",
+  "care-drafts",
+  "night-alerts",
+  "discharge",
+  "handover",
 ];
 
 /** Refreshes every view that shows leads after a change. */

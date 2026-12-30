@@ -82,6 +82,20 @@ const putAt = (at: string) =>
     caseId,
     at,
   ]);
+/** Everything on the discharge checklist (migration 0027), all of it made up. */
+const finishDischarge = async () => {
+  const set = (item: string, state: string, note: string | null, on: string | null = null) =>
+    as("staff", "SELECT set_discharge_item($1, $2, $3, $4, $5)", [caseId, item, state, note, on]);
+  const soon = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+  await upload("final_bill");
+  await upload("report_copies");
+  await set("fit_to_fly", "requested", null, soon);
+  await set("medicines_explained", "done", "On the ward today");
+  await set("follow_up_date", "done", null, soon);
+  await as("server", "UPDATE discharge_translations SET status = 'sent' WHERE case_id = $1", [
+    caseId,
+  ]);
+};
 const quotation = async (needsCheck = false) =>
   (
     await db.query<{ id: string }>(
@@ -288,9 +302,10 @@ describe("the journey in the database", () => {
     await upload("discharge_summary");
     assert.equal(await stage(), "discharge");
     await message("outgoing");
+    assert.equal(await stage(), "discharge", "the checklist is open");
+    await finishDischarge();
     assert.equal(await stage(), "follow_up");
     // Completing the journey is for staff to say, once there is a bill or feedback.
-    await assert.rejects(move("staff", "closed"), /final bill/);
     await as("staff", "SELECT record_case_feedback($1, 'Happy', 5)", [caseId]);
     assert.equal(await stage(), "follow_up");
     await move("staff", "closed");

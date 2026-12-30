@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { draftDecision } from "./draft-decision";
 import { isMissingSchemaError } from "./hospital-profile";
 import { indiaDate } from "./india-week";
 import { fullPhone } from "./opinion";
@@ -62,18 +63,13 @@ export const getCaseReview = createServerFn({ method: "GET" })
     ).catch(fail);
   });
 
-const message = z.string().trim().min(1).max(4000);
 export const decideReviewDraft = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
     ofCase
       .extend({
         requestId: uuid,
-        decision: z.discriminatedUnion("kind", [
-          z.object({ kind: z.literal("send"), text: message }),
-          z.object({ kind: z.literal("phone"), text: message }),
-          z.object({ kind: z.literal("skip") }),
-        ]),
+        decision: draftDecision,
       })
       .parse(input),
   )

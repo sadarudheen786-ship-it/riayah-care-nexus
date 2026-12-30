@@ -4,9 +4,17 @@
  * rows read on the timeline. Client-safe: the page and the server share them.
  */
 
+import { ARRIVAL_ACTION, arrivalEventText } from "./arrival";
 import { CALL_ACTION, callEventText } from "./calls";
 import { CONSENT_ACTION, consentEventText } from "./consent";
 import { COMPLAINT_ACTION, complaintEventText } from "./complaints";
+import {
+  DISCHARGE_ACTION,
+  DISCHARGE_ITEM_ACTION,
+  dischargeEventText,
+  dischargeItemText,
+} from "./discharge";
+import { NIGHT_ACTION, nightEventText } from "./night-alert";
 import { PULSE_ACTION, pulseEventText } from "./pulse";
 import { REVIEW_ACTION, reviewEventText } from "./reviews";
 import { EXCEPTION_ACTION, exceptionEventText } from "./quotation-check";
@@ -66,7 +74,7 @@ export const JOURNEY_CHAPTERS = [
  * What a list or the daily brief can ask staff to do about a lead. The workspace
  * shows the same action ready with ?action=…; it never does it by itself.
  */
-export const LEAD_ACTIONS = ["reply", "assign", "hospital", "remind", "move"] as const;
+export const LEAD_ACTIONS = ["reply", "assign", "hospital", "remind", "move", "arrival"] as const;
 export type LeadActionKind = (typeof LEAD_ACTIONS)[number];
 export type LeadAction = { kind: LeadActionKind; label: string };
 
@@ -79,6 +87,7 @@ export function leadAction(kind: LeadActionKind, workflowStage: string): LeadAct
     hospital: "Send to hospital",
     remind: "Send hospital reminder",
     move: next ? `Move to ${stageLabel(next)}` : "Open workspace",
+    arrival: "Fill in the arrival plan",
   };
   return { kind, label: labels[kind] };
 }
@@ -447,6 +456,14 @@ export function auditEventText(
         detail: str(change.note),
         byAi: false,
       };
+    case ARRIVAL_ACTION:
+      return arrivalEventText(change);
+    case DISCHARGE_ACTION:
+      return dischargeEventText(change);
+    case DISCHARGE_ITEM_ACTION:
+      return dischargeItemText(change);
+    case NIGHT_ACTION:
+      return nightEventText(change);
     case CALL_ACTION:
       return callEventText(change);
     case DOCTOR_CALL_ACTION:

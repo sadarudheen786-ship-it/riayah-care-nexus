@@ -15,6 +15,7 @@ import {
   Mail,
   MessageCircle,
   Newspaper,
+  PlaneLanding,
   RefreshCw,
   TriangleAlert,
   UserPlus,
@@ -25,6 +26,8 @@ import { DraftsToApprove } from "@/components/agents/DraftsToApprove";
 import { ComplaintSteps } from "@/components/agents/ComplaintCard";
 import { PulsesList } from "@/components/agents/PulseCard";
 import { ReviewsList } from "@/components/agents/ReviewCard";
+import { CareDraftsList } from "@/components/care/CareDraftsList";
+import { NightAlerts } from "@/components/care/NightAlerts";
 import { TrustPacksList } from "@/components/agents/TrustPackCard";
 import { DoctorCallsList } from "@/components/calls/DoctorCallCard";
 import { FirstReplyCard } from "@/components/agents/FirstReplyCard";
@@ -80,7 +83,7 @@ const SEVERITY: Record<number, { label: string; icon: LucideIcon; tone: string }
 };
 
 /** In the order of ACTION_LANES. */
-const LANE_ICONS: LucideIcon[] = [MessageCircle, Building2, BadgeCheck, UserPlus];
+const LANE_ICONS: LucideIcon[] = [MessageCircle, PlaneLanding, Building2, BadgeCheck, UserPlus];
 const LANE_PAGE = 5;
 
 function greetingFor(hour: number) {
@@ -205,13 +208,15 @@ function CommandCenterPage() {
         </p>
       ) : (
         <>
+          <NightAlerts />
           <DraftsToApprove />
           <TrustPacksList />
           <PulsesList />
           <ReviewsList />
+          <CareDraftsList />
           <CallsList />
           <DoctorCallsList />
-          <div className="grid items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-4">
+          <div className="grid items-start gap-x-4 gap-y-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
             {ACTION_LANES.map((lane, i) => (
               <Lane
                 key={lane.title}
@@ -436,14 +441,14 @@ function QuickAction({
       />
     );
   }
-  if (kind === "move") {
-    // The workspace shows the proof next to the button.
+  if (kind === "move" || kind === "arrival") {
+    // The workspace shows the proof, or the arrival plan, next to the button.
     return (
       <Button asChild className="h-auto min-h-10 w-full whitespace-normal py-2">
         <Link
           to="/case-workspace/$caseNumber"
           params={{ caseNumber: item.leadId }}
-          search={{ action: "move" }}
+          search={{ action: kind }}
         >
           <ArrowRight /> {label}
         </Link>

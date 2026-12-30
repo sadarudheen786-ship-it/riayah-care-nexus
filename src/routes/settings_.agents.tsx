@@ -6,6 +6,7 @@ import { ArrowLeft, Bot, CircleHelp, Loader2, Pencil, Plus, Trash2 } from "lucid
 import { toast } from "sonner";
 import { FirstReplySettings } from "@/components/agents/FirstReplySettings";
 import { ReviewSettings } from "@/components/agents/ReviewSettings";
+import { NightAlertSettings } from "@/components/care/NightAlertSettings";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ function AgentSettingsPage() {
       <PageHeader
         eyebrow="Settings"
         title="Agents"
-        subtitle="Agents prepare work for you. Patients get a message only after a person approves it; only the first reply goes out by itself, with your fixed texts."
+        subtitle="Agents prepare work for you. Patients get a message only after a person approves it; only the fixed texts that you approved here go out by themselves."
         actions={
           <Button asChild variant="outline" size="sm">
             <Link to="/settings">
@@ -90,6 +91,7 @@ function AgentSettingsPage() {
           <Switches settings={settings.data} />
           <Answers faq={settings.data.faq} />
           <ReviewSettings />
+          <NightAlertSettings />
         </>
       )}
     </div>

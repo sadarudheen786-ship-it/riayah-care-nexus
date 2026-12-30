@@ -238,7 +238,7 @@ describe("cron job token", () => {
       assert.equal(isInternalJobRequest(jobRequest(null)), false);
       assert.equal(isInternalJobRequest(jobRequest(token, "GET")), false);
     } finally {
-      finishInternalJob();
+      finishInternalJob(token);
     }
     assert.equal(isInternalJobRequest(jobRequest(token)), false, "token is single-run");
   });

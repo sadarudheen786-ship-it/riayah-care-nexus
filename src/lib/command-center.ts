@@ -74,12 +74,15 @@ export type CcComplaint = {
   since: string;
   until: string;
 };
+/** A patient who flies today or tomorrow with something not ready. */
+export type CcArrival = { caseId: string; text: string; since: string; isToday: boolean };
 export type CcReport = { caseId: string; createdAt: string };
 
 export type ActionReason =
   | "urgent_words"
   | "complaint"
   | "low_rating"
+  | "arrival_missing"
   | "patient_waiting"
   | "hospital_replied"
   | "new_lead_uncontacted"
@@ -92,6 +95,7 @@ export const ACTION_SEVERITY: Record<ActionReason, number> = {
   urgent_words: 0,
   complaint: 0,
   low_rating: 0,
+  arrival_missing: 1,
   patient_waiting: 1,
   hospital_replied: 1,
   new_lead_uncontacted: 2,
@@ -157,6 +161,8 @@ export function needsActionItems(input: {
   lowRatings?: readonly CcLowRating[];
   /** Unhappy patients whom nobody has called. */
   complaints?: readonly CcComplaint[];
+  /** Arrivals of today and tomorrow with something missing. */
+  arrivals?: readonly CcArrival[];
   now?: Date;
 }): ActionItem[] {
   const now = (input.now ?? new Date()).getTime();
@@ -175,6 +181,7 @@ export function needsActionItems(input: {
   const alertsByCase = group(input.alerts ?? []);
   const lowByCase = group(input.lowRatings ?? []);
   const complaintsByCase = group(input.complaints ?? []);
+  const arrivalsByCase = group(input.arrivals ?? []);
   const items: ActionItem[] = [];
 
   for (const c of input.cases) {
@@ -232,6 +239,11 @@ export function needsActionItems(input: {
       add("patient_waiting", "Patient waiting for a reply", waitingSince);
     }
 
+    for (const arrival of arrivalsByCase.get(c.caseId) ?? []) {
+      add("arrival_missing", arrival.text, arrival.since);
+      if (arrival.isToday) items[items.length - 1].severity = 0;
+    }
+
     // Hospitals.
     const requests = requestsByCase.get(c.caseId) ?? [];
     const replied = requests
@@ -283,6 +295,7 @@ export const ACTION_LANES: ReadonlyArray<{ title: string; reasons: readonly Acti
     title: "Answer patients",
     reasons: ["urgent_words", "complaint", "low_rating", "patient_waiting", "new_lead_uncontacted"],
   },
+  { title: "Arriving soon", reasons: ["arrival_missing"] },
   { title: "Hospitals to contact", reasons: ["reports_not_sent", "hospital_overdue"] },
   { title: "Ready to move on", reasons: ["hospital_replied"] },
   { title: "Nobody owns yet", reasons: ["no_coordinator"] },
@@ -314,6 +327,7 @@ const ACTION_FOR_REASON: Record<ActionReason, LeadActionKind> = {
   urgent_words: "reply",
   complaint: "reply",
   low_rating: "reply",
+  arrival_missing: "arrival",
   patient_waiting: "reply",
   new_lead_uncontacted: "reply",
   hospital_replied: "move",

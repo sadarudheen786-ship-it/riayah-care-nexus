@@ -97,7 +97,13 @@ async function change(
 /** Longer than sending ever takes: after that, a try was cut short. */
 const BUSY_MS = 3 * 60_000;
 
-type DraftTable = "doctor_calls" | "trust_packs" | "satisfaction_pulses" | "review_requests";
+type DraftTable =
+  | "doctor_calls"
+  | "trust_packs"
+  | "satisfaction_pulses"
+  | "review_requests"
+  | "arrival_plans"
+  | "discharge_translations";
 
 /** Only one person at a time sends something, so that it goes out once. */
 export async function claim(
@@ -219,29 +225,25 @@ export async function sendDoctorRequest(
       .eq("id", call.request_id as string),
   );
   if (!request) throw new Error("The request to this hospital is not there any more.");
-  const [{ sendEmail, hospitalReplyTo, senderMailbox }, { requestThreadToken }] = await Promise.all(
-    [import("./email/resend.server"), import("./email/inbound")],
-  );
+  const { sendInHospitalThread } = await import("./email/hospital-thread.server");
   await claim(admin, "doctor_calls", input.callId, ["draft"]);
-  const original = request.subject as string;
-  const subject = /^re:/i.test(original) ? original : `Re: ${original}`;
-  const token = requestThreadToken(request.id as string);
-  const sent = await sendEmail({
-    to: [request.to_email as string],
-    bcc: [senderMailbox()],
-    replyTo: hospitalReplyTo(),
-    subject,
-    text: input.text,
-    html: `<!DOCTYPE html><html><body style="font-family:Arial,Helvetica,sans-serif;color:#111827;font-size:15px;line-height:1.6;">${input.text
-      .split(/\n{2,}/)
-      .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
-      .join("")}</body></html>`,
-    // In the thread of the first request, so that the reply comes back to this lead.
-    headers: { "In-Reply-To": token, References: token },
-  });
-  if (!sent.ok) {
+  let isSaved: boolean;
+  try {
+    isSaved = await sendInHospitalThread(admin, {
+      request: {
+        id: request.id as string,
+        toEmail: request.to_email as string,
+        subject: request.subject as string,
+      },
+      caseId: input.caseId,
+      personId: input.staff.personId,
+      staffId: input.staff.staffId,
+      text: input.text,
+      note: `Doctor video call request sent to ${call.hospital_name} (${request.to_email}).`,
+    });
+  } catch (error) {
     await release(admin, "doctor_calls", input.callId);
-    throw new Error(`The email was not sent: ${sent.message}`);
+    throw error;
   }
   await change(admin, input.callId, ["draft"], {
     status: "asked",
@@ -249,20 +251,6 @@ export async function sendDoctorRequest(
     email_text: input.text,
     asked_at: now.toISOString(),
     asked_by: input.staff.staffId,
-  });
-  const { error } = await admin.from("communications").insert({
-    case_id: input.caseId,
-    person_id: input.staff.personId,
-    channel: "email",
-    direction: "outgoing",
-    subject,
-    body: `Doctor video call request sent to ${call.hospital_name} (${request.to_email}).\n\n${input.text}`,
-    to_identifier: request.to_email,
-    from_identifier: senderMailbox(),
-    provider: "resend",
-    external_message_id: sent.id,
-    occurred_at: now.toISOString(),
-    created_by: input.staff.staffId,
   });
   await logEvent(
     admin,
@@ -274,9 +262,9 @@ export async function sendDoctorRequest(
     },
     input.staff.staffId,
   );
-  return error
-    ? "Sent, but it could not be saved in the conversation. Do not send it again."
-    : `Sent to ${call.hospital_name}.`;
+  return isSaved
+    ? `Sent to ${call.hospital_name}.`
+    : "Sent, but it could not be saved in the conversation. Do not send it again.";
 }
 
 /* ---------- the hospital replies ---------- */

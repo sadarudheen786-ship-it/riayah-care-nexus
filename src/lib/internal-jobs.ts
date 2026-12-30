@@ -7,20 +7,24 @@
  */
 
 export const INTERNAL_JOB_PATH = "/_internal/jobs/retry-ai";
+/** Every minute: only the emergency alerts at night. */
+export const NIGHT_JOB_PATH = "/_internal/jobs/night-alerts";
+export const NIGHT_CRON = "* * * * *";
 export const INTERNAL_JOB_HEADER = "x-riayah-internal-job";
-const TOKEN_KEY = "__riayahInternalJobToken";
+const TOKEN_KEY = "__riayahInternalJobTokens";
 
-type TokenHolder = { [TOKEN_KEY]?: string };
+/** A set, because the two timers can run at the same moment. */
+type TokenHolder = { [TOKEN_KEY]?: Set<string> };
 
 /** Creates the one-time token for a job run. */
 export function startInternalJob(): string {
   const token = crypto.randomUUID();
-  (globalThis as TokenHolder)[TOKEN_KEY] = token;
+  ((globalThis as TokenHolder)[TOKEN_KEY] ??= new Set()).add(token);
   return token;
 }
 
-export function finishInternalJob(): void {
-  delete (globalThis as TokenHolder)[TOKEN_KEY];
+export function finishInternalJob(token: string): void {
+  (globalThis as TokenHolder)[TOKEN_KEY]?.delete(token);
 }
 
 function sameText(a: string, b: string): boolean {
@@ -35,8 +39,8 @@ function sameText(a: string, b: string): boolean {
 /** True only for the in-process request the cron handler makes while its job runs. */
 export function isInternalJobRequest(request: Request): boolean {
   if (request.method !== "POST") return false;
-  if (new URL(request.url).pathname !== INTERNAL_JOB_PATH) return false;
-  const expected = (globalThis as TokenHolder)[TOKEN_KEY];
+  if (![INTERNAL_JOB_PATH, NIGHT_JOB_PATH].includes(new URL(request.url).pathname)) return false;
   const given = request.headers.get(INTERNAL_JOB_HEADER);
-  return !!expected && !!given && sameText(given, expected);
+  const running = [...((globalThis as TokenHolder)[TOKEN_KEY] ?? [])];
+  return !!given && running.some((token) => sameText(given, token));
 }

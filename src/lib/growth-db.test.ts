@@ -1,8 +1,9 @@
 /**
  * The rules of migrations 0022 (ads, insights, calls), 0023 (first reply, doctor calls,
  * trust packs), 0024 (consent, quotation checks, ratings, services), 0025 (the public form,
- * the content calendar) and 0026 (reviews, complaints) in the database, tested on a small
- * local database with every real migration applied. Made-up data only.
+ * the content calendar), 0026 (reviews, complaints) and 0027 (arrival, night alerts, discharge,
+ * handover) in the database, tested on a small local database with every real migration
+ * applied. Made-up data only.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -67,7 +68,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 to 0026", () => {
+describe("migrations 0022 to 0027", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -344,6 +345,9 @@ describe("migrations 0022 to 0026", () => {
     assert.equal(await stage(), "discharge");
     assert.deepEqual(await proven(), []);
     await said(caseId, "outgoing", "How is the recovery?");
+    // The discharge checklist of 0027 is still open, so an admin needs a reason.
+    assert.equal(await stage(), "discharge");
+    await as("admin", "SELECT move_case_stage($1, 'follow_up', 'made-up reason')", [caseId]);
     assert.equal(await stage(), "follow_up");
     assert.deepEqual(await proven(), ["followUp"]);
   });
@@ -616,5 +620,153 @@ describe("migrations 0022 to 0026", () => {
     await as("server", "DELETE FROM patient_reviews WHERE id = $1", [review.id]);
     const [post] = await as("server", "SELECT status, review_id FROM content_posts WHERE slot = 1");
     assert.deepEqual(post, { status: "draft", review_id: review.id });
+  });
+
+  describe("0027: the discharge", () => {
+    let caseId = "";
+    const file = async (type: string) =>
+      (
+        await as(
+          "server",
+          `INSERT INTO documents (case_id, document_type, title, storage_path)
+           VALUES ($1, $2::document_type, 'made-up.pdf', $3) RETURNING id`,
+          [caseId, type, `cases/${caseId}/${type}`],
+        )
+      )[0].id as string;
+    const set = (item: string, state: string | null, note?: string, days?: number) =>
+      as(
+        "staff",
+        "SELECT set_discharge_item($1, $2, $3, $4, (now() AT TIME ZONE 'Asia/Kolkata')::date + $5::int)",
+        [caseId, item, state, note ?? null, days ?? null],
+      );
+    const list = async () =>
+      Object.fromEntries(
+        (
+          (await as("staff", "SELECT get_discharge_checklist($1) AS list", [caseId]))[0]
+            .list as Row[]
+        ).map((i) => [i.item, i.state]),
+      );
+    const missing = async () =>
+      (
+        (await as("staff", "SELECT get_case_journey($1) AS j", [caseId]))[0].j as {
+          missing: string[];
+        }
+      ).missing;
+    const stage = async () =>
+      (await db.query<Row>("SELECT workflow_stage FROM cases WHERE id = $1", [caseId])).rows[0]
+        .workflow_stage;
+
+    beforeEach(async () => {
+      caseId = await newCase();
+      await putAt(caseId, "discharge");
+      await db.query("UPDATE cases SET stage_changed_at = now() WHERE id = $1", [caseId]);
+    });
+
+    it("lists what is missing, and ticks files and notes", async () => {
+      assert.deepEqual(await list(), {
+        bill_settled: "missing",
+        report_copies: "missing",
+        fit_to_fly: "missing",
+        medical_leave: "not_needed",
+        companion_letter: "not_needed",
+        medicines_explained: "missing",
+        follow_up_date: "missing",
+        translation_sent: "missing",
+      });
+      assert.equal((await missing()).length, 7);
+      await file("final_bill");
+      await assert.rejects(set("report_copies", "done"), /short note/);
+      await set("report_copies", "done", "On a CD");
+      await assert.rejects(set("follow_up_date", "done"), /Choose the date/);
+      await assert.rejects(set("translation_sent", "done", "x"), /check/);
+      await assert.rejects(set("medical_leave", "done", "x"), /Upload the file/);
+      await set("medical_leave", "requested");
+      const now = await list();
+      assert.equal(now.bill_settled, "done");
+      assert.equal(now.report_copies, "done");
+      assert.equal(now.medical_leave, "missing");
+      await file("medical_leave_letter");
+      assert.equal((await list()).medical_leave, "done");
+      await set("report_copies", null);
+      assert.equal((await list()).report_copies, "missing");
+    });
+
+    it("needs the fit-to-fly certificate only for a flight within 7 days", async () => {
+      await set("fit_to_fly", "requested", undefined, 7);
+      assert.match((await missing()).join(), /fit-to-fly certificate/);
+      await set("fit_to_fly", "requested", undefined, 8);
+      assert.equal((await list()).fit_to_fly, "not_needed");
+      await set("fit_to_fly", "requested", undefined, 3);
+      await file("fit_to_fly_certificate");
+      assert.equal((await list()).fit_to_fly, "done");
+    });
+
+    it("moves on by itself once everything is there, and not before", async () => {
+      const [first, second] = [await file("discharge_summary"), await file("discharge_summary")];
+      await file("final_bill");
+      await file("report_copies");
+      await set("fit_to_fly", "not_needed", "Stays for two months");
+      await set("medicines_explained", "done", "On the ward");
+      await set("follow_up_date", "done", undefined, 10);
+      const translation = (id: string, status: string, words: string) =>
+        as(
+          "server",
+          "UPDATE discharge_translations SET status = $2, text_ar = $3 WHERE document_id = $1",
+          [id, status, words],
+        );
+      await translation(first, "sent", "ملخص");
+      assert.equal((await list()).translation_sent, "missing", "one page is still open");
+      await translation(second, "skipped", "x");
+      assert.equal((await list()).translation_sent, "done");
+      // The translation itself is not the follow-up message.
+      await said(caseId, "outgoing", "ملخص");
+      assert.deepEqual(await missing(), ["a follow-up message sent since the discharge"]);
+      await assert.rejects(
+        as("staff", "SELECT move_case_stage($1, 'follow_up', 'please')", [caseId]),
+        /Waiting for/,
+      );
+      await said(caseId, "outgoing", "How is the recovery?");
+      assert.equal(await stage(), "follow_up");
+    });
+
+    it("lets only an admin move it without the checklist, and logs why", async () => {
+      await assert.rejects(
+        as("staff", "SELECT move_case_stage($1, 'follow_up', 'please')", [caseId]),
+        /Waiting for: the final bill/,
+      );
+      await as("admin", "SELECT move_case_stage($1, 'follow_up', 'Paid in cash')", [caseId]);
+      const [row] = (
+        await db.query<{ human_change: Row }>(
+          "SELECT human_change FROM ai_intake_audit WHERE case_id = $1 AND action = 'stage_change'",
+          [caseId],
+        )
+      ).rows;
+      assert.equal(row.human_change.reason, "Paid in cash");
+      assert.equal((row.human_change.missing as string[]).length, 7);
+    });
+  });
+
+  it("0027: keeps one open night alert for a patient, and handovers private", async () => {
+    const caseId = await newCase();
+    const alert = "INSERT INTO night_alerts (case_id, words) VALUES ($1, '{bleeding}')";
+    await as("server", alert, [caseId]);
+    await assert.rejects(as("server", alert, [caseId]), /night_alerts_one_open_idx/);
+    await as("server", "UPDATE night_alerts SET acked_at = now() WHERE case_id = $1", [caseId]);
+    await as("server", alert, [caseId]);
+    await assert.rejects(as("staff", alert, [caseId]), /permission denied/);
+
+    const staffId = uid(912);
+    await db.query(
+      "INSERT INTO users (id, auth_user_id, full_name) VALUES ($1, $2, 'Test Staff') ON CONFLICT (auth_user_id) DO UPDATE SET id = excluded.id",
+      [staffId, STAFF],
+    );
+    await as(
+      "server",
+      `INSERT INTO handovers (for_date, staff_key, staff_id, body) VALUES
+       (current_date, $1::text, $1::uuid, '{}'), (current_date, 'nobody', NULL, '{}')`,
+      [staffId],
+    );
+    const seen = async (who: Who) => (await as(who, "SELECT * FROM handovers")).length;
+    assert.deepEqual([await seen("staff"), await seen("admin"), await seen("viewer")], [1, 2, 0]);
   });
 });

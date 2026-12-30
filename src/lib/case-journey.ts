@@ -22,6 +22,10 @@ export const CASE_DOCUMENTS = {
   admission_record: "Admission record",
   discharge_summary: "Discharge summary",
   final_bill: "Final bill",
+  report_copies: "Report copies",
+  fit_to_fly_certificate: "Fit-to-fly certificate",
+  medical_leave_letter: "Medical leave letter",
+  companion_letter: "Companion letter",
 } as const;
 export type CaseDocumentType = keyof typeof CASE_DOCUMENTS;
 export const CASE_DOCUMENT_TYPES = Object.keys(CASE_DOCUMENTS) as CaseDocumentType[];
@@ -142,7 +146,7 @@ const STEPS: Partial<Record<WorkflowStage, JourneyStep>> = {
     uploads: ["discharge_summary"],
   },
   discharge: {
-    todo: "Send the patient a follow-up message: how is the recovery?",
+    todo: "Finish the discharge checklist and send a follow-up message: how is the recovery?",
     parts: ["reply"],
     uploads: [],
   },

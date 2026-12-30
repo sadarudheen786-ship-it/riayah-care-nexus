@@ -15,6 +15,7 @@ import {
   Filter,
   Megaphone,
   CalendarDays,
+  ClipboardList,
   Lightbulb,
   CalendarClock,
   Wallet,
@@ -56,6 +57,7 @@ interface NavItem {
 
 const ALL_NAV: NavItem[] = [
   { label: "Command Center", to: "/command-center", icon: Radar, group: "Patients" },
+  { label: "Handover", to: "/handover", icon: ClipboardList, group: "Patients" },
   { label: "Dashboard", to: "/", icon: LayoutDashboard, group: "Patients" },
   { label: "Lead Management", to: "/leads", icon: UserPlus, group: "Patients" },
   { label: "Patients", to: "/patients", icon: Users, group: "Patients" },

@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { NEEDS_QUALITY_MIGRATION } from "./consent";
+import { draftDecision } from "./draft-decision";
 import { isMissingSchemaError } from "./hospital-profile";
 import type { HospitalRating, PulseItem } from "./pulse.server";
 
@@ -37,11 +38,7 @@ export const decidePulseDraft = createServerFn({ method: "POST" })
     z
       .object({
         ...of,
-        decision: z.discriminatedUnion("kind", [
-          z.object({ kind: z.literal("send"), text: z.string().trim().min(1).max(4000) }),
-          z.object({ kind: z.literal("phone"), text: z.string().trim().min(1).max(4000) }),
-          z.object({ kind: z.literal("skip") }),
-        ]),
+        decision: draftDecision,
       })
       .parse(input),
   )

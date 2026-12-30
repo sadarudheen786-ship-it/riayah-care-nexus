@@ -10,6 +10,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { NEEDS_CARE_MIGRATION } from "./arrival";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Database } from "@/integrations/supabase/types";
 import { hasAdminRole } from "./auth-access";
@@ -72,6 +73,8 @@ export type HospitalProfile = {
   contactPerson: string | null;
   internationalDesk: boolean;
   internationalDeskContact: string | null;
+  /** For an emergency at night (migration 0027). */
+  emergencyPhone: string | null;
   googleMapsUrl: string | null;
   accreditation: string | null;
   accreditations: string[];
@@ -120,6 +123,7 @@ function toProfile(
     contactPerson: text(row.contact_person),
     internationalDesk: Boolean(row.international_desk),
     internationalDeskContact: text(row.international_desk_contact),
+    emergencyPhone: text(row.emergency_phone),
     googleMapsUrl: text(row.google_maps_url),
     accreditation: text(row.accreditation),
     accreditations: list(row.accreditations),
@@ -250,6 +254,7 @@ const profileInput = z.object({
   contactPerson: optionalText(120),
   internationalDesk: z.boolean(),
   internationalDeskContact: optionalText(200),
+  emergencyPhone: optionalText(40),
   googleMapsUrl: optionalUrl,
   accreditation: optionalText(200),
   accreditations: z.array(z.string().max(120)).max(60),
@@ -298,6 +303,17 @@ export const saveHospitalProfile = createServerFn({ method: "POST" })
       .update({ ...base, ...profileFields })
       .eq("id", data.id)
       .is("deleted_at", null);
+    const { error: phoneError } = await db
+      .from("hospitals")
+      .update({ emergency_phone: data.emergencyPhone || null })
+      .eq("id", data.id)
+      .is("deleted_at", null);
+    if (phoneError && !isMissingSchemaError(phoneError)) throw phoneError;
+    if (phoneError && data.emergencyPhone) {
+      return {
+        message: `${data.name} saved, except the emergency number. ${NEEDS_CARE_MIGRATION}`,
+      };
+    }
     if (!error) return { message: `${data.name} saved.` };
     if (!isMissingSchemaError(error)) throw error;
     // 0014 not applied yet: save what the table already has, and say what was left out.

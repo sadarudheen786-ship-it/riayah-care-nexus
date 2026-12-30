@@ -6,7 +6,7 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
 
 - RiayahOS is the CRM of RiayahCare: medical tourism, GCC patients to Kerala hospitals.
 - Stack: TanStack Start, React, shadcn + Lucide, Supabase (RLS), Resend email, and the
-  Cloudflare Worker `riayahos` (Workers AI, `*/15` cron, `BROWSER` binding). It has its own
+  Cloudflare Worker `riayahos` (Workers AI, `*/15` cron and an every-minute cron for night alerts, `BROWSER` binding). It has its own
   Supabase project and no longer runs on Lovable.
 - WhatsApp Cloud API runs in coexistence with the WhatsApp Business phone app. Never migrate
   or deregister the number.
@@ -31,7 +31,9 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
 - **Messages to patients:** everything waits for a person's approval, except these fixed texts
   (never AI text): the first reply, the consent text under the "Report received" reply
   (approved by an admin in Settings > Agents), the answers when a patient picks a call time,
-  and the reminder 1 hour before a call or doctor video call.
+  the reminder 1 hour before a call or doctor video call, and the emergency text at night to a
+  patient in India (call 112 or go to the hospital's emergency department, we are calling you
+  now; approved by an admin in Settings > Agents).
 - **Language:** Arabic for patients in Gulf dialect, with the English meaning shown to staff.
 - **After each task:** run all tests, deploy, and report in plain words: what changed, URLs to
   check, any migration file name, and how to test with a made-up patient.
@@ -42,32 +44,36 @@ Server secrets are Cloudflare Worker secrets in production (`npx wrangler secret
 --name riayahos`) and `.env.local` for local development. Never put secrets in `.env`: it is
 tracked by git. Never log patient names, phones, messages or medical content.
 
-| Name                                          | Used for                                                                                     | Required                                                            |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `SUPABASE_URL`                                | Supabase project URL (server)                                                                | Yes                                                                 |
-| `SUPABASE_PUBLISHABLE_KEY`                    | Supabase publishable key (server-side auth checks)                                           | Yes                                                                 |
-| `SUPABASE_SERVICE_ROLE_KEY`                   | Service-role client for intake and webhooks                                                  | Yes                                                                 |
-| `VITE_SUPABASE_URL`                           | Supabase URL for the browser (build time, public)                                            | Yes                                                                 |
-| `VITE_SUPABASE_PUBLISHABLE_KEY`               | Publishable key for the browser (build time, public)                                         | Yes                                                                 |
-| `META_APP_SECRET`                             | Meta webhook signatures and the Embedded Signup code exchange                                | Yes, for WhatsApp/Meta                                              |
-| `WHATSAPP_VERIFY_TOKEN`                       | WhatsApp webhook verification                                                                | Yes, for WhatsApp                                                   |
-| `WHATSAPP_PHONE_NUMBER_ID`                    | Which business number the webhook accepts                                                    | Yes, for WhatsApp                                                   |
-| `WHATSAPP_ACCESS_TOKEN`                       | Downloading WhatsApp media and sending automatic replies                                     | For media and replies; without it media waits as "download pending" |
-| `WHATSAPP_AUTO_REPLY`                         | `on` sends the welcome and report-received replies (`src/lib/whatsapp-replies.ts`)           | No; default off                                                     |
-| `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN` | Messenger/Instagram/lead-ad webhook                                                          | For the Meta webhook                                                |
-| `RIAYAH_INTAKE_KEY`, `LEAD_INTAKE_SECRET`     | n8n and public intake endpoints                                                              | For those endpoints                                                 |
-| `AI_PROVIDER`                                 | `workers` (Cloudflare Workers AI) or `anthropic` (Claude) reads messages, reports and photos | No; default `workers`                                               |
-| `WORKERS_AI_MODEL`                            | Workers AI vision/JSON model                                                                 | No; default `@cf/meta/llama-4-scout-17b-16e-instruct`               |
-| `TURNSTILE_SITE_KEY`                          | Cloudflare Turnstile widget of the public form on `/opinion` (public value)                  | For the form; without it only the WhatsApp button shows             |
-| `TURNSTILE_SECRET_KEY`                        | Checks the Turnstile answer on the server. The owner sets it as a Worker secret              | For the form, like the site key                                     |
-| `ANTHROPIC_API_KEY`                           | Claude, when `AI_PROVIDER=anthropic`; also reads photos and PDFs with the `workers` provider | For that provider; without it leads are stored unread               |
-| `AI_MODEL`                                    | Claude model ID, for `AI_PROVIDER=anthropic` and for photos and PDFs                         | No; default `claude-haiku-5-5`                                      |
-| `AI_FILES_PROVIDER`                           | `workers` keeps photos and PDFs on Workers AI even when `ANTHROPIC_API_KEY` is set           | No; by default Claude reads files when the key is set               |
-| `OPENAI_API_KEY`                              | Voice-note transcription when `AI_PROVIDER=anthropic` (else Whisper on Workers AI)           | No; falls back to Workers AI Whisper                                |
-| `OPENAI_TRANSCRIBE_MODEL`                     | OpenAI transcription model                                                                   | No; default `gpt-4o-transcribe`                                     |
+| Name                                                                                    | Used for                                                                                     | Required                                                            |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `SUPABASE_URL`                                                                          | Supabase project URL (server)                                                                | Yes                                                                 |
+| `SUPABASE_PUBLISHABLE_KEY`                                                              | Supabase publishable key (server-side auth checks)                                           | Yes                                                                 |
+| `SUPABASE_SERVICE_ROLE_KEY`                                                             | Service-role client for intake and webhooks                                                  | Yes                                                                 |
+| `VITE_SUPABASE_URL`                                                                     | Supabase URL for the browser (build time, public)                                            | Yes                                                                 |
+| `VITE_SUPABASE_PUBLISHABLE_KEY`                                                         | Publishable key for the browser (build time, public)                                         | Yes                                                                 |
+| `META_APP_SECRET`                                                                       | Meta webhook signatures and the Embedded Signup code exchange                                | Yes, for WhatsApp/Meta                                              |
+| `WHATSAPP_VERIFY_TOKEN`                                                                 | WhatsApp webhook verification                                                                | Yes, for WhatsApp                                                   |
+| `WHATSAPP_PHONE_NUMBER_ID`                                                              | Which business number the webhook accepts                                                    | Yes, for WhatsApp                                                   |
+| `WHATSAPP_ACCESS_TOKEN`                                                                 | Downloading WhatsApp media and sending automatic replies                                     | For media and replies; without it media waits as "download pending" |
+| `WHATSAPP_AUTO_REPLY`                                                                   | `on` sends the welcome and report-received replies (`src/lib/whatsapp-replies.ts`)           | No; default off                                                     |
+| `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN`                                           | Messenger/Instagram/lead-ad webhook                                                          | For the Meta webhook                                                |
+| `RIAYAH_INTAKE_KEY`, `LEAD_INTAKE_SECRET`                                               | n8n and public intake endpoints                                                              | For those endpoints                                                 |
+| `AI_PROVIDER`                                                                           | `workers` (Cloudflare Workers AI) or `anthropic` (Claude) reads messages, reports and photos | No; default `workers`                                               |
+| `WORKERS_AI_MODEL`                                                                      | Workers AI vision/JSON model                                                                 | No; default `@cf/meta/llama-4-scout-17b-16e-instruct`               |
+| `TURNSTILE_SITE_KEY`                                                                    | Cloudflare Turnstile widget of the public form on `/opinion` (public value)                  | For the form; without it only the WhatsApp button shows             |
+| `TURNSTILE_SECRET_KEY`                                                                  | Checks the Turnstile answer on the server. The owner sets it as a Worker secret              | For the form, like the site key                                     |
+| `ANTHROPIC_API_KEY`                                                                     | Claude, when `AI_PROVIDER=anthropic`; also reads photos and PDFs with the `workers` provider | For that provider; without it leads are stored unread               |
+| `AI_MODEL`                                                                              | Claude model ID, for `AI_PROVIDER=anthropic` and for photos and PDFs                         | No; default `claude-haiku-5-5`                                      |
+| `AI_FILES_PROVIDER`                                                                     | `workers` keeps photos and PDFs on Workers AI even when `ANTHROPIC_API_KEY` is set           | No; by default Claude reads files when the key is set               |
+| `OWNER_PHONE`                                                                           | The owner's own phone with country code, for the emergency alert at night                    | For calls and WhatsApp alerts; without it only email                |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`                         | Rings the owner's phone through Twilio at night                                              | No; without a call provider the alert goes by WhatsApp and email    |
+| `EXOTEL_SID`, `EXOTEL_API_KEY`, `EXOTEL_API_TOKEN`, `EXOTEL_CALLER_ID`, `EXOTEL_APP_ID` | The same through Exotel, with a call flow made there; `EXOTEL_SUBDOMAIN` for another region  | No; Twilio is used first when both are set                          |
+| `OPENAI_API_KEY`                                                                        | Voice-note transcription when `AI_PROVIDER=anthropic` (else Whisper on Workers AI)           | No; falls back to Workers AI Whisper                                |
+| `OPENAI_TRANSCRIBE_MODEL`                                                               | OpenAI transcription model                                                                   | No; default `gpt-4o-transcribe`                                     |
 
 Workers AI needs no secret: `wrangler.json` (merged by Nitro into the generated Worker config)
-declares the `AI` binding and a cron trigger every 15 minutes. The cron
+declares the `AI` binding and two cron triggers: every minute (only the emergency alerts at
+night, 21:00 to 08:00 India time) and every 15 minutes (everything else). The latter
 (`src/server-plugins/scheduled-jobs.ts`, registered in `nitro.config.ts`) retries one WhatsApp
 file or message whose AI reading is still pending, e.g. after the daily free Workers AI limit
 (10,000 neurons, resets 00:00 UTC). The local dev server has no `AI` binding, so with the
