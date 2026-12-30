@@ -12,7 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdministrationRouteImport } from './routes/administration'
 import { Route as AutomationRouteImport } from './routes/automation'
+import { Route as BrandKitRouteImport } from './routes/brand-kit'
 import { Route as CaseWorkspaceRouteImport } from './routes/case-workspace'
+import { Route as ClinicPartnersRouteImport } from './routes/clinic-partners'
 import { Route as CommandCenterRouteImport } from './routes/command-center'
 import { Route as CommunicationRouteImport } from './routes/communication'
 import { Route as ContentRouteImport } from './routes/content'
@@ -33,6 +35,7 @@ import { Route as InvoicePrintRouteImport } from './routes/invoice-print'
 import { Route as LeadsRouteImport } from './routes/leads'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MedicalIntelligenceRouteImport } from './routes/medical-intelligence'
+import { Route as NegotiationPrintRouteImport } from './routes/negotiation-print'
 import { Route as OpinionRouteImport } from './routes/opinion'
 import { Route as PatientsRouteImport } from './routes/patients'
 import { Route as ProposalsRouteImport } from './routes/proposals'
@@ -41,6 +44,7 @@ import { Route as ReportsRouteImport } from './routes/reports'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ReviewsRouteImport } from './routes/reviews'
 import { Route as SettingsRouteImport } from './routes/settings'
+import { Route as TrainingRouteImport } from './routes/training'
 import { Route as WeeklyReviewRouteImport } from './routes/weekly-review'
 import { Route as CaseWorkspaceCaseNumberRouteImport } from './routes/case-workspace_.$caseNumber'
 import { Route as DoctorsDoctorIdRouteImport } from './routes/doctors_.$doctorId'
@@ -52,12 +56,14 @@ import { Route as QuotationsPreviewRouteImport } from './routes/quotations.previ
 import { Route as SettingsAdsRouteImport } from './routes/settings_.ads'
 import { Route as SettingsAgentsRouteImport } from './routes/settings_.agents'
 import { Route as SettingsAssistantRouteImport } from './routes/settings_.assistant'
+import { Route as SettingsBrandRouteImport } from './routes/settings_.brand'
 import { Route as SettingsCallsRouteImport } from './routes/settings_.calls'
 import { Route as SettingsEmbassiesRouteImport } from './routes/settings_.embassies'
 import { Route as SettingsFinanceRouteImport } from './routes/settings_.finance'
 import { Route as SettingsGreetingsRouteImport } from './routes/settings_.greetings'
 import { Route as SettingsHealthRouteImport } from './routes/settings_.health'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
+import { Route as HospitalsHospitalIdNegotiationRouteImport } from './routes/hospitals_.$hospitalId_.negotiation'
 import { Route as QuotationsPreviewMobileRouteImport } from './routes/quotations.preview_.mobile'
 import { Route as SettingsHospitalsHospitalIdRouteImport } from './routes/settings_.hospitals.$hospitalId'
 import { Route as ApiPublicIntakeLeadRouteImport } from './routes/api/public/intake/lead'
@@ -83,9 +89,19 @@ const AutomationRoute = AutomationRouteImport.update({
   path: '/automation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BrandKitRoute = BrandKitRouteImport.update({
+  id: '/brand-kit',
+  path: '/brand-kit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CaseWorkspaceRoute = CaseWorkspaceRouteImport.update({
   id: '/case-workspace',
   path: '/case-workspace',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClinicPartnersRoute = ClinicPartnersRouteImport.update({
+  id: '/clinic-partners',
+  path: '/clinic-partners',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CommandCenterRoute = CommandCenterRouteImport.update({
@@ -188,6 +204,11 @@ const MedicalIntelligenceRoute = MedicalIntelligenceRouteImport.update({
   path: '/medical-intelligence',
   getParentRoute: () => rootRouteImport,
 } as any)
+const NegotiationPrintRoute = NegotiationPrintRouteImport.update({
+  id: '/negotiation-print',
+  path: '/negotiation-print',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OpinionRoute = OpinionRouteImport.update({
   id: '/opinion',
   path: '/opinion',
@@ -226,6 +247,11 @@ const ReviewsRoute = ReviewsRouteImport.update({
 const SettingsRoute = SettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrainingRoute = TrainingRouteImport.update({
+  id: '/training',
+  path: '/training',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WeeklyReviewRoute = WeeklyReviewRouteImport.update({
@@ -283,6 +309,11 @@ const SettingsAssistantRoute = SettingsAssistantRouteImport.update({
   path: '/settings/assistant',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsBrandRoute = SettingsBrandRouteImport.update({
+  id: '/settings_/brand',
+  path: '/settings/brand',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsCallsRoute = SettingsCallsRouteImport.update({
   id: '/settings_/calls',
   path: '/settings/calls',
@@ -313,6 +344,12 @@ const ApiIntakeLeadRoute = ApiIntakeLeadRouteImport.update({
   path: '/api/intake/lead',
   getParentRoute: () => rootRouteImport,
 } as any)
+const HospitalsHospitalIdNegotiationRoute =
+  HospitalsHospitalIdNegotiationRouteImport.update({
+    id: '/hospitals_/$hospitalId_/negotiation',
+    path: '/hospitals/$hospitalId/negotiation',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const QuotationsPreviewMobileRoute = QuotationsPreviewMobileRouteImport.update({
   id: '/quotations/preview_/mobile',
   path: '/quotations/preview/mobile',
@@ -365,7 +402,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
   '/automation': typeof AutomationRoute
+  '/brand-kit': typeof BrandKitRoute
   '/case-workspace': typeof CaseWorkspaceRoute
+  '/clinic-partners': typeof ClinicPartnersRoute
   '/command-center': typeof CommandCenterRoute
   '/communication': typeof CommunicationRoute
   '/content': typeof ContentRoute
@@ -386,6 +425,7 @@ export interface FileRoutesByFullPath {
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/medical-intelligence': typeof MedicalIntelligenceRoute
+  '/negotiation-print': typeof NegotiationPrintRoute
   '/opinion': typeof OpinionRoute
   '/patients': typeof PatientsRoute
   '/proposals': typeof ProposalsRoute
@@ -394,6 +434,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
   '/settings': typeof SettingsRoute
+  '/training': typeof TrainingRoute
   '/weekly-review': typeof WeeklyReviewRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/doctors/$doctorId': typeof DoctorsDoctorIdRoute
@@ -404,6 +445,7 @@ export interface FileRoutesByFullPath {
   '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/assistant': typeof SettingsAssistantRoute
+  '/settings/brand': typeof SettingsBrandRoute
   '/settings/calls': typeof SettingsCallsRoute
   '/settings/embassies': typeof SettingsEmbassiesRoute
   '/settings/finance': typeof SettingsFinanceRoute
@@ -411,6 +453,7 @@ export interface FileRoutesByFullPath {
   '/settings/health': typeof SettingsHealthRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
+  '/hospitals/$hospitalId/negotiation': typeof HospitalsHospitalIdNegotiationRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
@@ -425,7 +468,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
   '/automation': typeof AutomationRoute
+  '/brand-kit': typeof BrandKitRoute
   '/case-workspace': typeof CaseWorkspaceRoute
+  '/clinic-partners': typeof ClinicPartnersRoute
   '/command-center': typeof CommandCenterRoute
   '/communication': typeof CommunicationRoute
   '/content': typeof ContentRoute
@@ -446,6 +491,7 @@ export interface FileRoutesByTo {
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/medical-intelligence': typeof MedicalIntelligenceRoute
+  '/negotiation-print': typeof NegotiationPrintRoute
   '/opinion': typeof OpinionRoute
   '/patients': typeof PatientsRoute
   '/proposals': typeof ProposalsRoute
@@ -454,6 +500,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
   '/settings': typeof SettingsRoute
+  '/training': typeof TrainingRoute
   '/weekly-review': typeof WeeklyReviewRoute
   '/case-workspace/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/doctors/$doctorId': typeof DoctorsDoctorIdRoute
@@ -464,6 +511,7 @@ export interface FileRoutesByTo {
   '/settings/ads': typeof SettingsAdsRoute
   '/settings/agents': typeof SettingsAgentsRoute
   '/settings/assistant': typeof SettingsAssistantRoute
+  '/settings/brand': typeof SettingsBrandRoute
   '/settings/calls': typeof SettingsCallsRoute
   '/settings/embassies': typeof SettingsEmbassiesRoute
   '/settings/finance': typeof SettingsFinanceRoute
@@ -471,6 +519,7 @@ export interface FileRoutesByTo {
   '/settings/health': typeof SettingsHealthRoute
   '/quotations': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
+  '/hospitals/$hospitalId/negotiation': typeof HospitalsHospitalIdNegotiationRoute
   '/quotations/preview/mobile': typeof QuotationsPreviewMobileRoute
   '/settings/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
@@ -486,7 +535,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/administration': typeof AdministrationRoute
   '/automation': typeof AutomationRoute
+  '/brand-kit': typeof BrandKitRoute
   '/case-workspace': typeof CaseWorkspaceRoute
+  '/clinic-partners': typeof ClinicPartnersRoute
   '/command-center': typeof CommandCenterRoute
   '/communication': typeof CommunicationRoute
   '/content': typeof ContentRoute
@@ -507,6 +558,7 @@ export interface FileRoutesById {
   '/leads': typeof LeadsRoute
   '/login': typeof LoginRoute
   '/medical-intelligence': typeof MedicalIntelligenceRoute
+  '/negotiation-print': typeof NegotiationPrintRoute
   '/opinion': typeof OpinionRoute
   '/patients': typeof PatientsRoute
   '/proposals': typeof ProposalsRoute
@@ -515,6 +567,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/reviews': typeof ReviewsRoute
   '/settings': typeof SettingsRoute
+  '/training': typeof TrainingRoute
   '/weekly-review': typeof WeeklyReviewRoute
   '/case-workspace_/$caseNumber': typeof CaseWorkspaceCaseNumberRoute
   '/doctors_/$doctorId': typeof DoctorsDoctorIdRoute
@@ -525,6 +578,7 @@ export interface FileRoutesById {
   '/settings_/ads': typeof SettingsAdsRoute
   '/settings_/agents': typeof SettingsAgentsRoute
   '/settings_/assistant': typeof SettingsAssistantRoute
+  '/settings_/brand': typeof SettingsBrandRoute
   '/settings_/calls': typeof SettingsCallsRoute
   '/settings_/embassies': typeof SettingsEmbassiesRoute
   '/settings_/finance': typeof SettingsFinanceRoute
@@ -532,6 +586,7 @@ export interface FileRoutesById {
   '/settings_/health': typeof SettingsHealthRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
+  '/hospitals_/$hospitalId_/negotiation': typeof HospitalsHospitalIdNegotiationRoute
   '/quotations/preview_/mobile': typeof QuotationsPreviewMobileRoute
   '/settings_/hospitals/$hospitalId': typeof SettingsHospitalsHospitalIdRoute
   '/api/public/intake/lead': typeof ApiPublicIntakeLeadRoute
@@ -548,7 +603,9 @@ export interface FileRouteTypes {
     | '/'
     | '/administration'
     | '/automation'
+    | '/brand-kit'
     | '/case-workspace'
+    | '/clinic-partners'
     | '/command-center'
     | '/communication'
     | '/content'
@@ -569,6 +626,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/login'
     | '/medical-intelligence'
+    | '/negotiation-print'
     | '/opinion'
     | '/patients'
     | '/proposals'
@@ -577,6 +635,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/reviews'
     | '/settings'
+    | '/training'
     | '/weekly-review'
     | '/case-workspace/$caseNumber'
     | '/doctors/$doctorId'
@@ -587,6 +646,7 @@ export interface FileRouteTypes {
     | '/settings/ads'
     | '/settings/agents'
     | '/settings/assistant'
+    | '/settings/brand'
     | '/settings/calls'
     | '/settings/embassies'
     | '/settings/finance'
@@ -594,6 +654,7 @@ export interface FileRouteTypes {
     | '/settings/health'
     | '/quotations/'
     | '/api/intake/lead'
+    | '/hospitals/$hospitalId/negotiation'
     | '/quotations/preview/mobile'
     | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
@@ -608,7 +669,9 @@ export interface FileRouteTypes {
     | '/'
     | '/administration'
     | '/automation'
+    | '/brand-kit'
     | '/case-workspace'
+    | '/clinic-partners'
     | '/command-center'
     | '/communication'
     | '/content'
@@ -629,6 +692,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/login'
     | '/medical-intelligence'
+    | '/negotiation-print'
     | '/opinion'
     | '/patients'
     | '/proposals'
@@ -637,6 +701,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/reviews'
     | '/settings'
+    | '/training'
     | '/weekly-review'
     | '/case-workspace/$caseNumber'
     | '/doctors/$doctorId'
@@ -647,6 +712,7 @@ export interface FileRouteTypes {
     | '/settings/ads'
     | '/settings/agents'
     | '/settings/assistant'
+    | '/settings/brand'
     | '/settings/calls'
     | '/settings/embassies'
     | '/settings/finance'
@@ -654,6 +720,7 @@ export interface FileRouteTypes {
     | '/settings/health'
     | '/quotations'
     | '/api/intake/lead'
+    | '/hospitals/$hospitalId/negotiation'
     | '/quotations/preview/mobile'
     | '/settings/hospitals/$hospitalId'
     | '/api/public/intake/lead'
@@ -668,7 +735,9 @@ export interface FileRouteTypes {
     | '/'
     | '/administration'
     | '/automation'
+    | '/brand-kit'
     | '/case-workspace'
+    | '/clinic-partners'
     | '/command-center'
     | '/communication'
     | '/content'
@@ -689,6 +758,7 @@ export interface FileRouteTypes {
     | '/leads'
     | '/login'
     | '/medical-intelligence'
+    | '/negotiation-print'
     | '/opinion'
     | '/patients'
     | '/proposals'
@@ -697,6 +767,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/reviews'
     | '/settings'
+    | '/training'
     | '/weekly-review'
     | '/case-workspace_/$caseNumber'
     | '/doctors_/$doctorId'
@@ -707,6 +778,7 @@ export interface FileRouteTypes {
     | '/settings_/ads'
     | '/settings_/agents'
     | '/settings_/assistant'
+    | '/settings_/brand'
     | '/settings_/calls'
     | '/settings_/embassies'
     | '/settings_/finance'
@@ -714,6 +786,7 @@ export interface FileRouteTypes {
     | '/settings_/health'
     | '/quotations/'
     | '/api/intake/lead'
+    | '/hospitals_/$hospitalId_/negotiation'
     | '/quotations/preview_/mobile'
     | '/settings_/hospitals/$hospitalId'
     | '/api/public/intake/lead'
@@ -729,7 +802,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdministrationRoute: typeof AdministrationRoute
   AutomationRoute: typeof AutomationRoute
+  BrandKitRoute: typeof BrandKitRoute
   CaseWorkspaceRoute: typeof CaseWorkspaceRoute
+  ClinicPartnersRoute: typeof ClinicPartnersRoute
   CommandCenterRoute: typeof CommandCenterRoute
   CommunicationRoute: typeof CommunicationRoute
   ContentRoute: typeof ContentRoute
@@ -750,6 +825,7 @@ export interface RootRouteChildren {
   LeadsRoute: typeof LeadsRoute
   LoginRoute: typeof LoginRoute
   MedicalIntelligenceRoute: typeof MedicalIntelligenceRoute
+  NegotiationPrintRoute: typeof NegotiationPrintRoute
   OpinionRoute: typeof OpinionRoute
   PatientsRoute: typeof PatientsRoute
   ProposalsRoute: typeof ProposalsRoute
@@ -758,6 +834,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   ReviewsRoute: typeof ReviewsRoute
   SettingsRoute: typeof SettingsRoute
+  TrainingRoute: typeof TrainingRoute
   WeeklyReviewRoute: typeof WeeklyReviewRoute
   CaseWorkspaceCaseNumberRoute: typeof CaseWorkspaceCaseNumberRoute
   DoctorsDoctorIdRoute: typeof DoctorsDoctorIdRoute
@@ -768,6 +845,7 @@ export interface RootRouteChildren {
   SettingsAdsRoute: typeof SettingsAdsRoute
   SettingsAgentsRoute: typeof SettingsAgentsRoute
   SettingsAssistantRoute: typeof SettingsAssistantRoute
+  SettingsBrandRoute: typeof SettingsBrandRoute
   SettingsCallsRoute: typeof SettingsCallsRoute
   SettingsEmbassiesRoute: typeof SettingsEmbassiesRoute
   SettingsFinanceRoute: typeof SettingsFinanceRoute
@@ -775,6 +853,7 @@ export interface RootRouteChildren {
   SettingsHealthRoute: typeof SettingsHealthRoute
   QuotationsIndexRoute: typeof QuotationsIndexRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
+  HospitalsHospitalIdNegotiationRoute: typeof HospitalsHospitalIdNegotiationRoute
   QuotationsPreviewMobileRoute: typeof QuotationsPreviewMobileRoute
   SettingsHospitalsHospitalIdRoute: typeof SettingsHospitalsHospitalIdRoute
   ApiPublicIntakeLeadRoute: typeof ApiPublicIntakeLeadRoute
@@ -809,11 +888,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AutomationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/brand-kit': {
+      id: '/brand-kit'
+      path: '/brand-kit'
+      fullPath: '/brand-kit'
+      preLoaderRoute: typeof BrandKitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/case-workspace': {
       id: '/case-workspace'
       path: '/case-workspace'
       fullPath: '/case-workspace'
       preLoaderRoute: typeof CaseWorkspaceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/clinic-partners': {
+      id: '/clinic-partners'
+      path: '/clinic-partners'
+      fullPath: '/clinic-partners'
+      preLoaderRoute: typeof ClinicPartnersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/command-center': {
@@ -956,6 +1049,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MedicalIntelligenceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/negotiation-print': {
+      id: '/negotiation-print'
+      path: '/negotiation-print'
+      fullPath: '/negotiation-print'
+      preLoaderRoute: typeof NegotiationPrintRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/opinion': {
       id: '/opinion'
       path: '/opinion'
@@ -1010,6 +1110,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/training': {
+      id: '/training'
+      path: '/training'
+      fullPath: '/training'
+      preLoaderRoute: typeof TrainingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/weekly-review': {
@@ -1089,6 +1196,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsAssistantRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/brand': {
+      id: '/settings_/brand'
+      path: '/settings/brand'
+      fullPath: '/settings/brand'
+      preLoaderRoute: typeof SettingsBrandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings_/calls': {
       id: '/settings_/calls'
       path: '/settings/calls'
@@ -1129,6 +1243,13 @@ declare module '@tanstack/react-router' {
       path: '/api/intake/lead'
       fullPath: '/api/intake/lead'
       preLoaderRoute: typeof ApiIntakeLeadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/hospitals_/$hospitalId_/negotiation': {
+      id: '/hospitals_/$hospitalId_/negotiation'
+      path: '/hospitals/$hospitalId/negotiation'
+      fullPath: '/hospitals/$hospitalId/negotiation'
+      preLoaderRoute: typeof HospitalsHospitalIdNegotiationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/quotations/preview_/mobile': {
@@ -1201,7 +1322,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdministrationRoute: AdministrationRoute,
   AutomationRoute: AutomationRoute,
+  BrandKitRoute: BrandKitRoute,
   CaseWorkspaceRoute: CaseWorkspaceRoute,
+  ClinicPartnersRoute: ClinicPartnersRoute,
   CommandCenterRoute: CommandCenterRoute,
   CommunicationRoute: CommunicationRoute,
   ContentRoute: ContentRoute,
@@ -1222,6 +1345,7 @@ const rootRouteChildren: RootRouteChildren = {
   LeadsRoute: LeadsRoute,
   LoginRoute: LoginRoute,
   MedicalIntelligenceRoute: MedicalIntelligenceRoute,
+  NegotiationPrintRoute: NegotiationPrintRoute,
   OpinionRoute: OpinionRoute,
   PatientsRoute: PatientsRoute,
   ProposalsRoute: ProposalsRoute,
@@ -1230,6 +1354,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   ReviewsRoute: ReviewsRoute,
   SettingsRoute: SettingsRoute,
+  TrainingRoute: TrainingRoute,
   WeeklyReviewRoute: WeeklyReviewRoute,
   CaseWorkspaceCaseNumberRoute: CaseWorkspaceCaseNumberRoute,
   DoctorsDoctorIdRoute: DoctorsDoctorIdRoute,
@@ -1240,6 +1365,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsAdsRoute: SettingsAdsRoute,
   SettingsAgentsRoute: SettingsAgentsRoute,
   SettingsAssistantRoute: SettingsAssistantRoute,
+  SettingsBrandRoute: SettingsBrandRoute,
   SettingsCallsRoute: SettingsCallsRoute,
   SettingsEmbassiesRoute: SettingsEmbassiesRoute,
   SettingsFinanceRoute: SettingsFinanceRoute,
@@ -1247,6 +1373,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsHealthRoute: SettingsHealthRoute,
   QuotationsIndexRoute: QuotationsIndexRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
+  HospitalsHospitalIdNegotiationRoute: HospitalsHospitalIdNegotiationRoute,
   QuotationsPreviewMobileRoute: QuotationsPreviewMobileRoute,
   SettingsHospitalsHospitalIdRoute: SettingsHospitalsHospitalIdRoute,
   ApiPublicIntakeLeadRoute: ApiPublicIntakeLeadRoute,

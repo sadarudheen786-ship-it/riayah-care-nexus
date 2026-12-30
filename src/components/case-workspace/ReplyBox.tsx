@@ -1,5 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Send } from "lucide-react";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { useCanManageLeads, useLeadMutation } from "@/components/leads/lead-action-hooks";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -72,6 +73,7 @@ export function ReplyBox({
         disabled={mutation.isPending}
         onChange={(e) => onText(e.target.value)}
       />
+      {coach ? <BrandNotes text={text} /> : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">You can reply from here until {until}.</p>
         <Button

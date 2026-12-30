@@ -4,7 +4,6 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { canManageLeads, hasAdminRole } from "./auth-access";
 import {
   cleanHashtags,
   contentActions,
@@ -18,6 +17,7 @@ import type { WeekStep } from "./content.server";
 import { isMissingSchemaError } from "./hospital-profile";
 import { addDays, indiaDate, weekStart } from "./india-week";
 import { NEEDS_MARKETING_MIGRATION } from "./opinion";
+import { requireStaff } from "./require-staff";
 import { postReviewProblem, reviewPost, reviewWho } from "./review-library";
 import { NEEDS_REVIEWS_MIGRATION } from "./reviews";
 
@@ -33,21 +33,6 @@ function fail(error: unknown): never {
   throw new Error(
     isMissingSchemaError(error) ? NEEDS_MARKETING_MIGRATION : "That did not work. Try again.",
   );
-}
-
-/** Who asks. A viewer may look at nothing here, like in the database. */
-async function requireStaff(context: { supabase: unknown; userId: string }) {
-  const db = context.supabase as SupabaseClient;
-  const [roles, staff] = await Promise.all([
-    db.from("user_roles").select("role").eq("user_id", context.userId),
-    db.from("users").select("id").eq("auth_user_id", context.userId).maybeSingle(),
-  ]);
-  const names = ((roles.data ?? []) as { role: string }[]).map((r) => r.role);
-  if (!canManageLeads(names)) throw new Error("Only staff can see and change this.");
-  return {
-    isAdmin: hasAdminRole(names),
-    staffId: (staff.data as { id: string } | null)?.id ?? null,
-  };
 }
 
 /** Whether each post shows a review as it is in the review library, or none. */

@@ -54,6 +54,17 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
   marked admin. The weekly review only suggests.
 - **Backups:** in a private R2 bucket (binding `BACKUPS`), kept 30 days, never public. Every new
   table needs a primary key, or it is not in the backup (`backup_tables()`).
+- **Brand:** the brand check (`src/lib/brand.ts`) only warns; it never blocks or changes a text,
+  does nothing while Settings > Brand is empty, and is not shown for the fixed texts above. The
+  files of the brand kit are in the private bucket `brand-kit` and reach staff through the server
+  only. Never put photos from hospital websites into it.
+- **Training:** the lessons (`src/lib/training.ts`) are built from the steps, the proof rules, the
+  fixed texts and the Approve rules in use. When a rule here changes, change `APPROVE_RULES` too.
+  A practice case shows only country, type of condition, hospital and step of a past case; the
+  person is made up. Staff see only their own scores.
+- **Negotiation pack and clinic partners:** admin only. The list of clinics has numbers of
+  patients, never anything about a patient. Each message to a clinic waits for the admin's
+  approval, one at a time, never in bulk, without prices, promises of results or patient names.
 - **Language:** Arabic for patients in Gulf dialect, with the English meaning shown to staff.
 - **After each task:** run all tests, deploy, and report in plain words: what changed, URLs to
   check, any migration file name, and how to test with a made-up patient.

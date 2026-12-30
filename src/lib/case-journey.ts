@@ -101,7 +101,7 @@ const STEPS: Partial<Record<WorkflowStage, JourneyStep>> = {
     uploads: ["hospital_opinion"],
   },
   quotation_sent: {
-    todo: "The quotation is with the patient.",
+    todo: "The quotation is with the patient. Answer the questions about it.",
     parts: ["quotation", "reply"],
     uploads: [],
   },

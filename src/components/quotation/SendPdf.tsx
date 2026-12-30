@@ -3,6 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Download, FileText, MessageCircle, Share2 } from "lucide-react";
 import { toast } from "sonner";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { Button } from "@/components/ui/button";
 import type { QuotationDraft } from "@/lib/quotation-draft";
 import { isExpired, pdfMessage, sendLink } from "@/lib/quotation-link";
@@ -118,6 +119,7 @@ export function SendPdf({
               ? "The PDF is ready. Press Share, choose WhatsApp and the patient, then send."
               : "The PDF is downloaded. Open the chat, attach the file, then send."}
           </p>
+          {canShare(file) ? null : <BrandNotes text={pdfMessage(saved)} />}
           <div className="flex flex-wrap gap-2">
             {canShare(file) ? (
               <Button type="button" size="sm" onClick={() => void share(file)}>

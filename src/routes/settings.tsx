@@ -12,6 +12,7 @@ import {
   Landmark,
   Megaphone,
   MessageCircleQuestion,
+  Palette,
   Phone,
   UserPlus,
   Users,
@@ -70,6 +71,12 @@ const SETTINGS_PAGES = [
     icon: Bot,
     title: "Agents and answers (FAQ)",
     about: "Switch the agents on or off, set the follow-up days, and check the answers they use.",
+  },
+  {
+    to: "/settings/brand",
+    icon: Palette,
+    title: "Brand",
+    about: "The name, the tagline and the words that drafts are checked against.",
   },
   {
     to: "/settings/calls",

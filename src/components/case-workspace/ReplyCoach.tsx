@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { OfferCallButton } from "@/components/calls/CallCard";
 import { useCanManageLeads, useLeadMutation } from "@/components/leads/lead-action-hooks";
 import { Button } from "@/components/ui/button";
@@ -315,6 +316,7 @@ export function ReplyCoach({
             <p lang="en" className="whitespace-pre-line text-[13px] text-muted-foreground">
               {reply.en}
             </p>
+            <BrandNotes text={reply.ar} />
             <Button className="h-11 w-full sm:h-9" onClick={() => void use(reply)}>
               {canReplyHere ? <PenLine /> : <Copy />}
               {canReplyHere ? "Use this" : "Copy for WhatsApp"}

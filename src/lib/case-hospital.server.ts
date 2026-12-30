@@ -24,9 +24,26 @@ async function rows(query: PromiseLike<{ data: unknown; error: unknown }>): Prom
 }
 
 /**
- * The one that staff chose; else the one that gave the patient a number; else the only one
- * that answered us. Null when that is not clear, never a guess.
+ * The one that staff chose; else the one that gave the patient a number (the newest first);
+ * else the only one that answered us. Null when that is not clear, never a guess.
  */
+export function treatingHospital(
+  chosenId: string | null,
+  ids: readonly Row[],
+  requests: readonly Row[],
+): string | null {
+  const from = (list: readonly Row[]) => [
+    ...new Set(list.map((r) => text(r.hospital_id)).filter((id): id is string => id !== null)),
+  ];
+  const replied = from(requests.filter((r) => r.status === "replied"));
+  const known = from([...ids, ...requests]);
+  return (
+    chosenId ??
+    text(ids[0]?.hospital_id) ??
+    (replied.length === 1 ? replied[0] : known.length === 1 ? known[0] : null)
+  );
+}
+
 export async function findCaseHospital(
   admin: SupabaseClient,
   caseId: string,
@@ -71,12 +88,6 @@ export async function findCaseHospital(
         : null,
     };
   });
-  const replied = [
-    ...new Set(requests.filter((r) => r.status === "replied").map((r) => text(r.hospital_id))),
-  ];
-  const id =
-    chosenId ??
-    text(ids[0]?.hospital_id) ??
-    (replied.length === 1 ? replied[0] : choices.length === 1 ? choices[0].id : null);
+  const id = treatingHospital(chosenId, ids, requests);
   return { hospital: choices.find((h) => h.id === id) ?? null, choices };
 }

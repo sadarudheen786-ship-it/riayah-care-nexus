@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { PatientAvatar } from "@/components/common/PatientAvatar";
 import { useCanManageLeads, useLeadMutation } from "@/components/leads/lead-action-hooks";
 import { Button } from "@/components/ui/button";
@@ -181,6 +182,7 @@ function MessageItem({ item }: { item: AgentItem }) {
         </summary>
         <p className="whitespace-pre-line px-1 text-muted-foreground">{item.textEn}</p>
       </details>
+      <BrandNotes text={text} />
       {item.replyUntil ? (
         <p className="mt-3 text-[13px] text-muted-foreground">
           Free to send from here until {untilText(item.replyUntil)}.

@@ -117,9 +117,10 @@ const FREE_SERVICE =
   /\bfree (?:of charge )?(?:second |medical |hospital )*(?:opinion|review|cost estimate|estimate)s?\b|(?:رأي|راي|الرأي|الراي)(?: (?:ال)?(?:طبي|ثاني|ثانٍ|أولي))* (?:ال)?مجان\S*|تقدير (?:ال|لل)?(?:تكلفة|تكاليف) مجان\S*/gi;
 const PATIENT_STORY =
   /\b(testimonials?|success stor(?:y|ies)|before[- ]and[- ]after|(?:real|actual|former|our) patients?(?:'s?|’s?)? (?:story|stories|face|faces|photo|photos|name|names|report|reports|video|videos)|patients?(?:'s?|’s?) (?:story|stories|face|faces|photo|photos|name|names|reports?|videos?)|one of our patients|a patient (?:from|named|called|told|said))\b|قصة (?:نجاح|مريض|المريض)|قصص (?:نجاح|مرضى|المرضى|مرضانا)|تجربة (?:مريض|المريض|مريضنا)|شهادة (?:مريض|المريض)|(?:صورة|صور|وجه|اسم|تقرير) (?:ال)?(?:مريض|مرضى|مرضانا)|أحد مرضانا|واحد من مرضانا|قبل وبعد العملية/i;
-const BEST =
+/** Says that something is the best. */
+export const BEST =
   /\b(the best|number one|no\. ?1|world[- ]class|unmatched|leading in the world)\b|رقم واحد|رقم 1|الأفضل|الافضل|(?:أفضل|افضل|أحسن|احسن) (?:مستشفى|مستشفيات|دكتور|طبيب|أطباء|علاج|دكاترة)|الأول في|على مستوى العالم/i;
-const HEALS = /\b(cures?|cured|heals?|healed|miracle)\b|شفاء|يشفي|تتعافى|يعالجك|معجزة/i;
+export const HEALS = /\b(cures?|cured|heals?|healed|miracle)\b|شفاء|يشفي|تتعافى|يعالجك|معجزة/i;
 /** Anything else that is called free. "Feel free to write" is fine. */
 const OTHER_FREE = /(?<!\bfeel )(?<!-)\bfree\b/i;
 const EXACT_TIME =

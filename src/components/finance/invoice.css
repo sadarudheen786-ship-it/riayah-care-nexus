@@ -125,3 +125,56 @@
     box-shadow: none;
   }
 }
+
+/* The negotiation pack of a hospital (NegotiationDocument.tsx). */
+.pack-table tbody th {
+  width: 78mm;
+  font-weight: 400;
+}
+
+.inv-table.pack-table td:last-child {
+  width: auto;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--qd-deep);
+  font-weight: 600;
+}
+
+.inv-table.pack-table thead th {
+  width: auto;
+  text-align: left;
+}
+
+.pack-points {
+  margin-top: 1mm;
+  padding-left: 5mm;
+  list-style: decimal;
+}
+
+.pack-points li + li {
+  margin-top: 1.5mm;
+}
+
+/* On a phone the pack is read as a page, not as a sheet of paper. */
+@media screen and (max-width: 860px) {
+  .pack .qd-pages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pack .qd-page {
+    width: 100%;
+    min-height: 0;
+    padding: 6mm 5mm;
+    font-size: 11pt;
+  }
+
+  .pack .qd-page::before,
+  .pack .qd-page::after {
+    display: none;
+  }
+
+  .pack .pack-table tbody th {
+    width: 50%;
+  }
+}

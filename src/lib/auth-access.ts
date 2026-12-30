@@ -5,6 +5,8 @@
 export const PRINT_PATH = "/quotation-print";
 /** The same for one invoice (invoice-print.tsx). */
 export const INVOICE_PRINT_PATH = "/invoice-print";
+/** The same for the negotiation pack of one hospital (negotiation-print.tsx). */
+export const NEGOTIATION_PRINT_PATH = "/negotiation-print";
 
 /** "/opinion" is the public page for a free second opinion (routes/opinion.ts). */
 const PUBLIC_AUTH_PATHS = new Set([
@@ -13,6 +15,7 @@ const PUBLIC_AUTH_PATHS = new Set([
   "/opinion",
   PRINT_PATH,
   INVOICE_PRINT_PATH,
+  NEGOTIATION_PRINT_PATH,
 ]);
 
 export function requiresPageAuthentication(pathname: string): boolean {
@@ -78,6 +81,8 @@ const ADMIN_ONLY_PATHS = [
   "/settings/embassies",
   "/settings/assistant",
   "/settings/health",
+  "/settings/brand",
+  "/clinic-partners",
   "/weekly-review",
 ];
 

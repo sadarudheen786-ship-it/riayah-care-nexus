@@ -166,6 +166,11 @@ function numbersIn(text: string): number[] {
   );
 }
 
+/** For the brand check, which also looks at texts that may name a price. */
+export const promisesResult = (raw: string) =>
+  PROMISES.test(normalizeText(raw).replace(HONEST_NO, " "));
+export const putsPressure = (raw: string) => PRESSURES.test(normalizeText(raw));
+
 /** Every number the sent quotation shows; the coach may repeat these and no other price. */
 export function quotationNumbers(texts: readonly string[]): Set<number> {
   return new Set(texts.flatMap((text) => numbersIn(normalizeText(text))));

@@ -2,8 +2,8 @@
  * The rules of migrations 0022 (ads, insights, calls), 0023 (first reply, doctor calls,
  * trust packs), 0024 (consent, quotation checks, ratings, services), 0025 (the public form,
  * the content calendar), 0026 (reviews, complaints), 0027 (arrival, night alerts, discharge,
- * handover), 0028 (staying in touch), 0029 (money, serious complications) and 0030 (weekly
- * review, assistant, system health) in the database, tested on a small local database with every real migration applied. Made-up data only.
+ * handover), 0028 (staying in touch), 0029 (money, serious complications), 0030 (weekly
+ * review, assistant, system health) and 0031 (brand kit, training, clinics) in the database, tested on a small local database with every real migration applied. Made-up data only.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -68,7 +68,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 to 0030", () => {
+describe("migrations 0022 to 0031", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -1307,5 +1307,98 @@ describe("migrations 0022 to 0030", () => {
     for (const row of found)
       assert.ok((row.key_columns as string[]).length, String(row.table_name));
     await assert.rejects(as("admin", "SELECT * FROM backup_tables()"), /permission denied/);
+  });
+
+  it("keeps the brand settings, and the files of the kit in a private bucket", async () => {
+    for (const key of ["brand", "brand_kit"]) {
+      await as("server", "INSERT INTO app_settings (key, value) VALUES ($1, '{}')", [key]);
+    }
+    const [bucket] = (
+      await db.query<Row>("SELECT public FROM storage.buckets WHERE id = 'brand-kit'")
+    ).rows;
+    assert.equal(bucket.public, false);
+    const file = (kind: string, path: string) =>
+      as(
+        "server",
+        "INSERT INTO brand_files (kind, name, path, mime_type, bytes) VALUES ($1, 'Logo', $2, 'image/png', 9)",
+        [kind, path],
+      );
+    await file("logo", "logo/1.png");
+    await assert.rejects(file("hospital_photo", "x/2.png"), /check constraint/);
+    for (const [who, count] of [
+      ["admin", 1],
+      ["staff", 1],
+      ["viewer", 0],
+    ] as const) {
+      assert.equal((await as(who, "SELECT * FROM brand_files")).length, count, who);
+    }
+    await assert.rejects(as("admin", "DELETE FROM brand_files"), /permission denied/);
+  });
+
+  it("shows staff their own training scores and admins everyone's", async () => {
+    await as(
+      "server",
+      `INSERT INTO users (auth_user_id, full_name, email)
+       VALUES ($1, 'Test Admin', 'a@example.com'), ($2, 'Test Staff', 's@example.com')
+       ON CONFLICT DO NOTHING`,
+      [ADMIN, STAFF],
+    );
+    const [mine] = await as("server", "SELECT id FROM users WHERE auth_user_id = $1", [STAFF]);
+    const [admins] = await as("server", "SELECT id FROM users WHERE auth_user_id = $1", [ADMIN]);
+    const score = (staff: unknown, seed: string, points = 4) =>
+      as(
+        "server",
+        `INSERT INTO training_scores (staff_id, lesson, fingerprint, seed, score)
+         VALUES ($1, 'arrival', '0123456789abcdef', $2, $3)`,
+        [staff, seed, points],
+      );
+    await score(mine.id, "one");
+    await score(admins.id, "one");
+    await assert.rejects(score(mine.id, "one", 5), /unique/);
+    await assert.rejects(score(mine.id, "two", 6), /check constraint/);
+    const seen = await as("staff", "SELECT staff_id FROM training_scores");
+    assert.deepEqual(seen, [{ staff_id: mine.id }]);
+    assert.equal((await as("admin", "SELECT * FROM training_scores")).length, 2);
+    assert.equal((await as("viewer", "SELECT * FROM training_scores")).length, 0);
+  });
+
+  it("gives the proof rules in use to the server only", async () => {
+    const [row] = await as("server", "SELECT proof_rules() AS rules");
+    const { readProofRules } = await import("./training");
+    assert.equal(readProofRules(row.rules as string).size, 16);
+    await assert.rejects(as("staff", "SELECT proof_rules()"), /permission denied/);
+  });
+
+  it("shows clinics and market numbers to admins only, and sends one message at a time", async () => {
+    const [clinic] = await as(
+      "server",
+      "INSERT INTO clinic_partners (key, name) VALUES ('clinic:example', 'Example') RETURNING id, status",
+    );
+    assert.equal(clinic.status, "new");
+    const message = () =>
+      as(
+        "server",
+        `INSERT INTO clinic_messages (clinic_id, channel, body, approved_by)
+         VALUES ($1, 'email', 'Hello', (SELECT id FROM users WHERE auth_user_id = $2)) RETURNING id`,
+        [clinic.id, ADMIN],
+      );
+    const [first] = await message();
+    await assert.rejects(message(), /clinic_messages_one_at_a_time/);
+    await as("server", "UPDATE clinic_messages SET status = 'sent' WHERE id = $1", [first.id]);
+    await message();
+    const [hospital] = await as(
+      "server",
+      "INSERT INTO hospitals (name) VALUES ('Test Hospital 31') RETURNING id",
+    );
+    await as(
+      "server",
+      "INSERT INTO hospital_market (hospital_id, patients_per_year) VALUES ($1, 50)",
+      [hospital.id],
+    );
+    for (const table of ["clinic_partners", "clinic_messages", "hospital_market"]) {
+      assert.ok((await as("admin", `SELECT * FROM ${table}`)).length, table);
+      assert.equal((await as("staff", `SELECT * FROM ${table}`)).length, 0, table);
+      await assert.rejects(as("admin", `DELETE FROM ${table}`), /permission denied/, table);
+    }
   });
 });

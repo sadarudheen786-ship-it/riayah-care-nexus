@@ -30,6 +30,7 @@ import { indiaDate } from "@/lib/india-week";
 import { AmountField, CurrencyField, SelectField, TextField } from "./fields";
 import { CommissionItem } from "./CommissionItem";
 import { InvoiceItem } from "./InvoiceItem";
+import { fileBase64 } from "@/lib/picture";
 
 const BUTTON = "h-11 sm:h-9";
 const FORM = "grid gap-3 rounded-xl bg-muted/60 p-3 sm:grid-cols-2";
@@ -277,14 +278,6 @@ function ExpenseSection({ caseId, money }: { caseId: string; money: CaseMoney })
   );
 }
 
-const toBase64 = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(new Error("The file could not be read."));
-    reader.readAsDataURL(file);
-  });
-
 function ExpenseForm({ caseId, onDone }: { caseId: string; onDone: () => void }) {
   const save = useServerFn(saveExpense);
   const file = useRef<HTMLInputElement>(null);
@@ -304,7 +297,7 @@ function ExpenseForm({ caseId, onDone }: { caseId: string; onDone: () => void })
         currency,
         on,
         note,
-        receipt: receipt ? await toBase64(receipt) : null,
+        receipt: receipt ? await fileBase64(receipt) : null,
       },
     });
   }, onDone);

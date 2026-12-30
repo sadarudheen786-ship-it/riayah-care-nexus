@@ -15,6 +15,7 @@ import {
   Sparkles,
   Star,
 } from "lucide-react";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { CopyButton } from "@/components/common/CopyButton";
 import { PageHeader } from "@/components/common/PageHeader";
 import { PageState } from "@/components/common/PageState";
@@ -297,6 +298,17 @@ function Post({ post, week }: { post: ContentPost; week: ContentWeek }) {
               <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               It cannot be approved, because {post.problem}. Please edit it.
             </p>
+          ) : null}
+          {post.status === "draft" ? (
+            <BrandNotes
+              text={[
+                post.captionAr,
+                post.captionEn,
+                ...post.scenes.flatMap((s) => [s.ar, s.en]),
+                post.sticker?.ar ?? "",
+                post.sticker?.en ?? "",
+              ].join("\n")}
+            />
           ) : null}
           <footer className="flex flex-wrap gap-2">
             {contentActions(post.status, week.isAdmin).map((action) => {

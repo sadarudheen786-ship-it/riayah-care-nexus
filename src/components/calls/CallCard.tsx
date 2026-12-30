@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useCanManageLeads, useLeadMutation } from "@/components/leads/lead-action-hooks";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -189,6 +190,7 @@ function OfferView({
             </summary>
             <p className="whitespace-pre-line text-muted-foreground">{offer.textEn}</p>
           </details>
+          <BrandNotes text={text} />
           {contact.replyUntil ? null : (
             <p className="text-[13px] text-muted-foreground">
               The patient last wrote more than 24 hours ago, so WhatsApp does not let RiayahOS send

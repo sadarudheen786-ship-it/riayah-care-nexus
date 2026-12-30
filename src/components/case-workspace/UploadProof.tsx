@@ -20,17 +20,9 @@ import {
   type CaseDocumentType,
 } from "@/lib/case-journey";
 import { fileAttachmentAs, uploadCaseDocument } from "@/lib/case-journey.functions";
+import { fileBase64 } from "@/lib/picture";
 
 const ACCEPT = "application/pdf,image/jpeg,image/png,image/webp";
-
-function toBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(new Error("The file could not be read."));
-    reader.readAsDataURL(file);
-  });
-}
 
 function ArrivalDate({ value, onChange }: { value: string; onChange: (date: string) => void }) {
   const id = useId();
@@ -63,7 +55,7 @@ export function UploadButton({ caseId, type }: { caseId: string; type: CaseDocum
         type,
         fileName: file.name.slice(0, 200),
         date: isTicket ? date : null,
-        base64: await toBase64(file),
+        base64: await fileBase64(file),
       },
     }),
   );

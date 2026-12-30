@@ -162,6 +162,10 @@ describe("the second opinion page: words and access", () => {
     assert.equal(requiresPageAuthentication("/opinion"), false);
     assert.equal(requiresPageAuthentication("/content"), true);
     assert.equal(isAdminOnlyPath("/funnel-ads"), true);
+    assert.equal(isAdminOnlyPath("/settings/brand"), true);
+    assert.equal(isAdminOnlyPath("/clinic-partners"), true);
+    assert.equal(isAdminOnlyPath("/brand-kit"), false);
+    assert.equal(isAdminOnlyPath("/training"), false);
     assert.equal(isAdminOnlyPath("/content"), false);
   });
 });

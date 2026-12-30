@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Copy, ExternalLink, Link2, Link2Off, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { QuotationDraft } from "@/lib/quotation-draft";
@@ -129,6 +130,7 @@ export function PatientLink({
       {works && checkReason ? (
         <p className="text-sm font-medium text-warning">Do not send it yet. {checkReason}</p>
       ) : null}
+      {works && !checkReason ? <BrandNotes text={linkMessage(saved, url)} /> : null}
       <Input
         readOnly
         dir="ltr"

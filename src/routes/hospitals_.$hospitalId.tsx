@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Handshake, Pencil } from "lucide-react";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { HospitalProfileView } from "@/components/hospitals/HospitalProfileView";
@@ -48,11 +48,18 @@ function HospitalProfilePage() {
               </Link>
             </Button>
             {me.data?.isAdmin ? (
-              <Button asChild variant="outline" size="sm">
-                <Link to="/settings/hospitals/$hospitalId" params={{ hospitalId }}>
-                  <Pencil className="mr-1 h-4 w-4" /> Edit
-                </Link>
-              </Button>
+              <>
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/hospitals/$hospitalId/negotiation" params={{ hospitalId }}>
+                    <Handshake className="mr-1 h-4 w-4" /> Negotiation pack
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/settings/hospitals/$hospitalId" params={{ hospitalId }}>
+                    <Pencil className="mr-1 h-4 w-4" /> Edit
+                  </Link>
+                </Button>
+              </>
             ) : null}
           </>
         }

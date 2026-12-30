@@ -9,6 +9,7 @@ import {
   Send,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BrandNotes } from "@/components/common/BrandNotes";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -105,6 +106,7 @@ export function MessageDraft({
           <p className="whitespace-pre-line break-words text-muted-foreground">{english}</p>
         </details>
       ) : null}
+      <BrandNotes text={text} />
       {usesTemplate ? (
         <p className="text-[13px] text-muted-foreground">
           {text === first

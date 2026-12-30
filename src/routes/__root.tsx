@@ -21,6 +21,7 @@ import {
   isPatientPage,
   pageAfterSignIn,
   INVOICE_PRINT_PATH,
+  NEGOTIATION_PRINT_PATH,
   PRINT_PATH,
   requiresPageAuthentication,
 } from "@/lib/auth-access";
@@ -176,6 +177,7 @@ function RootComponent() {
       "/quotations/preview/mobile",
       PRINT_PATH,
       INVOICE_PRINT_PATH,
+      NEGOTIATION_PRINT_PATH,
     ].includes(pathname);
 
   return (
