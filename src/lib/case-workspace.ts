@@ -196,7 +196,7 @@ export type InboundEmailLike = {
 export type MatchedReply = { id: string; occurredAt: string; text: string };
 
 const REPLY_HEADER = /^Reply (?:from [^\n]*|received[^\n]*)\n+/;
-const ATTACHMENTS_LINE = /\n*(Attachments \(in your RiayahCare inbox\):[^\n]*)\s*$/;
+const ATTACHMENTS_LINE = /\n*(Attachments \(in your Riayah[Cc]are inbox\):[^\n]*)\s*$/;
 
 /**
  * A stored hospital reply, ready to show: without the quoted "On … wrote:" tail

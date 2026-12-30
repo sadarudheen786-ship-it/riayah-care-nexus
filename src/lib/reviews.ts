@@ -61,23 +61,23 @@ export function reviewText(kind: ReviewKind, settings: ReviewSettings): TwoLangu
   };
   if (kind === "reminder") {
     return {
-      ar: `السلام عليكم، نتمنى إنكم بخير وعافية.\nتذكير بسيط منا: إذا عندكم دقيقة، يهمنا رأيكم الصريح في تجربتكم مع رعاية:\n${links.ar}\n\nوإذا ما يناسبكم، ما فيه أي مشكلة. شكراً لكم.\nفريق RiayahCare`,
-      en: `Peace be upon you, we hope you are well.\nA small reminder from us: if you have a minute, your honest opinion of your experience with RiayahCare matters to us:\n${links.en}\n\nIf it does not suit you, that is no problem at all. Thank you.\nThe RiayahCare team`,
+      ar: `السلام عليكم، نتمنى إنكم بخير وعافية.\nتذكير بسيط منا: إذا عندكم دقيقة، يهمنا رأيكم الصريح في تجربتكم مع رعاية:\n${links.ar}\n\nوإذا ما يناسبكم، ما فيه أي مشكلة. شكراً لكم.\nفريق رعاية`,
+      en: `Peace be upon you, we hope you are well.\nA small reminder from us: if you have a minute, your honest opinion of your experience with Riayahcare matters to us:\n${links.en}\n\nIf it does not suit you, that is no problem at all. Thank you.\nThe Riayahcare team`,
     };
   }
   const opening = {
     request: {
       ar: "السلام عليكم، الحمد لله على سلامتكم، وشكراً لكم على ثقتكم في رعاية.",
-      en: "Peace be upon you. We are glad that you are safely back home. Thank you for your trust in RiayahCare.",
+      en: "Peace be upon you. We are glad that you are safely back home. Thank you for your trust in Riayahcare.",
     },
     companion: {
       ar: "السلام عليكم، الحمد لله على سلامتكم. شكراً لكم على صبركم ووقفتكم طول الرحلة، وعلى ثقتكم في رعاية.",
-      en: "Peace be upon you. We are glad that you are safely back home. Thank you for your patience and support during the whole journey, and for your trust in RiayahCare.",
+      en: "Peace be upon you. We are glad that you are safely back home. Thank you for your patience and support during the whole journey, and for your trust in Riayahcare.",
     },
   }[kind];
   return {
-    ar: `${opening.ar}\n\nيهمنا رأيكم الصريح، وهو يساعد عوائل ثانية تدور على علاج. بضغطة وحدة تكتبونه هني:\n${links.ar}\n\nمثال، والكلام كلامكم: «ساعدونا في ترتيب المواعيد والسفر، وكان الرد سريع.»\n\nوإذا فيه شي ما عجبكم، خبرونا ونحن معكم.\nفريق RiayahCare`,
-    en: `${opening.en}\n\nYour honest opinion matters to us, and it helps other families who look for treatment. One tap to write it here:\n${links.en}\n\nAn example, but use your own words: “They helped us to arrange the appointments and the travel, and they answered quickly.”\n\nIf something was not right, tell us: we are with you.\nThe RiayahCare team`,
+    ar: `${opening.ar}\n\nيهمنا رأيكم الصريح، وهو يساعد عوائل ثانية تدور على علاج. بضغطة وحدة تكتبونه هني:\n${links.ar}\n\nمثال، والكلام كلامكم: «ساعدونا في ترتيب المواعيد والسفر، وكان الرد سريع.»\n\nوإذا فيه شي ما عجبكم، خبرونا ونحن معكم.\nفريق رعاية`,
+    en: `${opening.en}\n\nYour honest opinion matters to us, and it helps other families who look for treatment. One tap to write it here:\n${links.en}\n\nAn example, but use your own words: “They helped us to arrange the appointments and the travel, and they answered quickly.”\n\nIf something was not right, tell us: we are with you.\nThe Riayahcare team`,
   };
 }
 

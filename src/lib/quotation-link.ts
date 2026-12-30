@@ -38,7 +38,7 @@ export function linkMessage(
 ): string {
   const messages: Record<QuotationLanguage, string> = {
     ar: `مرحبًا ${patient.name.ar}، عرض السعر الخاص بك من «رعاية» جاهز:`,
-    en: `Hello ${patient.name.en}, your quotation from RiayahCare is ready:`,
+    en: `Hello ${patient.name.en}, your quotation from Riayahcare is ready:`,
   };
   return `${messages[primaryLanguage]}\n${url}`;
 }
@@ -50,7 +50,7 @@ export function pdfMessage({
 }: Pick<QuotationDraft, "patient" | "primaryLanguage">): string {
   return primaryLanguage === "ar"
     ? `مرحبًا ${patient.name.ar}، مرفق عرض السعر الخاص بك من «رعاية».`
-    : `Hello ${patient.name.en}, here is your quotation from RiayahCare.`;
+    : `Hello ${patient.name.en}, here is your quotation from Riayahcare.`;
 }
 
 /** Opens the patient's chat; without a full number WhatsApp asks whom to send it to. */

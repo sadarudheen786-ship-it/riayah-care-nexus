@@ -40,7 +40,7 @@ export function appUrl(): string {
   return (env("APP_URL") ?? DEFAULT_APP_URL).replace(/\/+$/, "");
 }
 
-const BRIEF_SYSTEM = `You write the opening of the morning brief for the team at RiayahCare, a
+const BRIEF_SYSTEM = `You write the opening of the morning brief for the team at Riayahcare, a
 medical-tourism coordinator that brings GCC patients to partner hospitals in Kerala, India. You get
 today's "Needs action now" list (already sorted, most urgent first), yesterday's numbers and the
 pipeline. The list itself is printed under your text exactly as given, so do not repeat or reorder it.

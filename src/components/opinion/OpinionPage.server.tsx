@@ -72,7 +72,7 @@ export function OpinionPage({ url, language, hospitals, form }: PageProps) {
             src="/brand/riayahcare-logo-horizontal.svg"
             width={1000}
             height={250}
-            alt="RiayahCare رعاية"
+            alt="Riayahcare رعاية"
           />
           <a href={otherUrl} lang={language === "ar" ? "en" : "ar"} className="switch">
             {say(PAGE.otherLanguage)}

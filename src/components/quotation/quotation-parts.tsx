@@ -508,7 +508,7 @@ export function HospitalPhoto({ hospital }: { hospital: QuotationHospital }) {
   );
 }
 
-/* ---------- RiayahCare services ---------- */
+/* ---------- Riayahcare services ---------- */
 
 export function Services() {
   return (
@@ -616,7 +616,7 @@ export function AboutUs() {
 
 const SOCIAL_PAGES = ["instagram", "facebook", "googleBusiness"] as const;
 
-/** Ways to reach RiayahCare and its pages. One without a number or address is left out. */
+/** Ways to reach Riayahcare and its pages. One without a number or address is left out. */
 export function Contact({ quotation: { contact } }: { quotation: Quotation }) {
   const ways = [
     {

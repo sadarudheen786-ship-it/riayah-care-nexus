@@ -10,7 +10,7 @@ export const PATIENT_EMAIL_PROVIDER = "resend_patient";
 /** A PostgREST filter: WhatsApp messages, voice notes, and our emails to the patient. */
 export const WITH_PATIENT = `channel.in.(whatsapp,voice_note),provider.eq.${PATIENT_EMAIL_PROVIDER}`;
 
-export const PATIENT_EMAIL_SUBJECT = "رسالة من رعاية | A message from RiayahCare";
+export const PATIENT_EMAIL_SUBJECT = "رسالة من رعاية | A message from Riayahcare";
 
 /** The patient's address when it can be written to, else null. */
 export function patientEmail(value: unknown): string | null {

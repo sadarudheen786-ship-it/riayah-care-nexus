@@ -77,6 +77,9 @@ export function readKit(value: unknown): Kit {
   return read.success ? read.data : { colours: [], fonts: [] };
 }
 
+/** The name as the logo has it: the only right way to write it. */
+export const PACK_NAMES = { nameEn: "Riayahcare", nameAr: "رعاية" } as const;
+
 /** The colours and fonts of the logo, the website and the quotation. */
 export const PACK_KIT: Kit = {
   colours: [

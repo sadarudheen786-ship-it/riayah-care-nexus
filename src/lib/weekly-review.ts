@@ -350,7 +350,7 @@ export function renderWeeklyReview(
   const values = (r: ReviewRow) =>
     [r.now, r.before, r.average].map((value) => formatValue(r.kind, value));
   const text = [
-    `RiayahCare weekly review, ${period}`,
+    `Riayahcare weekly review, ${period}`,
     "Last week / week before / average of the 4 weeks before",
     ...review.groups.flatMap((g) => [
       "",
@@ -396,5 +396,5 @@ ${g.rows
 <p style="${small}">${SUGGESTIONS_ONLY}</p>
 <p style="margin:24px 0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:#0e5f56;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-size:15px;">Open the review</a></p>
 </div></body></html>`;
-  return { subject: `RiayahCare weekly review, ${period}`, text, html };
+  return { subject: `Riayahcare weekly review, ${period}`, text, html };
 }

@@ -409,7 +409,7 @@ export function renderWeeklyFunnel(input: WeeklyInput): {
   const costs = [costLine("Last week", thisWeek.costs), costLine("Last 30 days", month.costs)];
   const lost = month.lost.slice(0, 5).map((l) => `${l.label}: ${l.count}`);
   const text = [
-    `RiayahCare funnel, ${period}`,
+    `Riayahcare funnel, ${period}`,
     "",
     "Leads that came in, and how far they are by now (last week / week before / last 30 days):",
     ...steps.map(
@@ -454,7 +454,7 @@ ${steps
 <p style="margin:24px 0;"><a href="${escapeHtml(link)}" style="display:inline-block;background:#0e5f56;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:10px;font-size:15px;">Open the funnel</a></p>
 </div></body></html>`;
   return {
-    subject: `RiayahCare funnel, ${period}: ${thisWeek.counts[0]} ${thisWeek.counts[0] === 1 ? "lead" : "leads"}`,
+    subject: `Riayahcare funnel, ${period}: ${thisWeek.counts[0]} ${thisWeek.counts[0] === 1 ? "lead" : "leads"}`,
     text,
     html,
   };

@@ -83,7 +83,7 @@ function LoginPage() {
           </div>
           <div>
             <div className="font-display text-lg font-semibold text-foreground">RiayahOS</div>
-            <div className="text-xs text-muted-foreground">Riayah Care · Staff access</div>
+            <div className="text-xs text-muted-foreground">Riayahcare · Staff access</div>
           </div>
         </div>
 
@@ -94,7 +94,7 @@ function LoginPage() {
             </div>
             <h1 className="font-display text-2xl font-semibold text-foreground">Sign in</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Use your invited Riayah Care account to continue.
+              Use your invited Riayahcare account to continue.
             </p>
           </div>
 

@@ -1,5 +1,5 @@
 /**
- * Builds the email RiayahCare sends to a hospital's international desk to ask
+ * Builds the email Riayahcare sends to a hospital's international desk to ask
  * for a medical opinion. Pure and client-safe so it can be tested.
  *
  * Internal-only material never goes in: no readiness score, no temperature,
@@ -190,7 +190,7 @@ export function buildHospitalOpinionEmail(input: HospitalEmailInput): BuiltEmail
     "",
     "Thank you,",
     input.senderName,
-    "RiayahCare",
+    "Riayahcare",
     "www.riayahcare.com",
   ].join("\n");
 
@@ -211,7 +211,7 @@ ${note ? `<p style="font-size:15px;margin:16px 0 4px;"><strong>Note from our coo
 <p style="font-size:14px;margin:16px 0;color:#374151;">${escapeHtml(attachments)}</p>
 <p style="font-size:15px;margin:16px 0 4px;">Please reply to this email (keeping the Lead ID in the subject) with:</p>
 <ul style="font-size:14px;margin:0;padding-left:20px;">${ask.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>
-<p style="font-size:15px;margin-top:24px;">Thank you,<br>${escapeHtml(input.senderName)}<br>RiayahCare<br><a href="https://www.riayahcare.com" style="color:#0f766e;">www.riayahcare.com</a></p>
+<p style="font-size:15px;margin-top:24px;">Thank you,<br>${escapeHtml(input.senderName)}<br>Riayahcare<br><a href="https://www.riayahcare.com" style="color:#0f766e;">www.riayahcare.com</a></p>
 </div></body></html>`;
 
   return { subject, html, text };
@@ -235,13 +235,13 @@ export function buildHospitalReminderEmail(params: {
     "",
     "Thank you,",
     params.senderName,
-    "RiayahCare",
+    "Riayahcare",
   ].join("\n");
   const html = `<!DOCTYPE html><html><body style="font-family:Arial,Helvetica,sans-serif;color:#111827;font-size:15px;">
 <p>Dear ${escapeHtml(params.hospitalName)} International Patient Desk,</p>
 <p>This is a gentle reminder about our medical opinion request for patient <strong>${escapeHtml(params.leadId)}</strong>, sent earlier.</p>
 <p>The patient is waiting for the treatment plan and estimate. We would be grateful for your reply when possible.</p>
-<p>Thank you,<br>${escapeHtml(params.senderName)}<br>RiayahCare</p>
+<p>Thank you,<br>${escapeHtml(params.senderName)}<br>Riayahcare</p>
 </body></html>`;
   return { subject, html, text };
 }

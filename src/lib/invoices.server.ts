@@ -70,7 +70,7 @@ export async function loadInvoiceDocument(
 }
 
 export const invoiceFileName = (number: string) =>
-  `RiayahCare-Invoice-${number.replace(/[^A-Za-z0-9-]/g, "-")}.pdf`;
+  `Riayahcare-Invoice-${number.replace(/[^A-Za-z0-9-]/g, "-")}.pdf`;
 
 export async function invoicePdf(id: string): Promise<Buffer> {
   const { printToPdf } = await import("./pdf.server");

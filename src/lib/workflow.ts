@@ -117,7 +117,7 @@ export const WORKFLOW_STAGES: WorkflowStage[] = [
     requiredTasks: [
       "Log first call / message",
       "Confirm preferred language & channel",
-      "Explain Riayah Care process",
+      "Explain Riayahcare process",
     ],
     nextBestAction: "Request medical reports and identity documents.",
   },

@@ -201,7 +201,7 @@ describe("Follow-up agent: what", () => {
         });
         assert.match(message.ar, /^السلام عليكم مريض تجريبي،/);
         assert.match(message.ar, /نرتب لكم الاستقبال/);
-        assert.match(message.ar, /RiayahCare$/);
+        assert.match(message.ar, /فريق رعاية$/);
         assert.match(message.en, /Yes, we arrange it/);
         assert.ok(message.ar.length < 500);
         assert.equal(textProblem(`${message.ar}\n${message.en}`), null);

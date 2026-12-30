@@ -2,7 +2,7 @@
  * The data a patient quotation is made from, and how its prices, stays and
  * dates are written in English and Arabic. Pure code: no database, no browser.
  *
- * RiayahCare's own fees never belong here. The quotation shows only what the
+ * Riayahcare's own fees never belong here. The quotation shows only what the
  * hospital charges.
  */
 

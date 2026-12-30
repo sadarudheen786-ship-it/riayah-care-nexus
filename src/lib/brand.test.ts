@@ -15,7 +15,7 @@ import {
 
 const brand: Brand = {
   ...EMPTY_BRAND,
-  nameEn: "RiayahCare",
+  nameEn: "Riayahcare",
   nameAr: "رعاية كير",
   taglineEn: "With you at every step",
   taglineAr: "معكم في كل خطوة",
@@ -32,15 +32,15 @@ describe("brand voice guard", () => {
     assert.deepEqual(readBrand(brand), brand);
   });
   it("finds the name in a wrong spelling, and leaves the right one alone", () => {
-    for (const wrong of ["Riayah Care", "Riyahcare", "riayahcare", "RiyahCare", "Riayahcare"]) {
-      assert.equal(misspelledName(`Hello from ${wrong}, we are here`, "RiayahCare"), wrong);
+    for (const wrong of ["RiayahCare", "Riyahcare", "riayahcare", "RiyahCare", "Riayah Care"]) {
+      assert.equal(misspelledName(`Hello from ${wrong}, we are here`, "Riayahcare"), wrong);
     }
     for (const fine of [
-      "The RiayahCare team is here",
+      "The Riayahcare team is here",
       "Hello, care for you",
       "See www.riayahcare.com or info@riayahcare.com #riayahcare",
     ]) {
-      assert.equal(misspelledName(fine, "RiayahCare"), null, fine);
+      assert.equal(misspelledName(fine, "Riayahcare"), null, fine);
     }
     assert.equal(misspelledName("حياكم الله في رعايه كير", "رعاية كير"), "رعايه كير");
     assert.equal(misspelledName("حياكم الله في رعاية كير", "رعاية كير"), null);
@@ -48,8 +48,8 @@ describe("brand voice guard", () => {
     assert.equal(misspelledName("نوفر لكم رعايتكم الصحية", "رعاية"), null);
   });
   it("finds a changed tagline and words never to use, with a fix", () => {
-    assert.deepEqual(whats("RiayahCare. With you at every step"), []);
-    assert.deepEqual(whats("RiayahCare. With you in every step"), ["The tagline was changed"]);
+    assert.deepEqual(whats("Riayahcare. With you at every step"), []);
+    assert.deepEqual(whats("Riayahcare. With you in every step"), ["The tagline was changed"]);
     const [warning] = checkBrand("A cheap trip", brand);
     assert.match(warning.what, /cheap/);
     assert.equal(warning.fix, "Take it out. Words you like: “with you”.");

@@ -182,7 +182,7 @@ describe("pipeline and brief", () => {
       appUrl: "https://example.test",
     };
     const brief = renderDailyBrief(input, null);
-    assert.equal(brief.subject, "RiayahCare daily brief, 10 March 2026");
+    assert.equal(brief.subject, "Riayahcare daily brief, 10 March 2026");
     assert.match(brief.text, /RC-00000001 Sample <Two> \(Knee pain\): No coordinator assigned, 9d/);
     assert.match(brief.text, /New leads: 2/);
     assert.match(brief.text, /Reports requested: 1/);

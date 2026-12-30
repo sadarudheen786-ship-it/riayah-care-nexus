@@ -12,8 +12,8 @@ import { getPrintInvoice } from "@/lib/finance.functions";
 export const Route = createFileRoute("/invoice-print")({
   head: () => ({
     meta: [
-      { title: "RiayahCare" },
-      { name: "description", content: "RiayahCare" },
+      { title: "Riayahcare" },
+      { name: "description", content: "Riayahcare" },
       { name: "robots", content: "noindex, nofollow" },
     ],
     links: [QUOTATION_FONTS],
@@ -37,7 +37,7 @@ function InvoicePrintPage() {
   useEffect(() => {
     if (!invoice) return;
     let isCurrent = true;
-    document.title = `RiayahCare-Invoice-${invoice.number}`;
+    document.title = `Riayahcare-Invoice-${invoice.number}`;
     void (async () => {
       await pageRef.current
         ?.querySelector("img")

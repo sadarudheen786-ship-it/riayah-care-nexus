@@ -652,7 +652,7 @@ function CompanySection() {
 
       <div className="grid gap-5 md:grid-cols-2">
         <Field label="Company Name" htmlFor="cname">
-          <Input id="cname" defaultValue="Riayah Care" />
+          <Input id="cname" defaultValue="Riayahcare" />
         </Field>
         <Field label="Trade Name" htmlFor="tname">
           <Input id="tname" placeholder="Trading as…" />
@@ -1043,7 +1043,7 @@ function EmailSection() {
           </Select>
         </Field>
         <Field label="Sender Name" htmlFor="s-sn">
-          <Input id="s-sn" placeholder="Riayah Care" />
+          <Input id="s-sn" placeholder="Riayahcare" />
         </Field>
         <Field label="Sender Email" htmlFor="s-se">
           <Input id="s-se" type="email" placeholder="noreply@riayahcare.com" />
@@ -1069,7 +1069,7 @@ function WebsiteSection() {
   return (
     <SectionCard
       title="Website API"
-      description="Inbound leads and enquiries from the Riayah Care website."
+      description="Inbound leads and enquiries from the Riayahcare website."
       actions={<StatusChip status="disconnected" />}
     >
       <IntegrationMeta status="disconnected" lastTested="Never" />

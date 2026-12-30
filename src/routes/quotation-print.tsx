@@ -14,8 +14,8 @@ import { getPrintQuotation } from "@/lib/quotation-pdf.functions";
 export const Route = createFileRoute("/quotation-print")({
   head: () => ({
     meta: [
-      { title: "RiayahCare" },
-      { name: "description", content: "RiayahCare" },
+      { title: "Riayahcare" },
+      { name: "description", content: "Riayahcare" },
       { name: "robots", content: "noindex, nofollow" },
     ],
     links: [QUOTATION_FONTS],

@@ -24,7 +24,7 @@ type Section = {
  * The patient quotation as A4 pages in the style of an official document. The
  * leading language (`quotation.primaryLanguage`) comes first on every line: Arabic
  * from the right, English from the left. Cover with the hospitals side by side, one
- * section per hospital, and RiayahCare's services. Everything shown comes from
+ * section per hospital, and Riayahcare's services. Everything shown comes from
  * `quotation`; the fixed wording is in quotation-text.ts. Print it to get the PDF.
  *
  * The blocks are first laid out in a hidden page to learn their heights, then
@@ -161,7 +161,7 @@ function Page({
             </span>
           ) : null}
         </span>
-        <img {...(isCover ? COVER_LOGO : LOGO)} alt="RiayahCare رعاية" />
+        <img {...(isCover ? COVER_LOGO : LOGO)} alt="Riayahcare رعاية" />
         {quotation.isSample ? (
           <Both text={LABELS.sample} layout="inline" className="qd-sample" />
         ) : null}
@@ -173,7 +173,7 @@ function Page({
         <Both text={DISCLAIMER} layout="sides" />
         <p>
           <span dir="ltr">
-            <strong>RiayahCare</strong> ·{" "}
+            <strong>Riayahcare</strong> ·{" "}
             <a href={`https://${quotation.contact.website}`}>{quotation.contact.website}</a>
           </span>
           <Both

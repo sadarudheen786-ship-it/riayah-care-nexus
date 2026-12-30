@@ -5,7 +5,7 @@ import type { Bilingual } from "@/lib/quotation";
 export const PAGE = {
   title: {
     ar: "رأي طبي مجاني من كيرالا | رعاية",
-    en: "Free medical opinion from Kerala | RiayahCare",
+    en: "Free medical opinion from Kerala | Riayahcare",
   },
   description: {
     ar: "أرسل تقريرك، ودكتور من مستشفى كبير في كيرالا يراجعه، ونوصل لك رأيه وتقدير التكلفة مجانًا وبالعربي.",
@@ -57,7 +57,7 @@ export const PAGE = {
   doneButton: { ar: "افتح المحادثة في واتساب", en: "Open the chat in WhatsApp" },
   notHospital: {
     ar: "رعاية تنسّق رحلة العلاج وليست مستشفى. الرأي الطبي يصدر من دكتور المستشفى. في الحالات الطارئة، توجّه لأقرب مستشفى فورًا.",
-    en: "RiayahCare coordinates the treatment journey and is not a hospital. The medical opinion comes from the hospital's doctor. In an emergency, go to the nearest hospital at once.",
+    en: "Riayahcare coordinates the treatment journey and is not a hospital. The medical opinion comes from the hospital's doctor. In an emergency, go to the nearest hospital at once.",
   },
   otherLanguage: { ar: "English", en: "العربية" },
 } satisfies Record<string, Bilingual>;

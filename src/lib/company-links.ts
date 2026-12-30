@@ -1,5 +1,5 @@
 /**
- * RiayahCare's public pages, linked from the patient quotation. A page that is
+ * Riayahcare's public pages, linked from the patient quotation. A page that is
  * null has no address yet and is left out of real quotations.
  */
 export const COMPANY_LINKS: Record<
@@ -13,7 +13,7 @@ export const COMPANY_LINKS: Record<
   googleBusiness: null,
 };
 
-/** How patients reach RiayahCare, on every quotation. */
+/** How patients reach Riayahcare, on every quotation. */
 export const COMPANY_CONTACT = {
   whatsapp: "+91 85898 68653",
   email: "sadarudheen.anwar@riayahcare.com",

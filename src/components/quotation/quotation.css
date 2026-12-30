@@ -3,7 +3,7 @@
  * leading language at the start of the line and the other one at its end. Pages
  * are in mm and pt because they are A4: the screen shows what is printed. The
  * parts inside use em, so the phone version (quotation-phone.css) can enlarge
- * them. Colours are fixed (no dark mode) and come from the RiayahCare logo.
+ * them. Colours are fixed (no dark mode) and come from the Riayahcare logo.
  */
 .qd {
   --qd-deep: #0a4640;

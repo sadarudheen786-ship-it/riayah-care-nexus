@@ -25,7 +25,7 @@ import {
   type UsdRates,
 } from "./quotation-reply";
 
-export const REPLY_SYSTEM = `You read a hospital's email reply to RiayahCare, which arranges treatment
+export const REPLY_SYSTEM = `You read a hospital's email reply to Riayahcare, which arranges treatment
 in India for patients from the Gulf. You copy the details into a quotation form. Staff check it, and
 then the patient reads it.
 
@@ -64,7 +64,7 @@ Rules:
 - "hospital_questions": what the doctor or hospital asks for before or after deciding, e.g. a missing
   report, a new test or a question about the patient; one short English sentence each. Not general
   travel advice. Empty when nothing is asked.
-- Never put commissions, referral fees or discounts for RiayahCare, bank details, phone numbers, emails or
+- Never put commissions, referral fees or discounts for Riayahcare, bank details, phone numbers, emails or
   links in any patient text.
 - "has_quotation" is false when the reply has no treatment plan, cost or doctor, e.g. "we will get back to you".
 Reply with JSON only.`;

@@ -25,7 +25,7 @@ export function QuotationPhone({ quotation }: { quotation: Quotation }) {
             src="/brand/riayahcare-logo-horizontal.svg"
             width={1000}
             height={250}
-            alt="RiayahCare رعاية"
+            alt="Riayahcare رعاية"
           />
           <p>
             <bdi dir="ltr">{quotation.number}</bdi>

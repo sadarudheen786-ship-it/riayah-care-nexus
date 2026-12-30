@@ -4,7 +4,8 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
 
 ## Project
 
-- RiayahOS is the CRM of RiayahCare: medical tourism, GCC patients to Kerala hospitals.
+- The company name is written "Riayahcare", and "رعاية" in Arabic, in every text.
+- RiayahOS is the CRM of Riayahcare: medical tourism, GCC patients to Kerala hospitals.
 - Stack: TanStack Start, React, shadcn + Lucide, Supabase (RLS), Resend email, and the
   Cloudflare Worker `riayahos` (Workers AI, `*/15` cron and an every-minute cron for night
   alerts, the health check and the backup, `BROWSER` binding). It has its own Supabase project

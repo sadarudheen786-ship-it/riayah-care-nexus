@@ -54,7 +54,7 @@ export const TEXT_LIMITS: Record<FirstReplyText | "consent", number> = {
 export const SUGGESTED_TEXTS: FirstReplyTexts = {
   welcome: {
     ar: [
-      "حياكم الله في رعاية كير 🌿",
+      "حياكم الله في رعاية 🌿",
       "شكرًا لتواصلكم معنا. نساعد المرضى من دول الخليج في العلاج بمستشفيات ولاية كيرلا في الهند، ونكون معكم خطوة بخطوة.",
       "عشان نخدمكم بشكل أسرع، أرسلوا لنا:",
       "١. التقرير الطبي (ملف PDF أو صورة واضحة)",
@@ -62,7 +62,7 @@ export const SUGGESTED_TEXTS: FirstReplyTexts = {
       "٣. الدولة والمدينة",
     ].join("\n"),
     en: [
-      "Welcome to Riayah Care 🌿",
+      "Welcome to Riayahcare 🌿",
       "Thank you for writing to us. We help patients from the Gulf get treatment at hospitals in Kerala, India, and we stay with you at every step.",
       "To help you faster, please send us:",
       "1. The medical report (PDF or a clear photo)",

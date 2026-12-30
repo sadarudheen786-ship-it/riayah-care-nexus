@@ -9,7 +9,7 @@ const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
 
 /** The PDF's name and title. Patients see it, so it never names RiayahOS. */
 export function pdfTitle(number: string): string {
-  return `RiayahCare-Quotation-${number}`;
+  return `Riayahcare-Quotation-${number}`;
 }
 
 /**

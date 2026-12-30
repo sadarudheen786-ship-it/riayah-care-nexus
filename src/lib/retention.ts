@@ -41,7 +41,7 @@ export type Template = TwoLanguages & {
 
 const STOP_AR = "إذا ما تحبون توصلكم رسائل التهاني، أرسلوا: إيقاف";
 const STOP_EN = "If you do not want to get greetings, send: stop";
-const TEAM = { ar: "فريق رعاية", en: "The Riayah team" };
+const TEAM = { ar: "فريق رعاية", en: "The Riayahcare team" };
 
 const greeting = (
   name: string,

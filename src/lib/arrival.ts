@@ -125,7 +125,7 @@ export function hospitalArrivalText(input: {
       `Expected first visit at your hospital: ${plan.visitOn ? longDate(plan.visitOn, "en") : "we will confirm it"}`,
     ].join("\n"),
     "Please expect the patient, and reply to this email if the day does not suit you.",
-    `Thank you,\n${input.senderName}\nRiayahCare`,
+    `Thank you,\n${input.senderName}\nRiayahcare`,
   ].join("\n\n");
 }
 

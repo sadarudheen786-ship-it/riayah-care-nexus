@@ -5,7 +5,7 @@
  */
 
 const RESEND_URL = "https://api.resend.com/emails";
-const DEFAULT_FROM = "Sadarudheen Anwar · RiayahCare <sadarudheen.anwar@riayahcare.com>";
+const DEFAULT_FROM = "Sadarudheen Anwar · Riayahcare <sadarudheen.anwar@riayahcare.com>";
 
 export type EmailAttachment = { filename: string; content: string /* base64 */ };
 
@@ -44,7 +44,7 @@ export function senderMailbox(): string {
 }
 
 /**
- * Where hospital replies should go: the RiayahCare mailbox, plus the CRM's
+ * Where hospital replies should go: the Riayahcare mailbox, plus the CRM's
  * receiving address (HOSPITAL_REPLY_COPY_ADDRESS) so replies reach the lead.
  */
 export function hospitalReplyTo(): string[] {
@@ -55,7 +55,7 @@ export function hospitalReplyTo(): string[] {
 export function senderDisplayName(): string {
   const from = senderAddress();
   const name = from.replace(/<[^>]+>/, "").trim();
-  return name.split("·")[0]?.trim() || "RiayahCare";
+  return name.split("·")[0]?.trim() || "Riayahcare";
 }
 
 /** For Settings > System health. */

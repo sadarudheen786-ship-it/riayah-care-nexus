@@ -140,7 +140,7 @@ describe("the quotation checker", () => {
 
   it("finds a fee of our own in both languages", () => {
     for (const item of [
-      { en: "RiayahCare service fee", ar: "رسوم" },
+      { en: "Riayahcare service fee", ar: "رسوم" },
       { en: "Commission", ar: "نسبة" },
       { en: "Other", ar: "رسوم الخدمة" },
     ]) {

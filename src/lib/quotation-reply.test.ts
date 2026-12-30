@@ -190,7 +190,7 @@ describe("filling a quotation from a hospital's reply", () => {
 
   it("keeps commissions, links and phone numbers out of patient texts", () => {
     const parsed = reply({
-      included: [both("Surgery"), both("10% referral fee for RiayahCare"), both("Commission")],
+      included: [both("Surgery"), both("10% referral fee for Riayahcare"), both("Commission")],
       deposit_and_payment: both("Pay 30% at https://pay.example.com or +91 98765 43210"),
     });
     assert.deepEqual(parsed.included, [both("Surgery")]);

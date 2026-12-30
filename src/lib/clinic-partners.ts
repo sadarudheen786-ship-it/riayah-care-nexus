@@ -237,7 +237,7 @@ type Company = Pick<Brand, "nameEn" | "nameAr"> | null;
 
 /** English and Gulf Arabic in one message. Staff words only: no AI writes here. */
 export function draftOutreach(partner: Pick<Found, "kind" | "name">, company: Company): Outreach {
-  const en = company?.nameEn || "RiayahCare";
+  const en = company?.nameEn || "Riayahcare";
   const ar = company?.nameAr || "رعاية";
   const isDoctor = partner.kind === "doctor";
   const bare = partner.name.replace(TITLE, "").replace(TITLE, "");

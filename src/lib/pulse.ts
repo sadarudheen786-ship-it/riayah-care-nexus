@@ -40,7 +40,7 @@ const OPENING: Record<PulseMoment, TwoLanguages> = {
   },
   discharge: {
     ar: "الحمد لله على السلامة. يهمنا رأيكم في تجربتكم مع المستشفى ومع رعاية.",
-    en: "We are glad that you have left the hospital. Your opinion of the hospital and of RiayahCare matters to us.",
+    en: "We are glad that you have left the hospital. Your opinion of the hospital and of Riayahcare matters to us.",
   },
 };
 export const pulseText = (moment: PulseMoment): TwoLanguages => ({

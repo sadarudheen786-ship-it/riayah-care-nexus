@@ -23,7 +23,7 @@ export const AD_DRAFTS: AdDraft[] = [
     },
     text: {
       ar: "أرسلوا التقرير الطبي، ودكتور من مستشفى كبير في كيرالا يراجعه. بعدها نوصل لكم رأيه وتقدير التكلفة مجانًا، عادةً خلال 2-3 أيام عمل.\n\nفريق رعاية يتكلم عربي ومعكم في كل خطوة.",
-      en: "Send the medical report, and a doctor from a leading hospital in Kerala reviews it. Then we bring you the opinion and the cost estimate for free, usually within 2-3 working days.\n\nThe RiayahCare team speaks Arabic and is with you at every step.",
+      en: "Send the medical report, and a doctor from a leading hospital in Kerala reviews it. Then we bring you the opinion and the cost estimate for free, usually within 2-3 working days.\n\nThe Riayahcare team speaks Arabic and is with you at every step.",
     },
     button: { ar: "معرفة المزيد", en: "Learn more" },
   },

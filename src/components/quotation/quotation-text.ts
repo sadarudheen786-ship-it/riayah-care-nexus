@@ -36,7 +36,7 @@ export const LABELS = {
   notIncluded: { en: "Not included", ar: "لا يشمل" },
   hospitalNotes: { en: "Notes from the hospital", ar: "ملاحظات المستشفى" },
   photoPlaceholder: { en: "Hospital photo", ar: "صورة المستشفى" },
-  services: { en: "How RiayahCare helps you", ar: "كيف تساعدك «رعاية»" },
+  services: { en: "How Riayahcare helps you", ar: "كيف تساعدك «رعاية»" },
   onRequest: { en: "On request", ar: "عند الطلب" },
   halalFood: { en: "Halal food in the hospital", ar: "طعام حلال في المستشفى" },
   prayerRoom: { en: "Prayer room in the hospital", ar: "مصلى في المستشفى" },
@@ -168,7 +168,7 @@ export const SERVICES: { icons: ServiceIcon[]; text: Bilingual }[] = [
   },
 ];
 
-/** Under the services: arranged by RiayahCare, but not paid through it. */
+/** Under the services: arranged by Riayahcare, but not paid through it. */
 export const ON_REQUEST_NOTE: Bilingual = {
   en: "Arranged by us, paid directly to the provider",
   ar: "نتولى الترتيب، والدفع مباشرة لمقدّم الخدمة",
@@ -221,7 +221,7 @@ export const DOCUMENTS_TO_BRING: Bilingual[] = [
 ];
 
 export const ABOUT_US: Bilingual = {
-  en: "RiayahCare connects patients with trusted hospitals and experienced doctors in India. We help you choose the right hospital, arrange your travel and stay, and stay in touch after you return home.",
+  en: "Riayahcare connects patients with trusted hospitals and experienced doctors in India. We help you choose the right hospital, arrange your travel and stay, and stay in touch after you return home.",
   ar: "تربط «رعاية» المرضى بمستشفيات موثوقة وأطباء ذوي خبرة في الهند. نساعدك على اختيار المستشفى المناسب وترتيب السفر والإقامة، ونبقى على تواصل معك بعد عودتك إلى بلدك.",
 };
 

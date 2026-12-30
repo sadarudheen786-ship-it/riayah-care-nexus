@@ -17,7 +17,7 @@ export type ReplyLanguage = "ar" | "en";
 export const WHATSAPP_REPLIES: Record<AutoReplyKind, Record<ReplyLanguage, string>> = {
   welcome: {
     ar: [
-      "أهلاً وسهلاً بكم في رعاية كير 🌿",
+      "أهلاً وسهلاً بكم في رعاية 🌿",
       "شكراً لتواصلكم معنا وثقتكم بنا. نحن نساعد المرضى من دول الخليج في الحصول على أفضل علاج في أكبر مستشفيات ولاية كيرلا في الهند، ونرافقكم في كل خطوة من الاستشارة حتى التعافي.",
       "لنتمكن من خدمتكم بأفضل شكل، يُرجى إرسال:",
       "١. التقرير الطبي (ملف PDF أو صورة واضحة)",
@@ -26,7 +26,7 @@ export const WHATSAPP_REPLIES: Record<AutoReplyKind, Record<ReplyLanguage, strin
       "سيقوم فريقنا الطبي بمراجعة التقرير والتواصل معكم في أقرب وقت إن شاء الله.",
     ].join("\n"),
     en: [
-      "Welcome to Riayah Care 🌿",
+      "Welcome to Riayahcare 🌿",
       "Thank you for reaching out and for trusting us. We help patients from the GCC receive the best treatment at Kerala's leading hospitals in India, and we stay with you at every step, from the first consultation to recovery.",
       "To help you quickly, please send:",
       "1. The medical report (PDF or a clear photo)",

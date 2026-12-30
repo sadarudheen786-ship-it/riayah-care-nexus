@@ -125,7 +125,7 @@ export function SendToHospitalCard({
       {open && (
         <div className="space-y-3 rounded-md border border-border p-3">
           <p className="text-xs text-muted-foreground">
-            Emails the case for {leadId} from your RiayahCare address with the AI summary and
+            Emails the case for {leadId} from your Riayahcare address with the AI summary and
             reports attached. The readiness score and AI treatment options are never included.
             Please check the AI summary in the Overview tab first.
           </p>

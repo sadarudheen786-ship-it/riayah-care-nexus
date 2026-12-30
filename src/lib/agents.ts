@@ -256,7 +256,7 @@ export function followUpText(input: {
       ...(answers.length ? [`بخصوص سؤالكم: ${answers.map((a) => a.answerAr).join(" ")}`] : []),
       ...(example ? [example.ar] : []),
       middle.ar,
-      "فريق RiayahCare",
+      "فريق رعاية",
     ].join("\n\n"),
     en: [
       `Hello${nameEn ? ` ${nameEn}` : ""}, how are you? We hope you are well.`,
@@ -265,7 +265,7 @@ export function followUpText(input: {
         : []),
       ...(example ? [example.en] : []),
       middle.en,
-      "The RiayahCare team",
+      "The Riayahcare team",
     ].join("\n\n"),
   };
 }

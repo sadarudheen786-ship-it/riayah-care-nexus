@@ -156,7 +156,7 @@ describe("reply texts and switch", () => {
         assert.equal(/\$|₹|AED|SAR|price/i.test(body), false);
       }
     }
-    assert.match(replyText("welcome", "en"), /^Welcome to Riayah Care/);
+    assert.match(replyText("welcome", "en"), /^Welcome to Riayahcare/);
     assert.equal(detectLanguage(replyText("welcome", "ar")), "ar");
   });
 });

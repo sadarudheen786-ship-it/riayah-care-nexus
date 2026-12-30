@@ -3,7 +3,7 @@
  * (patient_quotations.document), with its starting values and what is still
  * missing before it may go to a patient. Pure code, shared by form and server.
  *
- * There is deliberately no field for RiayahCare's own fees.
+ * There is deliberately no field for Riayahcare's own fees.
  */
 
 import { z } from "zod";

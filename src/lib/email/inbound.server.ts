@@ -1,6 +1,6 @@
 /**
  * Saves hospital replies on the right lead. A copy of each reply reaches
- * Resend's receiving address (forwarded from the RiayahCare mailbox), Resend
+ * Resend's receiving address (forwarded from the Riayahcare mailbox), Resend
  * calls our webhook, and this fetches the email, finds the Lead ID in the
  * subject and records the reply. Emails without a known Lead ID are ignored and
  * nothing of them is stored.
@@ -181,7 +181,7 @@ export async function handleReceivedEmail(admin: Admin, emailId: string): Promis
     "",
     bodyText || "(No text in the email; see attachments.)",
     ...(attachmentNames.length
-      ? ["", `Attachments (in your RiayahCare inbox): ${attachmentNames.join(", ")}`]
+      ? ["", `Attachments (in your Riayahcare inbox): ${attachmentNames.join(", ")}`]
       : []),
   ].join("\n");
 

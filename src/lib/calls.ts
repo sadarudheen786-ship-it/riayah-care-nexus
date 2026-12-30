@@ -179,7 +179,7 @@ export function pickSlots(input: Parameters<typeof freeStarts>[0]): string[] {
 /* ---------- the messages ---------- */
 
 type TwoLanguages = { ar: string; en: string };
-const TEAM = { ar: "فريق RiayahCare", en: "The RiayahCare team" };
+const TEAM = { ar: "فريق رعاية", en: "The Riayahcare team" };
 
 export function offerText(slots: readonly string[], place: Place, minutes: number): TwoLanguages {
   const labels = slots.map((at) => slotLabel(at, place.zone));

@@ -19,7 +19,7 @@ const post = (change: Partial<PostWords> = {}): PostWords => ({
   captionEn:
     "Many ask us: is the food halal? We make sure you have halal meals. Send us your question.",
   visual: "A table with a halal meal in a hospital room, without any patient's face.",
-  hashtags: ["#الهند", "#RiayahCare"],
+  hashtags: ["#الهند", "#Riayahcare"],
   scenes: [],
   sticker: null,
   ...change,
@@ -135,7 +135,7 @@ describe("the content calendar: who does what", () => {
   });
 
   it("copies the caption with its hashtags", () => {
-    assert.match(captionToPost(post()), /سؤالكم\.\n\n#الهند #RiayahCare$/);
+    assert.match(captionToPost(post()), /سؤالكم\.\n\n#الهند #Riayahcare$/);
     assert.deepEqual(cleanHashtags(["#a b", "a b", "", "#c!"]), ["#a_b", "#c"]);
   });
 });

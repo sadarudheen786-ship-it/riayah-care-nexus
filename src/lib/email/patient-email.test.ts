@@ -12,10 +12,10 @@ it("accepts only one plain address", () => {
 });
 
 it("writes the approved words, safely and from the right in Arabic", () => {
-  const email = buildPatientEmail("السلام عليكم\n\nسطر <b>\nسطر\n\nفريق RiayahCare");
+  const email = buildPatientEmail("السلام عليكم\n\nسطر <b>\nسطر\n\nفريق رعاية");
   assert.match(email.html, /dir="rtl"/);
   assert.match(email.html, /سطر &lt;b&gt;<br>سطر/);
-  assert.equal(email.text, "السلام عليكم\n\nسطر <b>\nسطر\n\nفريق RiayahCare");
+  assert.equal(email.text, "السلام عليكم\n\nسطر <b>\nسطر\n\nفريق رعاية");
   // Anyone may see a subject on a locked phone.
   assert.doesNotMatch(email.subject, /RC-|hospital|quotation|مستشفى|علاج|سعر/i);
   assert.match(buildPatientEmail("Hello").html, /dir="ltr"/);

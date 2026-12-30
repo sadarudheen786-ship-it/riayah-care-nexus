@@ -561,7 +561,7 @@ export function renderDailyBrief(
   const { entries, more } = briefEntries(input.actions);
 
   const text = [
-    `RiayahCare daily brief, ${input.dateLabel}`,
+    `Riayahcare daily brief, ${input.dateLabel}`,
     "",
     ...(summary ? [summary, ""] : []),
     `NEEDS ACTION NOW (${input.actions.length})`,
@@ -588,7 +588,7 @@ export function renderDailyBrief(
   const heading = (t: string) =>
     `<h3 style="margin:16px 0 4px;font-size:14px;color:#0f766e;text-transform:uppercase;letter-spacing:.04em">${escapeHtml(t)}</h3>`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#1f2937;max-width:640px">
-<h2 style="margin:0 0 8px;font-size:18px">RiayahCare daily brief, ${escapeHtml(input.dateLabel)}</h2>
+<h2 style="margin:0 0 8px;font-size:18px">Riayahcare daily brief, ${escapeHtml(input.dateLabel)}</h2>
 ${summary ? `<p style="margin:0 0 12px">${escapeHtml(summary)}</p>` : ""}
 ${heading(`Needs action now (${input.actions.length})`)}${
     entries.length
@@ -600,5 +600,5 @@ ${heading("Pipeline (open leads)")}${list(pipeline.length ? pipeline : ["No lead
 <p style="margin:16px 0 4px"><a href="${escapeHtml(`${input.appUrl}/command-center`)}">Open the Command Center</a></p>
 <p style="margin:0;color:#6b7280;font-size:12px">Internal only. Do not forward to patients.</p>
 </div>`;
-  return { subject: `RiayahCare daily brief, ${input.dateLabel}`, text, html };
+  return { subject: `Riayahcare daily brief, ${input.dateLabel}`, text, html };
 }

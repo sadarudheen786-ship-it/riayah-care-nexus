@@ -71,7 +71,7 @@ export function requestEmailText(input: {
     `Thank you for the treatment plan for patient ${patient}. Before deciding, the patient would like to speak with ${input.doctorName ?? "the treating doctor"} for about ${DOCTOR_CALL_MINUTES} minutes in an online video call.`,
     `Would one of these times suit the doctor? All times are India time (IST).\n${slotLines(input.slots).join("\n")}`,
     "Please reply to this email with the time that suits and the meeting link. If none of them suits, please send us another date and time.",
-    `Thank you,\n${input.senderName}\nRiayahCare`,
+    `Thank you,\n${input.senderName}\nRiayahcare`,
   ].join("\n\n");
 }
 
@@ -272,7 +272,7 @@ export type DoctorCallWords = {
   hospital: { ar: string; en: string };
 };
 type TwoLanguages = { ar: string; en: string };
-const TEAM: TwoLanguages = { ar: "فريق RiayahCare", en: "The RiayahCare team" };
+const TEAM: TwoLanguages = { ar: "فريق رعاية", en: "The Riayahcare team" };
 
 export const patientTime = (at: string, place: Place): TwoLanguages => {
   const label = slotLabel(at, place.zone);

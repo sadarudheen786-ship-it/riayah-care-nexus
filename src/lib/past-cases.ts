@@ -71,7 +71,7 @@ export type PastCase = {
   country: string | null;
   ageBand: string | null;
   hospital: string | null;
-  /** What the hospital quoted for the treatment. Never RiayahCare's own fee. */
+  /** What the hospital quoted for the treatment. Never Riayahcare's own fee. */
   price: string | null;
   stay: string | null;
   hadComplication: boolean;

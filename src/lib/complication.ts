@@ -50,7 +50,7 @@ export function duration(minutes: number): string {
 export function familyText(name: string | null): { ar: string; en: string } {
   return {
     ar: `السلام عليكم، معكم فريق رعاية. نبلغكم إن الفريق الطبي في المستشفى يتابع حالة ${name ?? "المريض"} الحين، واحنا على تواصل معهم. الطبيب المعالج هو اللي يشرح لكم الحالة والعلاج، وبنساعدكم تتواصلون معه. أي جديد يوصلنا من المستشفى بنبلغكم فيه، وإذا عندكم أي سؤال كلمونا.`,
-    en: `Hello, this is the RiayahCare team. We want to let you know that the hospital's medical team is attending to ${name ?? "the patient"} now, and we are in contact with them. The treating doctor is the one who explains the condition and the treatment, and we will help you to reach the doctor. We will pass on any news we get from the hospital. If you have any question, write to us.`,
+    en: `Hello, this is the Riayahcare team. We want to let you know that the hospital's medical team is attending to ${name ?? "the patient"} now, and we are in contact with them. The treating doctor is the one who explains the condition and the treatment, and we will help you to reach the doctor. We will pass on any news we get from the hospital. If you have any question, write to us.`,
   };
 }
 

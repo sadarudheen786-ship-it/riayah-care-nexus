@@ -37,7 +37,7 @@ export function InvoiceDocument({ invoice }: { invoice: Invoice }) {
               src="/brand/riayahcare-logo-stacked.svg"
               width={600}
               height={620}
-              alt="RiayahCare رعاية"
+              alt="Riayahcare رعاية"
             />
           </header>
           <div className="qd-page-body">

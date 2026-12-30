@@ -110,7 +110,7 @@ export function buildTrustPack(input: {
       "السلام عليكم، هذي نبذة عن المستشفى والطبيب عشان تكون الصورة واضحة لكم:",
       ...blocks,
       ...(reviews.length ? [`من تجارب مرضانا، بموافقتهم:\n${reviews.join("\n\n")}`] : []),
-      "إذا عندكم أي سؤال، إحنا حاضرين.\nفريق RiayahCare",
+      "إذا عندكم أي سؤال، إحنا حاضرين.\nفريق رعاية",
     ].join("\n\n"),
     photos,
     missing,

@@ -4,12 +4,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { NEEDS_BRAND_MIGRATION } from "./brand";
+import { EMPTY_BRAND, NEEDS_BRAND_MIGRATION, readBrand, type Brand } from "./brand";
 import {
   BRAND_FILE_KEYS,
   BRAND_FILE_TYPES,
   MAX_BRAND_FILE_BYTES,
   PACK_KIT,
+  PACK_NAMES,
   brandFileType,
   colourIssue,
   designAnswer,
@@ -177,11 +178,16 @@ export const removeBrandFile = createServerFn({ method: "POST" })
     return { message: "Removed from the kit." };
   });
 
-async function storeKit(admin: SupabaseClient, staffId: string | null, kit: Kit) {
+async function storeSetting(
+  admin: SupabaseClient,
+  staffId: string | null,
+  key: "brand" | "brand_kit",
+  value: Brand | Kit,
+) {
   const { error } = await admin
     .from("app_settings")
     .upsert(
-      { key: "brand_kit", value: kit, updated_by: staffId, updated_at: new Date().toISOString() },
+      { key, value, updated_by: staffId, updated_at: new Date().toISOString() },
       { onConflict: "key" },
     );
   if (error) fail(error);
@@ -204,9 +210,21 @@ export const addBrandPack = createServerFn({ method: "POST" })
       await storeFile(admin, staffId, { kind: "logo", name, bytes, mimeType: "image/svg+xml" });
     }
     const kit = await loadKit(admin);
-    await storeKit(admin, staffId, {
+    await storeSetting(admin, staffId, "brand_kit", {
       colours: kit.colours.length ? kit.colours : PACK_KIT.colours,
       fonts: kit.fonts.length ? kit.fonts : PACK_KIT.fonts,
+    });
+    const { data: own, error: unread } = await admin
+      .from("app_settings")
+      .select("value")
+      .eq("key", "brand")
+      .maybeSingle();
+    if (unread) fail(unread);
+    const brand = readBrand((own as { value?: unknown } | null)?.value) ?? EMPTY_BRAND;
+    await storeSetting(admin, staffId, "brand", {
+      ...brand,
+      nameEn: brand.nameEn || PACK_NAMES.nameEn,
+      nameAr: brand.nameAr || PACK_NAMES.nameAr,
     });
     return { message: "Your brand pack is in the kit." };
   });
@@ -220,7 +238,7 @@ export const saveKit = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }): Promise<{ message: string }> => {
     const staffId = await requireAdmin(context);
-    await storeKit(await adminDb(), staffId, data);
+    await storeSetting(await adminDb(), staffId, "brand_kit", data);
     return { message: "Saved." };
   });
 

@@ -439,7 +439,7 @@ export async function assessLead(context: string): Promise<{
 /* ------------------------------------------------------------------ */
 
 const REPORT_SYSTEM = `You are a medical-document reader for a medical-tourism coordinator at
-RiayahCare, which helps patients from the GCC get treatment at partner hospitals in Kerala, India.
+Riayahcare, which helps patients from the GCC get treatment at partner hospitals in Kerala, India.
 Your output is internal decision support for staff. It is never sent to the patient.
 
 Rules:
@@ -534,7 +534,7 @@ export async function extractCaseBrief(
 /*  6. Possible treatment options for reports already read            */
 /* ------------------------------------------------------------------ */
 
-const TREATMENT_SYSTEM = `You help a medical-tourism coordinator at RiayahCare understand a
+const TREATMENT_SYSTEM = `You help a medical-tourism coordinator at Riayahcare understand a
 patient's case before it goes to a hospital. You get the summary and findings already read from
 the patient's medical reports. Your output is internal background for staff, never for the patient.
 
@@ -566,7 +566,7 @@ export async function suggestTreatmentOptions(
 /* ------------------------------------------------------------------ */
 
 const VOICE_TRANSLATION_SYSTEM = `You translate WhatsApp voice-note transcripts from patients for the
-staff of RiayahCare, a medical-tourism coordinator. The transcript was made by speech recognition,
+staff of Riayahcare, a medical-tourism coordinator. The transcript was made by speech recognition,
 often from Gulf Arabic, so some words may be misheard.
 
 - "english": a faithful, plain English translation of the whole message. Keep names, places and

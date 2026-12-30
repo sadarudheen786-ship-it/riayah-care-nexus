@@ -283,7 +283,7 @@ function ReportSection() {
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `RiayahCare-profit-by-${data.group}-${period.from}-to-${period.to}.csv`;
+    link.download = `Riayahcare-profit-by-${data.group}-${period.from}-to-${period.to}.csv`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   };

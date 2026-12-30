@@ -85,7 +85,7 @@ export function misspelledName(text: string, name: string): string | null {
   const isArabic = ARABIC.test(right);
   // A short word is too close to other words: "رعاية" is also simply "care".
   const allowed = count === 1 && isArabic ? 0 : wanted.length >= 8 ? 2 : wanted.length >= 5 ? 1 : 0;
-  // "Riayah Care" for "RiayahCare": one word more or less than it should have.
+  // "Riayahcare" for "Riayahcare": one word more or less than it should have.
   const sizes = isArabic ? [count] : [count, count + 1, count - 1].filter((n) => n > 0);
   for (const size of sizes) {
     for (let i = 0; i + size <= found.length; i += 1) {

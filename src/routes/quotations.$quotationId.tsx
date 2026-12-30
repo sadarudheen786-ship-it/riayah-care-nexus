@@ -10,7 +10,7 @@ export const Route = createFileRoute("/quotations/$quotationId")({
     search.fill === true ? { fill: true } : {},
   beforeLoad: requireLeadManager,
   head: () => ({
-    meta: [{ title: "RiayahCare quotation" }, { name: "robots", content: "noindex" }],
+    meta: [{ title: "Riayahcare quotation" }, { name: "robots", content: "noindex" }],
     links: [QUOTATION_FONTS],
   }),
   component: QuotationPage,

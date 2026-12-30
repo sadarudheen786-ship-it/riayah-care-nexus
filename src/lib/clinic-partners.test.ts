@@ -63,7 +63,7 @@ describe("clinic partners", () => {
         patient("b", {
           current_care: { hospital: "Example Hospital Kochi", doctor: "Dr Some One" },
         }),
-        patient("c", { document: { hospital: "RiayahCare", doctor: "Test c" } }),
+        patient("c", { document: { hospital: "Riayahcare", doctor: "Test c" } }),
         patient("d", { current_care: { hospital: "Not mentioned", doctor: "N/A" } }),
         patient("e", { hospital_or_lab: "Example Praxis" }, { country: "Germany" }),
         patient("f", null),
@@ -78,7 +78,7 @@ describe("clinic partners", () => {
     assert.equal(gulfCountry("India"), null);
   });
   it("drafts both messages without prices, promises or anything our own check finds", () => {
-    const company = { ...EMPTY_BRAND, nameEn: "RiayahCare", nameAr: "رعاية" };
+    const company = { ...EMPTY_BRAND, nameEn: "Riayahcare", nameAr: "رعاية" };
     for (const kind of ["clinic", "doctor"] as const) {
       const draft = draftOutreach(
         { kind, name: kind === "doctor" ? "Dr. Khalid Sample" : "Example Clinic" },
@@ -87,7 +87,7 @@ describe("clinic partners", () => {
       for (const text of [draft.email, draft.whatsapp]) {
         assert.equal(outreachProblem(text), null);
         assert.deepEqual(checkBrand(text, company), []);
-        assert.match(text, /RiayahCare/);
+        assert.match(text, /Riayahcare/);
         assert.match(text, /[\u0600-\u06ff]/);
         assert.match(text, /coordinat/);
         assert.doesNotMatch(text, /Dr\. Dr/);

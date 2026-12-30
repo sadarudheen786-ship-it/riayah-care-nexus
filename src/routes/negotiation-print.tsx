@@ -10,8 +10,8 @@ import { getPrintPack } from "@/lib/negotiation.functions";
 export const Route = createFileRoute("/negotiation-print")({
   head: () => ({
     meta: [
-      { title: "RiayahCare" },
-      { name: "description", content: "RiayahCare" },
+      { title: "Riayahcare" },
+      { name: "description", content: "Riayahcare" },
       { name: "robots", content: "noindex, nofollow" },
     ],
     links: [QUOTATION_FONTS],

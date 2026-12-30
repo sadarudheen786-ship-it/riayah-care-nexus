@@ -147,7 +147,7 @@ function AddPack() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl bg-muted p-4 text-sm">
       <p className="min-w-0 flex-1 basis-64">
-        Your finished brand pack is ready: 7 logos, 5 colours and 4 fonts.
+        Your finished brand pack is ready: 7 logos, 5 colours, 4 fonts and the company name.
       </p>
       <Button className="h-11 sm:h-9" disabled={adding.isPending} onClick={() => adding.mutate()}>
         {adding.isPending ? <Loader2 className="animate-spin" /> : <Plus />} Add our brand pack

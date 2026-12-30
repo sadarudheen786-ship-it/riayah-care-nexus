@@ -27,7 +27,7 @@ export const MAX_HOSPITAL_FILE_BYTES = 6_000_000;
 
 /* ---------- what the AI returns ---------- */
 
-/** Never on a patient's document: how the hospital pays or reaches RiayahCare. */
+/** Never on a patient's document: how the hospital pays or reaches Riayahcare. */
 const INTERNAL = /commission|referral (fee|share)|facilitat|revenue shar|service charge for agent/i;
 
 /** Links, addresses and phone numbers do not belong in the quotation's text. */

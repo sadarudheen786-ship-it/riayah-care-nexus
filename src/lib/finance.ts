@@ -1,5 +1,5 @@
 /**
- * The money of RiayahCare: the profit of a case, hospital commissions and invoices.
+ * The money of Riayahcare: the profit of a case, hospital commissions and invoices.
  * Admins only. Business is counted in INR; every amount also keeps its own currency and the
  * rate of the day it was entered. Pure code, used on the pages and on the server.
  */
@@ -130,7 +130,7 @@ export function commissionReminder(input: ReminderInput): { subject: string; bod
       `This is a friendly reminder about ${about} for the patient ${input.patient} (our reference ${input.leadId}), sent on ${longDate(input.invoicedOn)}.`,
       `${input.isPartPaid ? "Thank you for the part that was paid. The amount still open is" : "According to our records, the open amount is"} ${formatMoney(input.open.amount, input.open.currency)}.`,
       "If the payment is already on its way, please ignore this message. Otherwise, could you kindly let us know when we can expect it, or whether you need anything from us?",
-      `Thank you and kind regards,\n${input.senderName}\nRiayahCare`,
+      `Thank you and kind regards,\n${input.senderName}\nRiayahcare`,
     ].join("\n\n"),
   };
 }
@@ -215,7 +215,7 @@ export function commissionItem(input: {
 export function invoiceMessage(input: { number: string; name: string | null }): Both {
   return {
     ar: `السلام عليكم${input.name ? ` ${input.name}` : ""}، مرفق لكم فاتورة خدمات رعاية رقم ${input.number}. طريقة الدفع مكتوبة في الفاتورة، وإذا عندكم أي استفسار كلمونا. شكراً لثقتكم.`,
-    en: `Hello${input.name ? ` ${input.name}` : ""}, attached is the RiayahCare service invoice ${input.number}. How to pay is written on the invoice. If you have any question, write to us. Thank you for your trust.`,
+    en: `Hello${input.name ? ` ${input.name}` : ""}, attached is the Riayahcare service invoice ${input.number}. How to pay is written on the invoice. If you have any question, write to us. Thank you for your trust.`,
   };
 }
 
@@ -232,7 +232,7 @@ export function commissionInvoiceEmail(input: {
     body: [
       `Dear accounts team of ${input.hospital},`,
       `Please find attached our invoice ${input.number} over ${formatMoney(input.total.amount, input.total.currency)} for the patient ${input.patient} (our reference ${input.leadId}). The bank details are on the invoice.`,
-      `Thank you and kind regards,\n${input.senderName}\nRiayahCare`,
+      `Thank you and kind regards,\n${input.senderName}\nRiayahcare`,
     ].join("\n\n"),
   };
 }

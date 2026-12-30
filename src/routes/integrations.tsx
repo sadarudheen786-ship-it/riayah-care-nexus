@@ -316,7 +316,7 @@ function IntegrationHub() {
         <IntegrationCard
           icon={Globe}
           title="Website Integration"
-          description="Inbound leads from the Riayah Care website."
+          description="Inbound leads from the Riayahcare website."
           status="disconnected"
           fields={[
             { label: "API Endpoint", value: "—" },

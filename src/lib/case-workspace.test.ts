@@ -109,7 +109,7 @@ describe("case workspace helpers", () => {
 
   it("cleans stored replies saved before the quoted-text fix", () => {
     const old =
-      "Reply from Example Hospital (desk@example.org):\n\nWe can see the patient next week.\n\nOn Mon, 5 Jan 2026 at 10:00, RiayahCare <care@example.com>\nwrote:\n> Dear team\n> Please review\n\nAttachments (in your RiayahCare inbox): plan.pdf";
+      "Reply from Example Hospital (desk@example.org):\n\nWe can see the patient next week.\n\nOn Mon, 5 Jan 2026 at 10:00, Riayahcare <care@example.com>\nwrote:\n> Dear team\n> Please review\n\nAttachments (in your RiayahCare inbox): plan.pdf";
     assert.equal(
       cleanStoredReply(old),
       "We can see the patient next week.\n\nAttachments (in your RiayahCare inbox): plan.pdf",

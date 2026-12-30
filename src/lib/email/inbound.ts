@@ -82,7 +82,7 @@ export async function verifySvixSignature(params: {
     .some((part) => timingSafeEqual(part.slice(3), expected));
 }
 
-/** Finds a RiayahCare Lead ID such as RC-24122608 (or the RC-1a2b3c4d fallback) in text. */
+/** Finds a Riayahcare Lead ID such as RC-24122608 (or the RC-1a2b3c4d fallback) in text. */
 export function findLeadId(text: string | null | undefined): string | null {
   if (!text) return null;
   const match = text.match(/\bRC-(\d{8,}|[0-9a-f]{8})\b/i);

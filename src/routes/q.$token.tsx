@@ -16,7 +16,7 @@ import { getPatientQuotation } from "@/lib/quotation-links.functions";
 export const Route = createFileRoute("/q/$token")({
   head: () => ({
     meta: [
-      { title: "RiayahCare رعاية" },
+      { title: "Riayahcare رعاية" },
       { name: "description", content: "Your treatment quotation · عرض سعر العلاج" },
       { name: "robots", content: "noindex, nofollow" },
       // Keeps the private address from the websites the page links to.
@@ -66,7 +66,7 @@ function Message({
         src="/brand/riayahcare-logo-horizontal.svg"
         width={1000}
         height={250}
-        alt="RiayahCare رعاية"
+        alt="Riayahcare رعاية"
         className="h-auto w-56"
       />
       <div role="status" className="max-w-sm space-y-3">

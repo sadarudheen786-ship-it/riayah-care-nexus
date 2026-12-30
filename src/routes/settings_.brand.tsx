@@ -96,7 +96,7 @@ function BrandForm({ saved }: { saved: Brand }) {
       <TextField
         label="Company name in English"
         maxLength={60}
-        placeholder="For example: RiayahCare"
+        placeholder="For example: Riayahcare"
         {...field("nameEn")}
       />
       <TextField

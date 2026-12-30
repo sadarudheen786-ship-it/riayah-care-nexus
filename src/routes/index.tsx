@@ -30,7 +30,7 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Live overview of RiayahCare leads, active cases, hospital opinions and follow-ups.",
+          "Live overview of Riayahcare leads, active cases, hospital opinions and follow-ups.",
       },
     ],
   }),

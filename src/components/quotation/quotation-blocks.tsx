@@ -102,7 +102,7 @@ export function hospitalDetails(hospital: QuotationHospital, quotation: Quotatio
   return blocks.filter((block) => !!block);
 }
 
-/** What RiayahCare does, the next steps and how to reach us. */
+/** What Riayahcare does, the next steps and how to reach us. */
 export function serviceBlocks(quotation: Quotation): Block[] {
   return [
     { key: "services", content: <Services /> },
