@@ -129,12 +129,11 @@
       country: country.value ? "" : text.country,
       phone: digits.length < 7 ? text.phone : "",
       condition: at("condition").value.trim().length < 2 ? text.condition : "",
-      consent: at("consent").checked ? "" : text.consent,
     };
     for (const [name, message] of Object.entries(found)) showError(name, message);
     return Object.keys(found).filter((name) => found[name]);
   };
-  for (const name of ["name", "country", "phone", "condition", "consent"]) {
+  for (const name of ["name", "country", "phone", "condition"]) {
     at(name).addEventListener("input", () => showError(name, ""));
   }
 
@@ -173,8 +172,6 @@
         phone: at("phone").value,
         condition: at("condition").value,
         files: files.length,
-        consent: true,
-        consentKey: settings.consentKey,
         token,
         query: location.search.slice(1, 4000),
       }),

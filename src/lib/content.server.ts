@@ -141,7 +141,7 @@ async function loadFacts(admin: SupabaseClient): Promise<string> {
     .map((a) => `- ${a.questionEn} ${a.answerEn} (Arabic: ${a.answerAr})`.slice(0, 700));
   return [
     `OUR SERVICES:\n${SERVICES.map((s) => `- ${s.text.en} (${s.text.ar})`).join("\n")}`,
-    "HOW THE FREE OPINION WORKS:\n- The patient sends the report on WhatsApp; with the patient's consent a hospital doctor reviews it; we send the opinion and the cost estimate, usually within 2-3 working days.",
+    "HOW THE FREE OPINION WORKS:\n- The patient sends the report on WhatsApp; a hospital doctor reviews it; we send the opinion and the cost estimate, usually within 2-3 working days.",
     answers.length ? `CHECKED ANSWERS:\n${answers.join("\n")}` : "",
     examples.length ? `REPLIES THAT HELPED (for the tone only):\n${exampleLines(examples)}` : "",
   ]

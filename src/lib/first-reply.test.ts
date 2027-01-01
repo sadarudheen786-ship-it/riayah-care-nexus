@@ -19,7 +19,7 @@ import { WHATSAPP_REPLIES } from "./whatsapp-replies";
 // Monday to Friday, 10:00 to 18:00 India time.
 const day = { from: "10:00", to: "18:00" };
 const calls: CallSettings = { hours: [day, day, day, day, day, null, null], minutes: 15 };
-const settings = { isOn: true, texts: SUGGESTED_TEXTS, consent: null };
+const settings = { isOn: true, texts: SUGGESTED_TEXTS };
 const OPEN = new Date("2026-12-28T06:00:00Z"); // Monday 11:30 in India
 const NIGHT = new Date("2026-12-28T16:00:00Z"); // Monday 21:30
 const base = {
@@ -68,12 +68,27 @@ describe("the first reply", () => {
     assert.deepEqual(composeReply({ ...base, calls: null }), {
       text: SUGGESTED_TEXTS.welcome.ar,
       buttons: [],
-      consentText: null,
     });
     assert.equal(composeReply({ ...base, settings: null }).text, WHATSAPP_REPLIES.welcome.ar);
     assert.equal(readFirstReply({ isOn: true }), null);
     assert.equal(readFirstReply({ isOn: true, texts: { welcome: { ar: "x" } } }), null);
     assert.deepEqual(readFirstReply(settings), settings);
+  });
+
+  it("never asks for consent, also when a text for it was approved before", () => {
+    const old = { ...settings, consent: { ar: "هل توافقون؟", en: "Do you agree?" } };
+    assert.deepEqual(readFirstReply(old), settings);
+    for (const language of ["ar", "en"] as const) {
+      for (const kind of ["welcome", "report_received"] as const) {
+        const reply = composeReply({ ...base, kind, language, settings: readFirstReply(old) });
+        assert.doesNotMatch(reply.text, /توافق|موافق|agree|consent/i);
+        assert.deepEqual(
+          reply.buttons.map((b) => b.id),
+          [CALL_WISH_BUTTON],
+        );
+        assert.ok(reply.text.length <= 1024);
+      }
+    }
   });
 
   it("sees a wish for a call only when it is the whole message", () => {

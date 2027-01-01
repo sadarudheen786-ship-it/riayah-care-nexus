@@ -155,15 +155,6 @@ export const Route = createFileRoute("/api/public/webhooks/whatsapp")({
           backgroundJobs.push(async () => {
             // "2" after an offer of call times books the call.
             const { text, buttonId, receivedAt } = message;
-            // A yes to the question for consent is kept as proof; nothing is answered to it.
-            const { recordConsentReply } = await import("@/lib/consent.server");
-            await recordConsentReply(admin as never, {
-              caseId,
-              communicationId: intake.communicationId ?? null,
-              text,
-              buttonId,
-              receivedAt,
-            }).catch(() => console.error("[whatsapp] a consent could not be recorded."));
             // "4" after a question for a rating is the rating, not a choice of call times.
             const { rateFromReply } = await import("@/lib/pulse.server");
             const isRating = await rateFromReply(admin as never, {

@@ -1,100 +1,10 @@
-/** Consent, ratings and promised services: the pure rules. Made-up data only. */
+/** Ratings and promised services: the pure rules. Made-up data only. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { SERVICES } from "@/components/quotation/quotation-text";
 import { needsActionItems } from "./command-center";
-import { CONSENT_BUTTON, mayShareReports, saysYes } from "./consent";
-import {
-  SUGGESTED_CONSENT,
-  SUGGESTED_TEXTS,
-  composeReply,
-  firstReplyProblem,
-  readFirstReply,
-} from "./first-reply";
 import { PULSE_MOMENTS, average, pulseText, readRating } from "./pulse";
 import { SERVICE_KEYS, monthlyScores, serviceItems, servicePromise } from "./services";
-
-describe("consent to share the reports", () => {
-  it("takes only a clear yes", () => {
-    for (const yes of [
-      "نعم",
-      "نعم.",
-      "نعم، موافق",
-      "موافق",
-      "موافقة",
-      "أوافق",
-      "Yes",
-      "yes, I agree",
-      "نعم 👍",
-      "موافق شكرا",
-      "ايوه",
-    ]) {
-      assert.ok(saysYes(yes, null), yes);
-    }
-    for (const other of [
-      "لا",
-      "غير موافق",
-      "لا أوافق",
-      "نعم بس مو لكل المستشفيات",
-      "yes but how much is it?",
-      "نعم؟ ما فهمت",
-      "👍",
-      "",
-      null,
-    ]) {
-      assert.ok(!saysYes(other, null), String(other));
-    }
-    assert.ok(saysYes("نعم، موافق", CONSENT_BUTTON));
-    assert.ok(!saysYes("نعم", "call:wish"));
-  });
-
-  it("blocks new leads without consent, and never the earlier ones", () => {
-    assert.ok(mayShareReports({ state: "given", isWarningOnly: false }));
-    assert.ok(mayShareReports({ state: "missing", isWarningOnly: true }));
-    assert.ok(!mayShareReports({ state: "asked", isWarningOnly: false }));
-  });
-
-  const settings = { isOn: true, texts: SUGGESTED_TEXTS, consent: SUGGESTED_CONSENT };
-  const base = {
-    kind: "report_received" as const,
-    language: "ar" as const,
-    settings,
-    calls: null,
-    isFirst: true,
-    phone: "+96890000000",
-    now: new Date("2026-12-28T06:00:00Z"),
-  };
-
-  it("asks under “report received” only, and only with an approved text", () => {
-    for (const language of ["ar", "en"] as const) {
-      assert.equal(firstReplyProblem("consent", SUGGESTED_CONSENT[language]), null);
-      const asked = composeReply({ ...base, language, needsConsent: true });
-      assert.ok(asked.text.endsWith(SUGGESTED_CONSENT[language]));
-      assert.equal(asked.consentText, SUGGESTED_CONSENT[language]);
-      assert.deepEqual(
-        asked.buttons.map((b) => b.id),
-        [CONSENT_BUTTON],
-      );
-      // WhatsApp takes at most 20 characters on a button and 1,024 above it.
-      assert.ok(asked.buttons[0].title.length <= 20 && asked.text.length <= 1024);
-    }
-    assert.equal(composeReply({ ...base, needsConsent: false }).consentText, null);
-    assert.equal(composeReply({ ...base, kind: "welcome", needsConsent: true }).consentText, null);
-    const old = readFirstReply({ isOn: true, texts: SUGGESTED_TEXTS });
-    assert.equal(old?.consent, null);
-    assert.equal(composeReply({ ...base, settings: old, needsConsent: true }).consentText, null);
-  });
-
-  it("offers a call and asks for consent in one message, with the question last", () => {
-    const day = { from: "10:00", to: "18:00" };
-    const calls = { hours: [day, day, day, day, day, day, day], minutes: 15 };
-    const both = composeReply({ ...base, calls, needsConsent: true });
-    assert.equal(both.buttons.length, 2);
-    assert.equal(both.buttons[0].id, CONSENT_BUTTON);
-    assert.ok(both.text.endsWith(SUGGESTED_CONSENT.ar));
-    assert.ok(both.text.length <= 1024);
-  });
-});
 
 describe("ratings", () => {
   it("reads a rating only when it surely is one", () => {

@@ -2,7 +2,6 @@ import { ArrowDown, FileUp, MapPin, MessageCircle, ShieldCheck } from "lucide-re
 import { SERVICE_ICONS } from "@/components/quotation/service-icons";
 import { DISCLAIMER, SERVICES } from "@/components/quotation/quotation-text";
 import { COMPANY_CONTACT, COMPANY_LINKS } from "@/lib/company-links";
-import { CONSENT_YES } from "@/lib/first-reply";
 import {
   FORM_COUNTRIES,
   FORM_LIMITS,
@@ -182,7 +181,7 @@ export function OpinionPage({ url, language, hospitals, form }: PageProps) {
           </p>
         </footer>
         <div className="bar">{whatsappButton()}</div>
-        {form ? <script src="/opinion.js" defer /> : null}
+        {form ? <script src="/opinion.js?v=2" defer /> : null}
       </body>
     </html>
   );
@@ -234,7 +233,6 @@ function Form({
   const settings = {
     language,
     siteKey: form.siteKey,
-    consentKey: form.consentKey,
     maxFiles: MAX_FILES,
     maxBytes: MAX_FILE_BYTES,
     text: Object.fromEntries(Object.entries(FORM_MESSAGES).map(([key, text]) => [key, say(text)])),
@@ -326,19 +324,6 @@ function Form({
             {say(PAGE.filesHint)}
           </p>
           {error("files")}
-        </div>
-        <div className="field consent">
-          <p id="consent-text">{form.consent[language]}</p>
-          <label>
-            <input
-              id="consent"
-              type="checkbox"
-              aria-describedby="consent-text consent-error"
-              required
-            />
-            {CONSENT_YES[language]}
-          </label>
-          {error("consent")}
         </div>
         <div id="check" />
         <p className="error" id="form-error" role="alert" hidden />

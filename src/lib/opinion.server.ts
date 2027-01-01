@@ -5,7 +5,6 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CONSENT_YES, type ConsentTexts } from "./first-reply";
 import { isMissingSchemaError } from "./hospital-profile";
 import { loadPhotos } from "./quotation-photos";
 import { parseHospitalWording } from "./quotation-draft";
@@ -16,7 +15,6 @@ import {
   MAX_FILE_BYTES,
   OPINION_PATH,
   OPINION_PROVIDER,
-  formConsent,
   formMessage,
   fullPhone,
   opinionAttribution,
@@ -41,34 +39,25 @@ async function adminDb(): Promise<SupabaseClient> {
 
 export type FormState = {
   hasTurnstile: boolean;
-  hasConsentText: boolean;
   hasMigration: boolean;
 };
-export type OpenForm = { siteKey: string; consent: ConsentTexts; consentKey: string };
+export type OpenForm = { siteKey: string };
 
 /** The form only opens when all of its parts are there. The WhatsApp button always works. */
 export async function readFormState(
   admin: SupabaseClient,
 ): Promise<{ state: FormState; form: OpenForm | null }> {
   const siteKey = env("TURNSTILE_SITE_KEY");
-  const { loadFirstReply } = await import("./whatsapp/auto-reply.server");
-  const [settings, table] = await Promise.all([
-    loadFirstReply(admin),
-    admin.from("form_hits").select("id").limit(1),
-  ]);
+  const table = await admin.from("form_hits").select("id").limit(1);
   if (table.error && !isMissingSchemaError(table.error)) throw table.error;
-  const approved = settings?.consent ?? null;
   const state = {
     hasTurnstile: Boolean(siteKey && env("TURNSTILE_SECRET_KEY")),
-    hasConsentText: approved !== null,
     hasMigration: !table.error,
   };
-  if (!siteKey || !approved || !state.hasTurnstile || !state.hasMigration) {
+  if (!siteKey || !state.hasTurnstile || !state.hasMigration) {
     return { state, form: null };
   }
-  const consent = { ar: formConsent(approved.ar), en: formConsent(approved.en) };
-  const consentKey = hmacHex(`opinion-consent:${consent.ar}\n${consent.en}`, serverSecret());
-  return { state, form: { siteKey, consent, consentKey } };
+  return { state, form: { siteKey } };
 }
 
 /* ---------- the hospitals ---------- */
@@ -111,8 +100,7 @@ export async function loadPageHospitals(admin: SupabaseClient): Promise<PageHosp
 /* ---------- a sent form ---------- */
 
 /** What went wrong, for the page: it has the words in both languages. */
-export type FormProblem =
-  "closed" | "invalid" | "phone" | "outdated" | "robot" | "too_often" | "failed";
+export type FormProblem = "closed" | "invalid" | "phone" | "robot" | "too_often" | "failed";
 
 /** Other websites cannot send this form from their visitors' browsers. */
 function isFromOurPage(request: Request): boolean {
@@ -182,8 +170,6 @@ export async function sendOpinionForm(
   const admin = await adminDb();
   const open = (await readFormState(admin)).form;
   if (!open) return refuse("closed");
-  // The patient must have seen the text that is approved now.
-  if (form.consentKey !== open.consentKey) return refuse("outdated");
   const ip = request.headers.get("cf-connecting-ip");
   if (!(await passesTurnstile(form.token, ip))) return refuse("robot");
   if (
@@ -217,16 +203,6 @@ export async function sendOpinionForm(
   });
   const { intakeEventId, caseId } = intake;
   if (!caseId) return refuse("failed");
-  const communicationId = await recordCheckbox(admin, {
-    caseId,
-    intakeEventId,
-    asked: open.consent[form.language],
-    words: `☑ ${CONSENT_YES[form.language]}`,
-  }).catch(() => {
-    // The lead is there. Staff see that the consent is missing and ask for it.
-    console.error("[opinion] the consent of a form could not be recorded.");
-    return null;
-  });
   return {
     sent: {
       ok: true,
@@ -244,46 +220,11 @@ export async function sendOpinionForm(
             await readTextMessageWithAi(supabaseAdmin, {
               intakeEventId,
               caseId,
-              communicationId: intake.communicationId ?? communicationId,
+              communicationId: intake.communicationId ?? null,
               text: message,
             });
           },
   };
-}
-
-/**
- * Only for a lead that this form made: nobody checked that the phone number is the sender's
- * own, so a form can never open the reports of a patient who is there already. Staff read
- * in the form's message that the box was ticked, and ask that patient themselves.
- */
-async function recordCheckbox(
-  admin: SupabaseClient,
-  given: { caseId: string; intakeEventId: string; asked: string; words: string },
-): Promise<string | null> {
-  const [event, first] = await Promise.all([
-    admin
-      .from("lead_intake_events")
-      .select("communication_id")
-      .eq("id", given.intakeEventId)
-      .maybeSingle(),
-    admin
-      .from("lead_attribution")
-      .select("id")
-      .eq("intake_event_id", given.intakeEventId)
-      .eq("is_first_touch", true)
-      .limit(1),
-  ]);
-  if (event.error ?? first.error) throw event.error ?? first.error;
-  const communicationId = text((event.data as Row | null)?.communication_id);
-  if (!first.data?.length) return communicationId;
-  const { error } = await admin.rpc("record_form_consent", {
-    p_case_id: given.caseId,
-    p_communication_id: communicationId,
-    p_text: given.asked,
-    p_words: given.words,
-  });
-  if (error) throw error;
-  return communicationId;
 }
 
 /* ---------- its files, one request for each ---------- */

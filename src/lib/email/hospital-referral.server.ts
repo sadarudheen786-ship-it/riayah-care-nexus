@@ -31,7 +31,6 @@ import { requestThreadToken } from "@/lib/email/inbound";
 import { AGENT_ACTION } from "@/lib/agent-timeline";
 import { hasHospitalReply, isReminderDue } from "@/lib/agents";
 import { replyRequestId } from "@/lib/case-workspace";
-import { requireConsent } from "@/lib/consent.server";
 import { resolveOpinionEmails } from "@/lib/hospital-contacts.server";
 
 type Admin = SupabaseClient<Database>;
@@ -138,7 +137,6 @@ export async function sendHospitalOpinionRequests(
   admin: Admin,
   params: { caseId: string; hospitalIds: string[]; note: string | null; staffId: string | null },
 ): Promise<{ sent: string[]; failed: Array<{ hospital: string; message: string }> }> {
-  await requireConsent(untypedDb(admin), params.caseId);
   const { data: hospitals, error } = await admin
     .from("hospitals")
     .select("id, name, email")

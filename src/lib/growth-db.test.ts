@@ -3,7 +3,7 @@
  * trust packs), 0024 (consent, quotation checks, ratings, services), 0025 (the public form,
  * the content calendar), 0026 (reviews, complaints), 0027 (arrival, night alerts, discharge,
  * handover), 0028 (staying in touch), 0029 (money, serious complications), 0030 (weekly
- * review, assistant, system health) and 0031 (brand kit, training, clinics) in the database, tested on a small local database with every real migration applied. Made-up data only.
+ * review, assistant, system health) 0031 (brand kit, training, clinics) and 0032 (no consent step) in the database, tested on a small local database with every real migration applied. Made-up data only.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -68,7 +68,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 to 0031", () => {
+describe("migrations 0022 to 0032", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -240,7 +240,48 @@ describe("migrations 0022 to 0031", () => {
   const consents = (caseId: string) =>
     as("staff", "SELECT * FROM report_consents WHERE case_id = $1", [caseId]);
 
-  it("lets leads go on that were with a hospital before the consent rule", async () => {
+  it("needs no consent for the medical review, and keeps the old rows", async () => {
+    const emailed = async () => {
+      const caseId = await newCase();
+      await as(
+        "server",
+        `INSERT INTO hospital_case_emails (case_id, hospital_name, to_email, subject, status)
+         VALUES ($1, 'Test Hospital', 'desk@example.test', 's', 'sent')`,
+        [caseId],
+      );
+      await putAt(caseId, "reports_received");
+      return caseId;
+    };
+    const stageOf = async (caseId: string) =>
+      (await db.query<Row>("SELECT workflow_stage::text AS s FROM cases WHERE id = $1", [caseId]))
+        .rows[0].s;
+    const byStaff = await emailed();
+    await as("staff", "SELECT move_case_stage($1, 'medical_review')", [byStaff]);
+    assert.equal(await stageOf(byStaff), "medical_review");
+
+    // Without the reports sent, the step still waits.
+    const unsent = await newCase();
+    await putAt(unsent, "reports_received");
+    await assert.rejects(
+      as("staff", "SELECT move_case_stage($1, 'medical_review')", [unsent]),
+      /Waiting for: the reports sent to a hospital\./,
+    );
+
+    // A lead that waited only for the consent goes on when the file is applied.
+    const [stuck, movedBack] = [await emailed(), await emailed()];
+    await db.query("UPDATE cases SET stage_hold = 'medical_review' WHERE id = $1", [movedBack]);
+    const rows = async () =>
+      (await db.query<Row>("SELECT * FROM report_consents ORDER BY case_id")).rows;
+    const before = await rows();
+    await db.exec(readFileSync("drizzle/migrations/0032_remove_consent_step.sql", "utf8"));
+    assert.equal(await stageOf(stuck), "medical_review");
+    assert.equal(await stageOf(movedBack), "reports_received");
+    assert.equal(await stageOf(unsent), "reports_received");
+    assert.ok(before.length > 0);
+    assert.deepEqual(await rows(), before);
+  });
+
+  it("still has the leads that were with a hospital before the consent rule", async () => {
     const [old] = await consents(uid(42));
     assert.equal(old.already_sent, true);
     assert.equal(old.given_at, null);

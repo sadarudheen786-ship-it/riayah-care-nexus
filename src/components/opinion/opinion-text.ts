@@ -73,8 +73,8 @@ export const STEPS: { title: Bilingual; text: Bilingual }[] = [
   {
     title: { ar: "دكتور المستشفى يراجعه", en: "The hospital doctor reviews it" },
     text: {
-      ar: "نرسل تقريرك بعد موافقتك للمستشفى المناسب لحالتك.",
-      en: "With your consent, we send your report to a hospital that suits your case.",
+      ar: "نرسل تقريرك للمستشفى المناسب لحالتك.",
+      en: "We send your report to a hospital that suits your case.",
     },
   },
   {
@@ -95,10 +95,6 @@ export const FORM_MESSAGES = {
     en: "This number is not complete. Please check it with the country code.",
   },
   condition: { ar: "اكتب الحالة بكلمات بسيطة.", en: "Please write the condition in a few words." },
-  consent: {
-    ar: "نحتاج موافقتك عشان نعرض تقريرك على المستشفى.",
-    en: "We need your consent to show your report to a hospital.",
-  },
   tooMany: { ar: "تقدر ترسل حتى 5 ملفات.", en: "You can send up to 5 files." },
   size: { ar: "{file}: الملف أكبر من 10 ميجابايت.", en: "{file}: the file is larger than 10 MB." },
   type: {
@@ -120,10 +116,6 @@ export const FORM_MESSAGES = {
   too_often: {
     ar: "وصلتنا طلبات كثيرة. أرسل لنا على واتساب، أو حاول بعد ساعة.",
     en: "We got many requests. Please write to us on WhatsApp, or try again in an hour.",
-  },
-  outdated: {
-    ar: "تغيّر نص الموافقة. حدّث الصفحة وحاول مرة ثانية.",
-    en: "The consent text has changed. Please reload the page and try again.",
   },
   failed: {
     ar: "ما انرسل الطلب. حاول مرة ثانية، أو أرسل لنا على واتساب.",

@@ -31,11 +31,10 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
 - **AI:** never diagnoses, never states or changes prices beyond the quotation, never promises
   outcomes. Never send passport or ID numbers to the AI.
 - **Messages to patients:** everything waits for a person's approval, except these fixed texts
-  (never AI text): the first reply, the consent text under the "Report received" reply
-  (approved by an admin in Settings > Agents), the answers when a patient picks a call time,
-  the reminder 1 hour before a call or doctor video call, and the emergency text at night to a
-  patient in India (call 112 or go to the hospital's emergency department, we are calling you
-  now; approved by an admin in Settings > Agents).
+  (never AI text): the first reply (approved by an admin in Settings > Agents), the answers
+  when a patient picks a call time, the reminder 1 hour before a call or doctor video call, and
+  the emergency text at night to a patient in India (call 112 or go to the hospital's emergency
+  department, we are calling you now; approved by an admin in Settings > Agents).
 - **Greetings and offers:** never to a patient with an open complaint or a low rating, one who
   asked not to be contacted, or one who passed away. "Stop" from a patient means no greetings
   and no family offers, for good. Never contact a family member who did not write to us.

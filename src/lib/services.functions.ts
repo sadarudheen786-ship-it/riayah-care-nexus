@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { NEEDS_QUALITY_MIGRATION } from "./consent";
+import { NEEDS_QUALITY_MIGRATION } from "./quality-migration";
 import { isMissingSchemaError } from "./hospital-profile";
 import { requireAdmin } from "./require-admin";
 import { SERVICE_KEYS, type ServiceItem, type ServiceScore } from "./services";

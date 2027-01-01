@@ -14,7 +14,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AGENT_ACTION } from "@/lib/agent-timeline";
 import { CALL_ACTION } from "@/lib/calls";
 import { DOCTOR_CALL_ACTION } from "@/lib/doctor-calls";
-import { CONSENT_ACTION } from "@/lib/consent";
 import { COMPLAINT_ACTION } from "@/lib/complaints";
 import { loadComplaints } from "@/lib/complaints.server";
 import { REVIEW_ACTION } from "@/lib/reviews";
@@ -194,7 +193,6 @@ export async function loadCommandCenter(
             CALL_ACTION,
             DOCTOR_CALL_ACTION,
             TRUST_PACK_ACTION,
-            CONSENT_ACTION,
             PULSE_ACTION,
             REVIEW_ACTION,
             COMPLAINT_ACTION,

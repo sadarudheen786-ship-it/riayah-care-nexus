@@ -60,7 +60,6 @@ function FormCheck() {
       isDone: data.hasMigration,
       text: "Migration 0025 (0025_marketing.sql) is applied in Supabase",
     },
-    { isDone: data.hasConsentText, text: "The consent text is approved in Settings, Agents" },
     {
       isDone: data.hasTurnstile,
       text: "The two Cloudflare Turnstile keys are set (TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY)",

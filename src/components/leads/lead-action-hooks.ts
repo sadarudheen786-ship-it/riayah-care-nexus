@@ -38,7 +38,6 @@ const LEAD_VIEWS = [
   "first-replies",
   "doctor-calls",
   "trust-packs",
-  "consent",
   "pulses",
   "services",
   "case-review",

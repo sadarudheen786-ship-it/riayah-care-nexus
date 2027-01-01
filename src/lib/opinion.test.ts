@@ -3,12 +3,9 @@ import { describe, it } from "node:test";
 import { FORM_MESSAGES, PAGE, STEPS } from "@/components/opinion/opinion-text";
 import { textProblem } from "./agents";
 import { isAdminOnlyPath, requiresPageAuthentication } from "./auth-access";
-import { consentEventText } from "./consent";
-import { SUGGESTED_CONSENT } from "./first-reply";
 import { buildFunnel, type FunnelLead } from "./funnel";
 import { leadOrigin } from "./lead-origin";
 import {
-  formConsent,
   formMessage,
   fullPhone,
   opinionAttribution,
@@ -104,17 +101,6 @@ describe("the second opinion page: the form", () => {
     assert.equal(fullPhone("9001", "968"), null);
   });
 
-  it("shows the approved consent without how to answer in WhatsApp", () => {
-    assert.match(formConsent(SUGGESTED_CONSENT.ar), /هل توافقون؟$/);
-    assert.match(formConsent(SUGGESTED_CONSENT.en), /Do you agree\?$/);
-    assert.match(formConsent(SUGGESTED_CONSENT.en), /^To ask suitable hospitals/);
-    assert.equal(formConsent("Press the button to agree"), "Press the button to agree");
-    assert.match(
-      consentEventText({ event: "given", method: "form", words: "☑ x" }).title,
-      /box in the form/,
-    );
-  });
-
   it("looks into a file for its type, not at its name", () => {
     const bytes = (...start: number[]) => new Uint8Array([...start, 0, 0, 0, 0, 0, 0, 0, 0]);
     assert.equal(reportType(new TextEncoder().encode("%PDF-1.7 x"))?.ext, "pdf");
@@ -127,7 +113,7 @@ describe("the second opinion page: the form", () => {
 
   it("tells staff what the sender wrote", () => {
     const text = formMessage({ name: "Sample", condition: "ركبة", files: 2, country: "OM" });
-    assert.match(text, /Country: Oman\nCondition: ركبة\nReport files: 2\n.*consent was ticked/);
+    assert.match(text, /Country: Oman\nCondition: ركبة\nReport files: 2$/);
   });
 
   it("gives a key for files that ends, and opens nothing else", () => {

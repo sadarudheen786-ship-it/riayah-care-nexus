@@ -8,7 +8,6 @@ const STATUS = {
   closed: 503,
   invalid: 400,
   phone: 400,
-  outdated: 409,
   robot: 403,
   too_often: 429,
   failed: 500,

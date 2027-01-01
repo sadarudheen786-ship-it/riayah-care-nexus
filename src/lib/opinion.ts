@@ -152,9 +152,6 @@ export const opinionFormSchema = z.object({
   phone: z.string().max(40),
   condition: z.string().trim().min(2).max(FORM_LIMITS.condition),
   files: z.number().int().min(0).max(MAX_FILES),
-  consent: z.literal(true),
-  /** Which text stood above the checkbox. */
-  consentKey: z.string().max(100),
   token: z.string().min(1).max(4096),
   /** The part of the page's address after the "?". */
   query: z.string().max(4000),
@@ -170,23 +167,7 @@ export function formMessage(form: Pick<OpinionForm, "name" | "condition" | "file
     ...(country?.dial ? [`Country: ${country.en}`] : []),
     `Condition: ${form.condition}`,
     `Report files: ${form.files || "none yet"}`,
-    "The box for the consent was ticked.",
   ].join("\n");
-}
-
-/**
- * The approved consent text for a checkbox. In WhatsApp it ends with how to answer
- * ("press the button or write yes"), which makes no sense in a form.
- */
-export function formConsent(text: string): string {
-  const sentences = text.trim().match(/[^.!?؟\n]+[.!?؟]*\s*/g) ?? [text];
-  while (
-    sentences.length > 1 &&
-    /اضغط|اكتب|الزر|\b(press|write|reply|tap|button)\b/i.test(sentences.at(-1) ?? "")
-  ) {
-    sentences.pop();
-  }
-  return sentences.join("").trim();
 }
 
 /** The type a file really has, whatever it is called. */

@@ -15,10 +15,10 @@ import {
 } from "./training";
 
 /** The rule of the newest migration, as the database would give it. */
-const file = readFileSync("drizzle/migrations/0027_patient_care.sql", "utf8");
+const file = readFileSync("drizzle/migrations/0032_remove_consent_step.sql", "utf8");
 const proofRules = file.slice(
   file.indexOf("CREATE OR REPLACE FUNCTION private.missing_proof"),
-  file.indexOf("-- 7. The handover"),
+  file.indexOf("-- 2. Leads whose"),
 );
 const source = { proofRules, firstReply: null, emergency: null };
 const lessons = buildLessons(source);
@@ -32,10 +32,7 @@ describe("training lessons", () => {
   });
   it("read the proof of each step from the database's own rule", () => {
     const rules = readProofRules(proofRules);
-    assert.deepEqual(rules.get(4), [
-      "the patient's consent to share the reports",
-      "the reports sent to a hospital",
-    ]);
+    assert.deepEqual(rules.get(4), ["the reports sent to a hospital"]);
     assert.deepEqual(rules.get(7), []);
     assert.deepEqual(rules.get(16), [
       "the discharge checklist finished",

@@ -211,14 +211,8 @@ describe("the journey in the database", () => {
       );
     await ask("failed");
     assert.equal(await stage(), "reports_received");
-    // Since migration 0024 the patient's consent comes first.
+    // Since migration 0032 no consent is needed.
     const [request] = await ask("sent");
-    assert.equal(await stage(), "reports_received");
-    await assert.rejects(
-      move("staff", "medical_review"),
-      /Waiting for: the patient's consent to share the reports\./,
-    );
-    await as("staff", "SELECT record_phone_consent($1, 'Agreed on the phone')", [caseId]);
     assert.equal(await stage(), "medical_review");
 
     // "Mark replied" alone is no proof; the hospital's email is.

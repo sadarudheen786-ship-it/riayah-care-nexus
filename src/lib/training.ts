@@ -8,7 +8,7 @@
 import { TRAVEL_ITEMS, documentLabel, journeyStep } from "./case-journey";
 import { confirmationText, placeOfZone, reminderText } from "./calls";
 import { doctorReminderText } from "./doctor-calls";
-import { SUGGESTED_CONSENT, SUGGESTED_TEXTS, readFirstReply } from "./first-reply";
+import { SUGGESTED_TEXTS, readFirstReply } from "./first-reply";
 import { AREAS, type Area } from "./insights";
 import { STAGE_CHOICES, stageIndex, type WorkflowStage } from "./lead-stages";
 import { EMERGENCY_TEXT_MEANING, SUGGESTED_EMERGENCY_TEXT, readEmergencyText } from "./night-alert";
@@ -114,16 +114,6 @@ export const APPROVE_RULES: readonly Rule[] = [
     ],
   },
   {
-    rule: "Reports go to a hospital only after the patient agreed to it.",
-    ask: "The report is here, but the patient has not agreed to share it. What do you do?",
-    right: "Ask the patient for consent first",
-    wrong: [
-      "Send it to one hospital only",
-      "Send it without the name",
-      "Wait two days, then send it",
-    ],
-  },
-  {
     rule: "Fees, commissions and profit are for the admin only. Staff do not discuss them with patients or hospitals.",
     ask: "A hospital asks you about our commission. What do you do?",
     right: "Pass the question to the admin",
@@ -218,12 +208,6 @@ function fixedTexts(source: TrainingSource): TextPart[] {
       when: "When the patient's first report arrives",
       ...texts.report_received,
       isUsed: isOn,
-    },
-    {
-      name: "Consent",
-      when: "Under “Report received”, as long as the patient has not agreed to share the reports",
-      ...(own?.consent ?? SUGGESTED_CONSENT),
-      isUsed: isOn && Boolean(own?.consent),
     },
     {
       name: "Call, in the call hours",
