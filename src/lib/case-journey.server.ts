@@ -4,6 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingSchemaError } from "./hospital-profile";
 import { canManageLeads } from "./auth-access";
 import { readPatientId, replyWindowEnd, type Journey } from "./case-journey";
+import {
+  CHANNEL_LABELS,
+  SOCIAL_PROVIDERS,
+  replyWindow,
+  type PatientChannel,
+} from "./social/channels";
 import type { EmailAttachment } from "./email/resend.server";
 import { whatsappNumber } from "./quotation-link";
 import type { HospitalReading } from "./quotation-reply.server";
@@ -63,7 +69,8 @@ export async function leadForStaff(context: { supabase: unknown; userId: string 
 
 /**
  * Sends a text that a staff member wrote or approved, within 24 hours of the patient's
- * last message, and saves it in the conversation.
+ * last message, and saves it in the conversation. It goes to the chat the patient wrote in
+ * last: WhatsApp, Instagram or Facebook. The fixed automatic texts only ever go to WhatsApp.
  */
 export async function sendPatientWhatsApp(
   admin: SupabaseClient,
@@ -74,6 +81,10 @@ export async function sendPatientWhatsApp(
     /** Null for the fixed confirmation and reminder of a call. */
     staffId: string | null;
     text: string;
+    /** The chat to use, when it is not simply the last one. */
+    channel?: PatientChannel;
+    /** Somebody typed it in the reply box, so it is not a prepared message. */
+    isWrittenByHand?: boolean;
     buttons?: readonly { id: string; title: string }[];
     /** Photos after the text. Without a link, a photo could not be read. */
     images?: readonly { url: string | null; label: string }[];
@@ -83,13 +94,16 @@ export async function sendPatientWhatsApp(
     document?: { url: string; fileName: string };
   },
 ): Promise<string> {
-  const [comms, others] = await Promise.all([
+  const { lastSocialChat, sendPatientSocial } = await import("./social/reply.server");
+  const { channel, staffId } = params;
+  const [comms, others, social] = await Promise.all([
     admin
       .from("communications")
       .select("occurred_at, from_identifier")
       .eq("case_id", params.caseId)
       // A voice note opens the 24 hours as well.
       .in("channel", ["whatsapp", "voice_note"])
+      .or(`provider.is.null,provider.not.in.(${SOCIAL_PROVIDERS.join(",")})`)
       .eq("direction", "incoming")
       .is("deleted_at", null)
       .order("occurred_at", { ascending: false })
@@ -102,6 +116,9 @@ export async function sendPatientWhatsApp(
       .eq("direction", "inbound")
       .order("received_at", { ascending: false })
       .limit(1),
+    channel === "whatsapp" || staffId === null
+      ? null
+      : lastSocialChat(admin, params.caseId, channel),
   ]);
   if (comms.error || others.error) throw new Error("The messages could not be read. Try again.");
   const last = ((comms.data ?? []) as Row[])[0];
@@ -109,6 +126,25 @@ export async function sendPatientWhatsApp(
     .filter((at): at is string => typeof at === "string")
     .map((occurredAt) => ({ kind: "whatsapp", direction: "incoming", occurredAt }));
   const isOpen = replyWindowEnd(incoming) !== null;
+  if (channel && channel !== "whatsapp" && !social) {
+    throw new Error(`The patient did not write on ${CHANNEL_LABELS[channel]}.`);
+  }
+  if (social && staffId !== null) {
+    const isNewest = incoming.every((m) => Date.parse(m.occurredAt) < Date.parse(social.lastAt));
+    const isStillOpen = replyWindow(social.channel, social.lastAt, false).until !== null;
+    if (channel || (isNewest && isStillOpen)) {
+      if (params.document) {
+        throw new Error(
+          `The patient writes on ${CHANNEL_LABELS[social.channel]}, which takes no PDF from here. Send it by email or from your phone.`,
+        );
+      }
+      return sendPatientSocial(admin, social, {
+        ...params,
+        staffId,
+        isWrittenByHand: params.isWrittenByHand === true,
+      });
+    }
+  }
   if (!isOpen && !params.template) {
     throw new Error(
       "The patient's last message is over 24 hours old, so WhatsApp does not allow a reply from here. Use Open WhatsApp.",

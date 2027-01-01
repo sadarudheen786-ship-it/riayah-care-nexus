@@ -81,6 +81,7 @@ const ADMIN_ONLY_PATHS = [
   "/settings/embassies",
   "/settings/assistant",
   "/settings/health",
+  "/settings/social",
   "/settings/brand",
   "/clinic-partners",
   "/weekly-review",

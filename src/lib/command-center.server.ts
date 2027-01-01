@@ -21,6 +21,7 @@ import { LOW_RATING, MOMENT_LABEL, PULSE_ACTION, type PulseMoment } from "@/lib/
 import { SERVICE_ACTION } from "@/lib/services";
 import { TRUST_PACK_ACTION } from "@/lib/trust-pack";
 import { tidyPatientName } from "@/lib/email/hospital-email";
+import { SOCIAL_PROVIDERS } from "@/lib/social/channels";
 import { WITH_PATIENT } from "@/lib/email/patient-email";
 import { isMissingSchemaError } from "@/lib/hospital-profile";
 import { COACH_ACTION } from "@/lib/reply-coach";
@@ -88,7 +89,7 @@ export async function loadCommandCenter(
   const { data: caseRows, error } = await db
     .from("cases")
     .select(
-      "id, case_number, status, workflow_stage, created_at, coordinator_id, disease, diagnosis, persons!cases_person_id_fkey ( first_name, last_name, whatsapp_number, primary_phone )",
+      "id, case_number, status, workflow_stage, lead_source, created_at, coordinator_id, disease, diagnosis, persons!cases_person_id_fkey ( first_name, last_name, whatsapp_number, primary_phone )",
     )
     .eq("is_demo", false)
     .is("deleted_at", null)
@@ -114,6 +115,7 @@ export async function loadCommandCenter(
       createdAt: c.created_at as string,
       coordinatorId: str(c.coordinator_id),
       whatsapp: str(person?.whatsapp_number) ?? str(person?.primary_phone),
+      source: str(c.lead_source),
     };
   });
   const caseById = new Map(cases.map((c) => [c.caseId, c]));
@@ -295,7 +297,9 @@ export async function loadCommandCenter(
         db
           .from("communications")
           .select("id", { count: "exact", head: true })
-          .eq("channel", "whatsapp")
+          .or(
+            `channel.eq.whatsapp,and(channel.eq.note,provider.in.(${SOCIAL_PROVIDERS.join(",")}))`,
+          )
           .eq("direction", "incoming")
           .gte("occurred_at", range.start)
           .lt("occurred_at", range.end),

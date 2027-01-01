@@ -6,6 +6,7 @@ import { Building2, ChevronRight, Hourglass, Lock, MessageSquareReply } from "lu
 import { CoordinatorPicker, MoveStageButton, ReopenLeadButton } from "./LeadActions";
 import { LeadActionSheet, type SheetAction } from "./LeadActionSheet";
 import { useCanManageLeads } from "./lead-action-hooks";
+import { ChannelIcon } from "@/components/common/ChannelIcon";
 import { JourneyProgress } from "@/components/common/JourneyProgress";
 import { PatientAvatar } from "@/components/common/PatientAvatar";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,7 @@ import { WITH_HOSPITAL } from "@/lib/command-center";
 import { isLostStatus, leadsFor, waitingText, type LeadFilter } from "@/lib/lead-filters";
 import { stageLabel } from "@/lib/lead-stages";
 import type { LeadRow } from "@/lib/leads.functions";
+import { sourceChannel } from "@/lib/social/channels";
 import { cn } from "@/lib/utils";
 
 /** Easy to tap on a phone, compact on a computer. */
@@ -109,6 +111,11 @@ function LeadItem({
             {lead.name}
           </p>
           <p className="break-words text-[13px] text-muted-foreground">
+            <ChannelIcon
+              channel={sourceChannel(lead.source)}
+              isNamed
+              className="mr-1.5 inline h-3.5 w-3.5"
+            />
             {lead.leadId}, <bdi>{lead.condition ?? "condition not stated yet"}</bdi>
           </p>
         </div>
@@ -151,7 +158,7 @@ function LeadItem({
                 className={TAP}
                 onClick={() => onAction("reply")}
               >
-                <MessageSquareReply className="mr-1.5 h-4 w-4" /> Reply on WhatsApp
+                <MessageSquareReply className="mr-1.5 h-4 w-4" /> Reply
               </Button>
               {hospital ? (
                 <Button

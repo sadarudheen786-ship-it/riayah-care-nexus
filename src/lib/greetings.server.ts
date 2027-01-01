@@ -6,6 +6,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readLead, LEAD_COLUMNS } from "./calls.server";
+import { WITH_PATIENT } from "./email/patient-email";
 import { sendPatientWhatsApp } from "./case-journey.server";
 import { indiaDayRange } from "./command-center";
 import { claim, release } from "./doctor-calls.server";
@@ -219,7 +220,7 @@ async function isWaitingForAnswer(admin: SupabaseClient, caseId: string, now: Da
       .from("communications")
       .select("direction, occurred_at")
       .eq("case_id", caseId)
-      .in("channel", ["whatsapp", "voice_note"])
+      .or(WITH_PATIENT)
       .is("deleted_at", null)
       .order("occurred_at", { ascending: false })
       .limit(1),
@@ -360,6 +361,7 @@ async function sendOne(
     }
     const lead = readLead(found);
     await sendPatientWhatsApp(admin, {
+      channel: "whatsapp",
       caseId,
       personId: lead.personId,
       person: lead.person as Row | null,

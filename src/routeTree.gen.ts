@@ -62,6 +62,7 @@ import { Route as SettingsEmbassiesRouteImport } from './routes/settings_.embass
 import { Route as SettingsFinanceRouteImport } from './routes/settings_.finance'
 import { Route as SettingsGreetingsRouteImport } from './routes/settings_.greetings'
 import { Route as SettingsHealthRouteImport } from './routes/settings_.health'
+import { Route as SettingsSocialRouteImport } from './routes/settings_.social'
 import { Route as ApiIntakeLeadRouteImport } from './routes/api/intake/lead'
 import { Route as HospitalsHospitalIdNegotiationRouteImport } from './routes/hospitals_.$hospitalId_.negotiation'
 import { Route as QuotationsPreviewMobileRouteImport } from './routes/quotations.preview_.mobile'
@@ -339,6 +340,11 @@ const SettingsHealthRoute = SettingsHealthRouteImport.update({
   path: '/settings/health',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsSocialRoute = SettingsSocialRouteImport.update({
+  id: '/settings_/social',
+  path: '/settings/social',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiIntakeLeadRoute = ApiIntakeLeadRouteImport.update({
   id: '/api/intake/lead',
   path: '/api/intake/lead',
@@ -451,6 +457,7 @@ export interface FileRoutesByFullPath {
   '/settings/finance': typeof SettingsFinanceRoute
   '/settings/greetings': typeof SettingsGreetingsRoute
   '/settings/health': typeof SettingsHealthRoute
+  '/settings/social': typeof SettingsSocialRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/hospitals/$hospitalId/negotiation': typeof HospitalsHospitalIdNegotiationRoute
@@ -517,6 +524,7 @@ export interface FileRoutesByTo {
   '/settings/finance': typeof SettingsFinanceRoute
   '/settings/greetings': typeof SettingsGreetingsRoute
   '/settings/health': typeof SettingsHealthRoute
+  '/settings/social': typeof SettingsSocialRoute
   '/quotations': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/hospitals/$hospitalId/negotiation': typeof HospitalsHospitalIdNegotiationRoute
@@ -584,6 +592,7 @@ export interface FileRoutesById {
   '/settings_/finance': typeof SettingsFinanceRoute
   '/settings_/greetings': typeof SettingsGreetingsRoute
   '/settings_/health': typeof SettingsHealthRoute
+  '/settings_/social': typeof SettingsSocialRoute
   '/quotations/': typeof QuotationsIndexRoute
   '/api/intake/lead': typeof ApiIntakeLeadRoute
   '/hospitals_/$hospitalId_/negotiation': typeof HospitalsHospitalIdNegotiationRoute
@@ -652,6 +661,7 @@ export interface FileRouteTypes {
     | '/settings/finance'
     | '/settings/greetings'
     | '/settings/health'
+    | '/settings/social'
     | '/quotations/'
     | '/api/intake/lead'
     | '/hospitals/$hospitalId/negotiation'
@@ -718,6 +728,7 @@ export interface FileRouteTypes {
     | '/settings/finance'
     | '/settings/greetings'
     | '/settings/health'
+    | '/settings/social'
     | '/quotations'
     | '/api/intake/lead'
     | '/hospitals/$hospitalId/negotiation'
@@ -784,6 +795,7 @@ export interface FileRouteTypes {
     | '/settings_/finance'
     | '/settings_/greetings'
     | '/settings_/health'
+    | '/settings_/social'
     | '/quotations/'
     | '/api/intake/lead'
     | '/hospitals_/$hospitalId_/negotiation'
@@ -851,6 +863,7 @@ export interface RootRouteChildren {
   SettingsFinanceRoute: typeof SettingsFinanceRoute
   SettingsGreetingsRoute: typeof SettingsGreetingsRoute
   SettingsHealthRoute: typeof SettingsHealthRoute
+  SettingsSocialRoute: typeof SettingsSocialRoute
   QuotationsIndexRoute: typeof QuotationsIndexRoute
   ApiIntakeLeadRoute: typeof ApiIntakeLeadRoute
   HospitalsHospitalIdNegotiationRoute: typeof HospitalsHospitalIdNegotiationRoute
@@ -1238,6 +1251,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings_/social': {
+      id: '/settings_/social'
+      path: '/settings/social'
+      fullPath: '/settings/social'
+      preLoaderRoute: typeof SettingsSocialRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/intake/lead': {
       id: '/api/intake/lead'
       path: '/api/intake/lead'
@@ -1371,6 +1391,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsFinanceRoute: SettingsFinanceRoute,
   SettingsGreetingsRoute: SettingsGreetingsRoute,
   SettingsHealthRoute: SettingsHealthRoute,
+  SettingsSocialRoute: SettingsSocialRoute,
   QuotationsIndexRoute: QuotationsIndexRoute,
   ApiIntakeLeadRoute: ApiIntakeLeadRoute,
   HospitalsHospitalIdNegotiationRoute: HospitalsHospitalIdNegotiationRoute,

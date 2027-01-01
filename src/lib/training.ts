@@ -68,6 +68,16 @@ export const APPROVE_RULES: readonly Rule[] = [
     ],
   },
   {
+    rule: "On WhatsApp, Instagram and Facebook we can reply from RiayahOS for 24 hours after the patient's last message. On Instagram and Facebook nothing is answered by itself.",
+    ask: "A new patient writes on Instagram. Who answers?",
+    right: "One of us, within 24 hours: nothing goes out by itself there",
+    wrong: [
+      "The automatic first reply, as on WhatsApp",
+      "The AI, and we read it later",
+      "Nobody: Instagram messages do not reach RiayahOS",
+    ],
+  },
+  {
     rule: "We never diagnose and never give medical advice. Questions about the illness go to the hospital.",
     ask: "A patient asks: “Do I really need this surgery?” What do you do?",
     right: "Ask the hospital's doctor and pass on the answer",

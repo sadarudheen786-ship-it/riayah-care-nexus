@@ -146,7 +146,7 @@ export function ReplyCoach({
       toast.error("Could not copy. Select the text and copy it.");
       return;
     }
-    toast.success("Copied. Paste it in WhatsApp.");
+    toast.success("Copied. Paste it in the chat.");
     // Only a note for the timeline: the copy itself has worked.
     await noteCopied({ data: { caseId: ws.caseId, style: suggestion.style } }).catch(() => null);
   };
@@ -319,7 +319,7 @@ export function ReplyCoach({
             <BrandNotes text={reply.ar} />
             <Button className="h-11 w-full sm:h-9" onClick={() => void use(reply)}>
               {canReplyHere ? <PenLine /> : <Copy />}
-              {canReplyHere ? "Use this" : "Copy for WhatsApp"}
+              {canReplyHere ? "Use this" : "Copy the text"}
             </Button>
           </div>
         ) : null}

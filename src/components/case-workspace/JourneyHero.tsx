@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Check, ChevronRight, Lock, MapPin } from "lucide-react";
+import { ChannelIcon } from "@/components/common/ChannelIcon";
 import { PatientAvatar } from "@/components/common/PatientAvatar";
 import {
   JOURNEY_CHAPTERS,
@@ -8,6 +9,7 @@ import {
   lifecycleIndex,
 } from "@/lib/case-workspace";
 import type { CaseWorkspace } from "@/lib/case-workspace.functions";
+import { sourceChannel } from "@/lib/social/channels";
 import { cn } from "@/lib/utils";
 
 type State = "done" | "here" | "ahead";
@@ -60,6 +62,11 @@ export function JourneyHero({
             {ws.patient.name}
           </h1>
           <p className="break-words text-sm text-hero-muted">
+            <ChannelIcon
+              channel={ws.replyWindows[0]?.channel ?? sourceChannel(ws.source)}
+              isNamed
+              className="mr-1.5 inline h-4 w-4"
+            />
             {ws.leadId}, {place || "country not stated"}
             {ws.condition ? (
               <>

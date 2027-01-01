@@ -4,6 +4,7 @@
  * service-role client. The brief is internal and never sent to the patient.
  */
 
+import { chatChannel } from "@/lib/social/channels";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { ReportExtraction } from "@/lib/intake/ai-schemas";
@@ -42,7 +43,7 @@ export async function loadCaseEvidence(admin: Admin, caseId: string): Promise<Ca
       .limit(50),
     admin
       .from("communications")
-      .select("channel, direction, body, occurred_at")
+      .select("channel, provider, direction, body, occurred_at")
       .eq("case_id", caseId)
       .eq("direction", "incoming")
       .is("deleted_at", null)
@@ -81,7 +82,7 @@ export async function loadCaseEvidence(admin: Admin, caseId: string): Promise<Ca
     if (body.startsWith(VOICE_PREFIX)) {
       const v = parseVoiceNote(body);
       if (v.transcript || v.english) voiceNotes.push({ at: c.occurred_at as string, ...v });
-    } else if (c.channel === "whatsapp") {
+    } else if (chatChannel(c.channel, c.provider)) {
       messages.push({ at: c.occurred_at as string, text: body });
     }
   }

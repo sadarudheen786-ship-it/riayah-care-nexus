@@ -1,11 +1,14 @@
-import { Mail, MessageCircle, MessagesSquare, Mic } from "lucide-react";
+import { Facebook, Instagram, Mail, MessageCircle, MessagesSquare, Mic } from "lucide-react";
 import { ConfirmMessage } from "./ConfirmMessage";
 import { listedStage } from "@/lib/case-journey";
 import type { CaseWorkspace, WorkspaceMessage } from "@/lib/case-workspace.functions";
+import { CHANNEL_LABELS } from "@/lib/social/channels";
 import { cn } from "@/lib/utils";
 
 const KIND_ICON: Record<WorkspaceMessage["kind"], typeof Mail> = {
   whatsapp: MessageCircle,
+  instagram: Instagram,
+  facebook: Facebook,
   voice: Mic,
   email: Mail,
   other: MessagesSquare,
@@ -13,6 +16,8 @@ const KIND_ICON: Record<WorkspaceMessage["kind"], typeof Mail> = {
 
 const KIND_LABEL: Record<WorkspaceMessage["kind"], string> = {
   whatsapp: "WhatsApp",
+  instagram: "Instagram",
+  facebook: "Facebook",
   voice: "Voice note",
   email: "Email",
   other: "Message",
@@ -82,7 +87,11 @@ export function Conversation({
               <span className="flex min-w-0 items-center gap-1.5">
                 <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="min-w-0">
-                  {KIND_LABEL[m.kind]} · {outgoing ? "Sent" : "Received"}
+                  {KIND_LABEL[m.kind]}
+                  {m.kind === "voice" && m.channel && m.channel !== "whatsapp"
+                    ? ` (${CHANNEL_LABELS[m.channel]})`
+                    : ""}{" "}
+                  · {outgoing ? "Sent" : "Received"}
                   {m.counterpart ? ` · ${m.counterpart}` : ""}
                 </span>
               </span>

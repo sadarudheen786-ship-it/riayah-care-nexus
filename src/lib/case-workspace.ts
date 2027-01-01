@@ -26,7 +26,8 @@ import { TRUST_PACK_ACTION, trustPackEventText } from "./trust-pack";
 import { SOURCE_LABELS, isLeadSource } from "./lead-origin";
 import { COACH_ACTION, coachEventText } from "./reply-coach";
 import { AGENT_ACTION, agentEventText } from "./agent-timeline";
-import { documentLabel, travelItemLabel } from "./case-journey";
+import { documentLabel, isChatKind, travelItemLabel } from "./case-journey";
+import { socialChannel, type PatientChannel } from "./social/channels";
 import { stripQuotedReply } from "./email/inbound";
 import {
   STAGE_CHOICES,
@@ -84,7 +85,7 @@ export type LeadAction = { kind: LeadActionKind; label: string };
 export function leadAction(kind: LeadActionKind, workflowStage: string): LeadAction {
   const next = nextStageChoice(workflowStage);
   const labels: Record<LeadActionKind, string> = {
-    reply: "Reply on WhatsApp",
+    reply: "Reply to the patient",
     assign: "Assign coordinator",
     hospital: "Send to hospital",
     remind: "Send hospital reminder",
@@ -106,13 +107,13 @@ export function waitingHint(hours: number): string {
   return `Patient waiting for a reply (${waited}).`;
 }
 
-/** Hours since the first incoming WhatsApp message after our last outgoing one; null if none. */
+/** Hours since the first incoming chat message after our last outgoing one; null if none. */
 export function patientWaitingHours(
   messages: ReadonlyArray<{ kind: string; direction: string; occurredAt: string }>,
   now = new Date(),
 ): number | null {
   const chat = messages
-    .filter((m) => m.kind === "whatsapp" || m.kind === "voice")
+    .filter((m) => isChatKind(m.kind))
     .sort((a, b) => new Date(a.occurredAt).getTime() - new Date(b.occurredAt).getTime());
   const outgoing = (d: string) => d === "outgoing" || d === "outbound";
   let lastOut = -1;
@@ -133,18 +134,21 @@ export function whatsappChatUrl(number: string | null | undefined): string | nul
   return digits.length >= 8 ? `https://wa.me/${digits}` : null;
 }
 
-export type ConversationKind = "whatsapp" | "voice" | "email" | "other";
+export type ConversationKind = PatientChannel | "voice" | "email" | "other";
 
 export const VOICE_PREFIX = "Voice note transcript:";
 
 export function conversationKind(
   channel: string | null | undefined,
   body: string | null | undefined,
+  provider?: string | null,
 ): ConversationKind {
   // Without its words yet, a voice note has only its channel.
   if (channel === "voice_note" || (body ?? "").startsWith(VOICE_PREFIX)) return "voice";
   if (channel === "email") return "email";
-  if (channel === "whatsapp") return "whatsapp";
+  const social = socialChannel(provider);
+  if (social) return social;
+  if (channel === "whatsapp" || channel === "instagram" || channel === "facebook") return channel;
   return "other";
 }
 
@@ -498,6 +502,12 @@ export function auditEventText(
       };
     case "reopened":
       return { title: "Lead reopened", detail: null, byAi: false };
+    case "leads_joined":
+      return {
+        title: str(change.from) ? `Joined with ${str(change.from)}` : "Joined with another lead",
+        detail: "The messages and files of both leads are here",
+        byAi: false,
+      };
     case "priority_override":
       return { title: "Priority changed by staff", detail: str(change.reason), byAi: false };
     case "whatsapp_report_read":

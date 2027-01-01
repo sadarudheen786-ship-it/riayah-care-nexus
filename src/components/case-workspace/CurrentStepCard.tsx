@@ -116,7 +116,7 @@ export function CurrentStepCard({ ws, actions }: { ws: CaseWorkspace; actions: S
         <div className="flex flex-wrap items-end gap-2">
           {has("reply") ? (
             <Button size="sm" variant={isReady ? "outline" : "default"} onClick={actions.onReply}>
-              <MessageSquareReply className="mr-1.5 h-3.5 w-3.5" /> Reply on WhatsApp
+              <MessageSquareReply className="mr-1.5 h-3.5 w-3.5" /> Reply to the patient
             </Button>
           ) : null}
           {has("reports") ? (

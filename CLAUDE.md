@@ -35,6 +35,12 @@ Standing rules from the owner for every session. Read [AGENTS.md](AGENTS.md) too
   when a patient picks a call time, the reminder 1 hour before a call or doctor video call, and
   the emergency text at night to a patient in India (call 112 or go to the hospital's emergency
   department, we are calling you now; approved by an admin in Settings > Agents).
+- **Instagram and Facebook:** the same rules as WhatsApp, in the same conversation
+  (`src/lib/social`). There is no automatic text at all there until the owner approves one. A
+  reply is possible for 24 hours after the patient's last message; the Human Agent tag (7 days)
+  only after Meta approved it (Settings > Instagram and Facebook), and only for what a person
+  writes by hand, never for a prepared message. Two leads of one person are joined only by staff,
+  never by RiayahOS itself.
 - **Greetings and offers:** never to a patient with an open complaint or a low rating, one who
   asked not to be contacted, or one who passed away. "Stop" from a patient means no greetings
   and no family offers, for good. Never contact a family member who did not write to us.
@@ -87,7 +93,7 @@ tracked by git. Never log patient names, phones, messages or medical content.
 | `WHATSAPP_PHONE_NUMBER_ID`                                                              | Which business number the webhook accepts                                                    | Yes, for WhatsApp                                                   |
 | `WHATSAPP_ACCESS_TOKEN`                                                                 | Downloading WhatsApp media and sending automatic replies                                     | For media and replies; without it media waits as "download pending" |
 | `WHATSAPP_AUTO_REPLY`                                                                   | `on` sends the welcome and report-received replies (`src/lib/whatsapp-replies.ts`)           | No; default off                                                     |
-| `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN`                                           | Messenger/Instagram/lead-ad webhook                                                          | For the Meta webhook                                                |
+| `META_VERIFY_TOKEN`, `META_PAGE_ACCESS_TOKEN`                                           | Instagram and Facebook messages (Page token of "Riayah Care") and lead ads                   | For those messages; else `WHATSAPP_VERIFY_TOKEN`                    |
 | `RIAYAH_INTAKE_KEY`, `LEAD_INTAKE_SECRET`                                               | n8n and public intake endpoints                                                              | For those endpoints                                                 |
 | `AI_PROVIDER`                                                                           | `workers` (Cloudflare Workers AI) or `anthropic` (Claude) reads messages, reports and photos | No; default `workers`                                               |
 | `WORKERS_AI_MODEL`                                                                      | Workers AI vision/JSON model                                                                 | No; default `@cf/meta/llama-4-scout-17b-16e-instruct`               |

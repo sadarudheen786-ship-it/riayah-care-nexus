@@ -18,7 +18,7 @@ export function whatsappAccessToken(): string | null {
   return token ? token : null;
 }
 
-async function readBounded(response: Response, limit: number): Promise<Uint8Array | null> {
+export async function readBounded(response: Response, limit: number): Promise<Uint8Array | null> {
   const declared = Number(response.headers.get("content-length") ?? "0");
   if (Number.isFinite(declared) && declared > limit) return null;
   const reader = response.body?.getReader();

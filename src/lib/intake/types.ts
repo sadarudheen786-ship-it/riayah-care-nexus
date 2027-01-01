@@ -143,6 +143,8 @@ export type IntakeInput = {
   externalEventId?: string | null;
   receivedAt?: string | null;
   contact: IntakeContact;
+  /** Asks the channel for the name, only for somebody who writes for the first time. */
+  findName?: () => Promise<string | null>;
   message?: string | null;
   attribution?: AttributionInput | null;
   media?: IntakeMedia | null;

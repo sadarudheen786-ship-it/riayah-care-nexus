@@ -9,6 +9,7 @@ import {
   Gift,
   Copy,
   HeartPulse,
+  Instagram,
   Landmark,
   Megaphone,
   MessageCircleQuestion,
@@ -113,6 +114,12 @@ const SETTINGS_PAGES = [
     icon: MessageCircleQuestion,
     title: "Assistant numbers",
     about: "Which phones may ask the CRM questions on WhatsApp, and what was asked.",
+  },
+  {
+    to: "/settings/social",
+    icon: Instagram,
+    title: "Instagram and Facebook",
+    about: "Connects the messages of the Instagram account and the Facebook Page.",
   },
   {
     to: "/settings/health",

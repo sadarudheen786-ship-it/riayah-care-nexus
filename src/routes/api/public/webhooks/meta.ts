@@ -1,28 +1,22 @@
 /**
  * Meta webhook for Facebook Messenger, Instagram Direct and lead-ad forms.
  * Signature-verified with META_APP_SECRET; feeds the same central intake pipeline
- * as WhatsApp and the website. Not connected to a live Meta app until the Meta
- * credentials are configured.
+ * as WhatsApp and the website. There is no automatic reply on Instagram or Facebook.
  */
 
 import { createFileRoute } from "@tanstack/react-router";
+import { runAfterResponse } from "@/lib/after-response.server";
 import { META_GRAPH_URL } from "@/lib/meta-graph";
 import { ingestIntakeEvent } from "@/lib/intake/pipeline.server";
 import { verifyMetaSignature } from "@/lib/intake/security.server";
 import type { IntakeChannel } from "@/lib/intake/types";
+import { parseSocialWebhook } from "@/lib/social/payload";
 
 const MAX_BODY_BYTES = 1_000_000;
 
 function json(data: unknown, status = 200) {
   return Response.json(data, { status, headers: { "cache-control": "no-store" } });
 }
-
-type MessagingEvent = {
-  sender?: { id?: string };
-  recipient?: { id?: string };
-  timestamp?: number;
-  message?: { mid?: string; text?: string; attachments?: Array<{ type?: string }> };
-};
 
 type LeadgenValue = {
   leadgen_id?: string;
@@ -42,7 +36,6 @@ type MetaPayload = {
   entry?: Array<{
     id?: string;
     time?: number;
-    messaging?: MessagingEvent[];
     changes?: Array<{ field?: string; value?: LeadgenValue }>;
   }>;
 };
@@ -107,29 +100,13 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
           return json({ error: "Invalid JSON" }, 400);
         }
 
-        const objectType = payload.object;
-        const baseChannel: IntakeChannel =
-          objectType === "instagram" ? "instagram" : objectType === "page" ? "messenger" : "other";
-
-        let processed = 0;
+        // Messages from Instagram Direct and Facebook Messenger.
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { takeSocialMessages } = await import("@/lib/social/inbound.server");
+        const messages = await takeSocialMessages(supabaseAdmin, parseSocialWebhook(payload));
+        let processed = messages.processed;
 
         for (const entry of payload.entry ?? []) {
-          for (const event of entry.messaging ?? []) {
-            const text = event.message?.text;
-            const senderId = event.sender?.id;
-            if (!senderId || (!text && !event.message?.attachments?.length)) continue;
-            await ingestIntakeEvent({
-              channel: baseChannel,
-              provider: `meta_${objectType ?? "unknown"}`,
-              externalEventId: event.message?.mid ?? null,
-              receivedAt: event.timestamp ? new Date(event.timestamp).toISOString() : null,
-              contact: { handle: senderId },
-              message: text ?? null,
-              rawPayload: event,
-            });
-            processed += 1;
-          }
-
           for (const change of entry.changes ?? []) {
             if (change.field !== "leadgen" || !change.value?.leadgen_id) continue;
             const value = change.value;
@@ -177,6 +154,7 @@ export const Route = createFileRoute("/api/public/webhooks/meta")({
           }
         }
 
+        await runAfterResponse(request, "social", messages.later);
         return json({ ok: true, processed });
       },
     },

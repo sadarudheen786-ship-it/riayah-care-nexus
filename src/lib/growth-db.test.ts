@@ -3,7 +3,9 @@
  * trust packs), 0024 (consent, quotation checks, ratings, services), 0025 (the public form,
  * the content calendar), 0026 (reviews, complaints), 0027 (arrival, night alerts, discharge,
  * handover), 0028 (staying in touch), 0029 (money, serious complications), 0030 (weekly
- * review, assistant, system health) 0031 (brand kit, training, clinics) and 0032 (no consent step) in the database, tested on a small local database with every real migration applied. Made-up data only.
+ * review, assistant, system health), 0031 (brand kit, training, clinics), 0032 (no consent step)
+ * and 0033 (joining leads) in the database, tested on a small local database with every real
+ * migration applied. Made-up data only.
  */
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -68,7 +70,7 @@ const call = (offerId: string, caseId: string, from: string, to: string) =>
     [offerId, caseId, from, to],
   );
 
-describe("migrations 0022 to 0032", () => {
+describe("migrations 0022 to 0033", () => {
   before(async () => {
     await db.exec(SUPABASE);
     const files = [...sqlFiles("supabase/migrations"), ...sqlFiles("drizzle/migrations")];
@@ -100,6 +102,81 @@ describe("migrations 0022 to 0032", () => {
   it("fills in the ad of earlier leads", async () => {
     const [row] = await as("server", "SELECT ad_id, ad_name, source_type FROM lead_attribution");
     assert.deepEqual(row, { ad_id: "ad-9", ad_name: "Knee", source_type: "ad" });
+  });
+
+  it("joins an Instagram lead with the lead of the same person, by staff only", async () => {
+    const one = async (sql: string, params: unknown[]) => (await as("server", sql, params))[0];
+    const lead = async (name: string, provider: string) => {
+      const person = await one("INSERT INTO persons (first_name) VALUES ($1) RETURNING id", [name]);
+      const row = await one("INSERT INTO cases (person_id) VALUES ($1) RETURNING id, case_number", [
+        person.id,
+      ]);
+      await as(
+        "server",
+        `INSERT INTO communications (case_id, person_id, channel, direction, body, provider, from_identifier)
+         VALUES ($1, $2, 'note', 'incoming', 'hello', $3, 'account-1')`,
+        [row.id, person.id, provider],
+      );
+      return { id: row.id as string, number: row.case_number, person: person.id as string };
+    };
+    const join = (who: Who, from: string, into: string) =>
+      as(who, "SELECT public.join_social_lead($1, $2)", [from, into]);
+    const known = await lead("Known", "meta_whatsapp");
+    const social = await lead("Same", "meta_instagram");
+    await as(
+      "server",
+      `INSERT INTO lead_intake_events (channel, provider, contact_handle, case_id, person_id)
+       VALUES ('instagram', 'meta_instagram', 'account-1', $1, $2)`,
+      [social.id, social.person],
+    );
+    await as(
+      "server",
+      `INSERT INTO documents (case_id, person_id, document_type, storage_path, title)
+       VALUES ($1, $2, 'medical_report', 'made-up/1', 'Report')`,
+      [social.id, social.person],
+    );
+
+    await assert.rejects(join("viewer", social.id, known.id), /role cannot change/);
+    await assert.rejects(join("staff", social.id, social.id), /same lead/);
+    await assert.rejects(join("staff", known.id, social.id), /Only a lead from Instagram/);
+
+    await join("staff", social.id, known.id);
+    for (const table of ["communications", "lead_intake_events", "documents"]) {
+      const rows = await as("server", `SELECT person_id FROM ${table} WHERE case_id = $1`, [
+        known.id,
+      ]);
+      assert.equal(rows.length, table === "communications" ? 2 : 1, table);
+      assert.ok(
+        rows.every((r) => r.person_id === known.person),
+        table,
+      );
+    }
+    // Hidden, not deleted.
+    const old = await one("SELECT deleted_at FROM cases WHERE id = $1", [social.id]);
+    const person = await one("SELECT deleted_at FROM persons WHERE id = $1", [social.person]);
+    assert.ok(old.deleted_at && person.deleted_at);
+    const log = await one(
+      "SELECT human_change->>'from' AS lead FROM ai_intake_audit WHERE case_id = $1 AND action = 'leads_joined'",
+      [known.id],
+    );
+    assert.equal(log.lead, social.number);
+
+    await as(
+      "server",
+      "INSERT INTO app_settings (key, value) VALUES ('social_messages', '{\"human_agent\": true}')",
+    );
+    await as("server", "DELETE FROM app_settings WHERE key = 'social_messages'");
+
+    // A lead with other work on it keeps everything where it is.
+    const busy = await lead("Busy", "meta_page");
+    await as(
+      "server",
+      "INSERT INTO complaint_alerts (case_id, message_key, message_at, reasons) VALUES ($1, 'k', now(), '{angry}')",
+      [busy.id],
+    );
+    await assert.rejects(join("staff", busy.id, known.id), /other work on it already/);
+    const kept = await as("server", "SELECT id FROM communications WHERE case_id = $1", [busy.id]);
+    assert.equal(kept.length, 1);
   });
 
   it("shows ad costs, settings and insights to admins only", async () => {

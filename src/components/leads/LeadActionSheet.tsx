@@ -20,7 +20,7 @@ export type SheetLead = { caseId: string; leadId: string; name: string };
 export type SheetAction = { lead: SheetLead; kind: "reply" | "hospital" | "remind" };
 
 const DESCRIPTION: Record<SheetAction["kind"], string> = {
-  reply: "Reply on WhatsApp",
+  reply: "Reply to the patient",
   hospital: "Send to hospital",
   remind: "Hospital requests",
 };

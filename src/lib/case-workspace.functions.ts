@@ -18,6 +18,12 @@ import type { CaseQuotation, HospitalPatientId } from "./case-journey.server";
 import { countryFromPhone, leadDisplayId } from "./phone-country";
 import { leadOrigin, type LeadOrigin } from "./lead-origin";
 import { stageLabel } from "./lead-stages";
+import {
+  chatChannel,
+  replyWindows,
+  type PatientChannel,
+  type ReplyWindow,
+} from "./social/channels";
 import { tidyPatientName } from "./email/hospital-email";
 import {
   attachmentBadges,
@@ -56,6 +62,8 @@ export type WorkspaceReport = {
 export type WorkspaceMessage = {
   id: string;
   kind: ConversationKind;
+  /** The chat it can be answered in. */
+  channel: PatientChannel | null;
   direction: string;
   occurredAt: string;
   subject: string | null;
@@ -122,10 +130,12 @@ export type CaseWorkspace = {
   };
   coordinator: { id: string; name: string } | null;
   brief: LeadAiBrief | null;
-  /** Hours since the patient's first unanswered WhatsApp message; null when nobody waits. */
+  /** Hours since the patient's first unanswered message; null when nobody waits. */
   waitingHours: number | null;
-  /** Until when WhatsApp allows a reply from here; null when it does not. */
+  /** Until when a prepared message can be sent from here; null when it cannot. */
   replyUntil: string | null;
+  /** The chats the patient wrote in, the newest first, and how long each is open. */
+  replyWindows: ReplyWindow[];
   /** Null until migration 0019 is applied. */
   journey: Journey | null;
   travel: Array<{ item: string; done: boolean; by: string | null; at: string | null }>;
@@ -223,6 +233,7 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { loadCaseJourney } = await import("./case-journey.server");
+    const { hasHumanAgent } = await import("./social/inbound.server");
     const [
       extra,
       briefs,
@@ -235,6 +246,7 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
       requests,
       attribution,
       sourceSet,
+      humanAgent,
     ] = await Promise.all([
       loadCaseJourney(db, caseId),
       db
@@ -297,6 +309,7 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
         .limit(1),
       // A column of migration 0022: without it nothing was set.
       db.from("cases").select("source_set").eq("id", caseId).maybeSingle(),
+      hasHumanAgent(supabaseAdmin as unknown as SupabaseClient),
     ]);
     for (const result of [
       briefs,
@@ -385,11 +398,12 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
     const conversation: WorkspaceMessage[] = [
       ...commRows.map((m) => {
         const body = str(m.body);
-        const kind = conversationKind(str(m.channel), body);
+        const kind = conversationKind(str(m.channel), body, str(m.provider));
         const incoming = m.direction === "incoming";
         return {
           id: `c:${m.id as string}`,
           kind,
+          channel: chatChannel(m.channel, m.provider),
           direction: (m.direction as string) ?? "incoming",
           occurredAt: m.occurred_at as string,
           subject: str(m.subject),
@@ -409,6 +423,8 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
       ...((leadMessages.data ?? []) as Row[]).map((m) => ({
         id: `m:${m.id as string}`,
         kind: conversationKind(str(m.source), str(m.text)),
+        // Only WhatsApp has a number to answer to; the others came through another tool.
+        channel: m.source === "whatsapp" ? ("whatsapp" as const) : null,
         direction: (m.direction as string) ?? "incoming",
         occurredAt: m.received_at as string,
         subject: null,
@@ -549,6 +565,7 @@ export const getCaseWorkspace = createServerFn({ method: "GET" })
       brief: briefRows[0] ?? null,
       waitingHours: patientWaitingHours(conversation),
       replyUntil: replyWindowEnd(conversation),
+      replyWindows: replyWindows(conversation, humanAgent),
       journey: extra.journey,
       travel: extra.travel.map(({ byId, ...tick }) => ({
         ...tick,

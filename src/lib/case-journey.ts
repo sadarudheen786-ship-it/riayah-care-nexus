@@ -6,6 +6,7 @@
  */
 
 import { STAGE_CHOICES, stageIndex, type WorkflowStage } from "./lead-stages";
+import { PATIENT_CHANNELS } from "./social/channels";
 
 export const NEEDS_JOURNEY_MIGRATION =
   "Apply migration 0019 (case journey and proof) in Supabase first.";
@@ -76,7 +77,7 @@ export type JourneyStep = { todo: string; parts: StepPart[]; uploads: CaseDocume
 
 const STEPS: Partial<Record<WorkflowStage, JourneyStep>> = {
   lead_captured: {
-    todo: "Reply to the patient on WhatsApp and ask for the medical reports.",
+    todo: "Reply to the patient and ask for the medical reports.",
     parts: ["reply"],
     uploads: [],
   },
@@ -182,9 +183,12 @@ export const JOURNEYS_PER_CALL = 20;
 /* ---------- the WhatsApp reply window ---------- */
 
 const REPLY_WINDOW_MS = 24 * 60 * 60_000;
+/** The chats with the patient: emails and notes are not one. */
+export const isChatKind = (kind: string) =>
+  kind === "voice" || (PATIENT_CHANNELS as readonly string[]).includes(kind);
 
 /**
- * WhatsApp lets a business write freely for 24 hours after the patient's last
+ * Meta lets a business write freely (WhatsApp, Instagram, Facebook) for 24 hours after the patient's last
  * message. Returns the end of that time, or null when it is over (or never began).
  */
 export function replyWindowEnd(
@@ -193,12 +197,7 @@ export function replyWindowEnd(
 ): string | null {
   const last = Math.max(
     ...messages
-      .filter(
-        (m) =>
-          (m.kind === "whatsapp" || m.kind === "voice") &&
-          m.direction !== "outgoing" &&
-          m.direction !== "outbound",
-      )
+      .filter((m) => isChatKind(m.kind) && m.direction !== "outgoing" && m.direction !== "outbound")
       .map((m) => new Date(m.occurredAt).getTime()),
   );
   const end = last + REPLY_WINDOW_MS;

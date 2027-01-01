@@ -367,7 +367,7 @@ describe("the brief's buttons", () => {
       m[1],
     ]);
     assert.deepEqual(links, [
-      ["Reply on WhatsApp", "https://example.test/case-workspace/RC-20000001?action=reply"],
+      ["Reply to the patient", "https://example.test/case-workspace/RC-20000001?action=reply"],
       ["Send hospital reminder", "https://example.test/case-workspace/RC-20000002?action=remind"],
       ["Assign coordinators", "https://example.test/leads?filter=unassigned"],
       ["Open the Command Center", "https://example.test/command-center"],
@@ -395,7 +395,7 @@ describe("the brief's buttons", () => {
     assert.deepEqual(
       lines.flatMap((line) => ("path" in line ? [[line.label, line.path]] : [])),
       [
-        ["Reply on WhatsApp", "/case-workspace/RC-20000001?action=reply"],
+        ["Reply to the patient", "/case-workspace/RC-20000001?action=reply"],
         ["Send hospital reminder", "/case-workspace/RC-20000002?action=remind"],
         ["Assign coordinators", "/leads?filter=unassigned"],
       ],
@@ -433,9 +433,9 @@ describe("quick actions", () => {
       items.map((i) => [`${i.caseId}:${i.reason}`, actionForItem(i).label]),
     );
     assert.deepEqual(byKey, {
-      "w:patient_waiting": "Reply on WhatsApp",
+      "w:patient_waiting": "Reply to the patient",
       "h:hospital_replied": "Move to Hospital plan received",
-      "n:new_lead_uncontacted": "Reply on WhatsApp",
+      "n:new_lead_uncontacted": "Reply to the patient",
       "r:reports_not_sent": "Send to hospital",
       "n:no_coordinator": "Assign coordinator",
     });

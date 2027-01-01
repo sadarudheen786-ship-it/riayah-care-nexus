@@ -186,6 +186,47 @@ export async function resolveIdentity(
   };
 }
 
+/** How long a message waits for the one just before it, which may be making the person now. */
+const FIRST_MESSAGE_TRIES = 6;
+const FIRST_MESSAGE_WAIT_MS = 500;
+
+/**
+ * Who wrote from this account before (Instagram and Facebook give no phone number). Found in
+ * the earlier messages, so it also follows a lead that staff joined with another one.
+ */
+async function personOfAccount(
+  admin: Admin,
+  account: { provider: string; handle: string; eventId: string },
+): Promise<string | null> {
+  for (let i = 0; i < FIRST_MESSAGE_TRIES; i += 1) {
+    const { data, error } = await admin
+      .from("lead_intake_events")
+      .select("person_id, status, created_at, persons!inner ( id, deleted_at )")
+      .eq("provider", account.provider)
+      .eq("contact_handle", account.handle)
+      .is("persons.deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(1);
+    if (error) throw error;
+    if (data.length) return data[0].person_id;
+    // Two first messages at the same moment: the earlier one makes the person.
+    const { data: open, error: openError } = await admin
+      .from("lead_intake_events")
+      .select("id")
+      .eq("provider", account.provider)
+      .eq("contact_handle", account.handle)
+      .eq("status", "processing")
+      .gte("created_at", new Date(Date.now() - 20_000).toISOString())
+      .order("created_at")
+      .order("id")
+      .limit(1);
+    if (openError) throw openError;
+    if (!open.length || open[0].id === account.eventId) return null;
+    await new Promise((resolve) => setTimeout(resolve, FIRST_MESSAGE_WAIT_MS));
+  }
+  return null;
+}
+
 /* ------------------------------------------------------------------ */
 /*  Coordinator assignment (rule driven, never hard-coded)             */
 /* ------------------------------------------------------------------ */
@@ -619,7 +660,24 @@ export async function ingestIntakeEvent(input: IntakeInput): Promise<IntakeResul
     };
 
     /* 6. Identity resolution ----------------------------------------- */
-    const identity = await resolveIdentity(admin, contact, isDemo);
+    const known =
+      contact.handle && input.provider
+        ? await personOfAccount(admin, {
+            provider: input.provider,
+            handle: contact.handle,
+            eventId: intakeEventId,
+          })
+        : null;
+    if (!known && !contact.name) contact.name = (await input.findName?.()) ?? null;
+    const identity: IdentityResolution = known
+      ? {
+          personId: known,
+          created: false,
+          needsReview: false,
+          candidateIds: [],
+          matchedOn: ["account"],
+        }
+      : await resolveIdentity(admin, contact, isDemo);
     if (identity.needsReview) {
       await admin.from("identity_match_candidates").insert(
         identity.candidateIds.map((candidateId) => ({

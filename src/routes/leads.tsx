@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { JourneyProgress } from "@/components/common/JourneyProgress";
+import { ChannelIcon } from "@/components/common/ChannelIcon";
 import { PageHeader } from "@/components/common/PageHeader";
 import { LeadWorkList } from "@/components/leads/LeadWorkList";
 import { StatCard } from "@/components/common/StatCard";
@@ -56,6 +57,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { sourceChannel } from "@/lib/social/channels";
 import { cn } from "@/lib/utils";
 import {
   createManualLead,
@@ -572,7 +574,12 @@ function LeadManagement() {
                             <span className="text-muted-foreground">Not stated yet</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-sm">{titleCase(lead.source)}</TableCell>
+                        <TableCell className="text-sm">
+                          <span className="inline-flex items-center gap-1.5">
+                            <ChannelIcon channel={sourceChannel(lead.source)} />
+                            {titleCase(lead.source)}
+                          </span>
+                        </TableCell>
                         <TableCell>
                           <Badge variant="outline">{lead.stage}</Badge>
                           {isLostStatus(lead.status) ? null : (

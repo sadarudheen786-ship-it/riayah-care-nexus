@@ -41,6 +41,12 @@ import {
 } from "./attachments.server";
 import type { AttachmentAiStatus, AttachmentDownloadStatus } from "./attachment-status";
 import { OPINION_PROVIDER } from "@/lib/opinion";
+import {
+  CHANNEL_LABELS,
+  SOCIAL_PROVIDER,
+  SOCIAL_PROVIDERS,
+  socialChannelOf,
+} from "@/lib/social/channels";
 import { isTextWorthReading } from "./lead-fill";
 import { isAiReadable, type ParsedWhatsAppMessage, type WhatsAppMediaKind } from "./payload";
 import { applyReportExtraction } from "./report.server";
@@ -107,7 +113,7 @@ async function ensureReportDocument(
       notes:
         attachment.source === "website"
           ? "Sent as a report in the form on the second opinion page."
-          : "Received on WhatsApp.",
+          : `Received on ${CHANNEL_LABELS[socialChannelOf(attachment.source) ?? "whatsapp"]}.`,
     })
     .select("id")
     .single();
@@ -423,6 +429,34 @@ export type InboundJob = {
   isAnswered?: boolean;
 };
 
+/** Stores and reads what came with a message; the same for WhatsApp, Instagram and Facebook. */
+export async function readInbound(
+  admin: Admin,
+  job: {
+    caseId: string;
+    intakeEventId: string | null;
+    communicationId: string | null;
+    text: string | null;
+    attachments: readonly WhatsAppAttachmentRow[];
+  },
+): Promise<void> {
+  for (const attachment of job.attachments) {
+    const stored = await storeWhatsAppFile(admin, attachment, job.communicationId);
+    if (stored.ok && attachment.ai_status !== "completed") {
+      await readAttachmentWithAi(admin, {
+        attachment,
+        bytes: stored.bytes,
+        mimeType: stored.mimeType,
+        caption: job.text,
+        communicationId: job.communicationId,
+      });
+    }
+  }
+  if (job.attachments.length) return;
+  // A long text message may hold the patient's details or history.
+  await readTextMessageWithAi(admin, job);
+}
+
 /** Everything that happens after Meta's 200 for a first-time WhatsApp message. */
 export async function processInboundWhatsAppMessage(job: InboundJob): Promise<void> {
   const admin = await adminClient();
@@ -434,26 +468,12 @@ export async function processInboundWhatsAppMessage(job: InboundJob): Promise<vo
     console.error("[whatsapp] automatic reply step failed.");
   }
 
-  if (job.attachment) {
-    const stored = await storeWhatsAppFile(admin, job.attachment, job.communicationId);
-    if (stored.ok && job.attachment.ai_status !== "completed") {
-      await readAttachmentWithAi(admin, {
-        attachment: job.attachment,
-        bytes: stored.bytes,
-        mimeType: stored.mimeType,
-        caption: job.message.text,
-        communicationId: job.communicationId,
-      });
-    }
-    return;
-  }
-
-  // A long text message may hold the patient's details or history.
-  await readTextMessageWithAi(admin, {
-    intakeEventId: job.intakeEventId,
+  await readInbound(admin, {
     caseId: job.caseId,
+    intakeEventId: job.intakeEventId,
     communicationId: job.communicationId,
     text: job.message.text,
+    attachments: job.attachment ? [job.attachment] : [],
   });
 }
 
@@ -470,11 +490,13 @@ export async function retryWhatsAppAttachment(attachmentId: string): Promise<Ret
   const attachment = await getAttachment(admin, attachmentId);
   if (!attachment) throw new Error("This file is not available.");
 
+  const social = socialChannelOf(attachment.source);
   const { data: communication } = await admin
     .from("communications")
     .select("id, body")
-    .eq("provider", PROVIDER)
-    .eq("external_message_id", attachment.external_id)
+    .eq("provider", social ? SOCIAL_PROVIDER[social] : PROVIDER)
+    // The second and later files of one message have "#1", "#2" after its number.
+    .eq("external_message_id", attachment.external_id.replace(/#\d+$/, ""))
     .maybeSingle();
   const communicationId = communication?.id ?? null;
 
@@ -576,7 +598,7 @@ export async function retryPendingAi(): Promise<PendingRetryResult> {
     db
       .from("lead_intake_events")
       .select("id, updated_at, case_id, communication_id, raw_content")
-      .in("provider", [PROVIDER, OPINION_PROVIDER])
+      .in("provider", [PROVIDER, OPINION_PROVIDER, ...SOCIAL_PROVIDERS])
       .or(waiting)
       .order("updated_at", { ascending: true })
       .limit(1)

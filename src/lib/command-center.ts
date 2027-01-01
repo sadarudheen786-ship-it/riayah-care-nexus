@@ -53,6 +53,7 @@ export type CcCase = {
   coordinatorId: string | null;
   /** The patient's WhatsApp (or phone) number, for the "Open WhatsApp" quick action. */
   whatsapp?: string | null;
+  source?: string | null;
 };
 /** WhatsApp messages (text and voice) only: emails to hospitals are not patient replies. */
 export type CcMessage = { caseId: string; direction: string; occurredAt: string };
@@ -117,6 +118,8 @@ export type ActionItem = {
   severity: number;
   workflowStage: string;
   whatsapp: string | null;
+  /** Where the lead came from, for its icon. */
+  source?: string | null;
   /** The hospital was reminded before. */
   isReminded?: boolean;
   /** For an unhappy patient: the words, and the newest message this item knows. */
@@ -199,6 +202,7 @@ export function needsActionItems(input: {
         severity: ACTION_SEVERITY[reason],
         workflowStage: c.workflowStage,
         whatsapp: c.whatsapp ?? null,
+        source: c.source ?? null,
       });
 
     // Also for a lost or finished lead: someone may be in danger.

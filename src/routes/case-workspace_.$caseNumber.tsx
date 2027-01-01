@@ -46,6 +46,7 @@ import { JourneyHero } from "@/components/case-workspace/JourneyHero";
 import { PastCases } from "@/components/case-workspace/PastCases";
 import { ServicesCard } from "@/components/case-workspace/ServicesCard";
 import { QuotationTab } from "@/components/case-workspace/QuotationTab";
+import { SamePersonCard } from "@/components/case-workspace/SamePersonCard";
 import { REPLY_BOX_ID, ReplyBox } from "@/components/case-workspace/ReplyBox";
 import { ReplyCoach } from "@/components/case-workspace/ReplyCoach";
 import { useReplyDraft } from "@/components/case-workspace/use-reply-draft";
@@ -300,6 +301,7 @@ function CaseWorkspacePage() {
             <ComplaintCard caseId={ws.caseId} phone={ws.patient.phone ?? ws.patient.whatsapp} />
             <DraftsToApprove caseId={ws.caseId} />
             <CallCard caseId={ws.caseId} contact={contact} />
+            <SamePersonCard ws={ws} />
             <CurrentStepCard
               ws={ws}
               actions={{ onReply: reply, onTab: showTab, onQuotation: openQuotation }}

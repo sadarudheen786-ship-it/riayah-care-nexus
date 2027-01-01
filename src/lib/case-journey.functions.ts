@@ -6,6 +6,7 @@
  */
 
 import { createServerFn } from "@tanstack/react-start";
+import { PATIENT_CHANNELS } from "./social/channels";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -297,16 +298,17 @@ export const recordCaseFeedback = createServerFn({ method: "POST" })
     };
   });
 
-/* ---------- WhatsApp reply ---------- */
+/* ---------- reply ---------- */
 
-/** Sends what staff typed, within 24 hours of the patient's last message, and saves it. */
-export const sendWhatsAppReply = createServerFn({ method: "POST" })
+/** Sends what staff typed, while Meta allows it after the patient's last message, and saves it. */
+export const sendPatientReply = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) =>
     z
       .object({
         caseId: uuid,
         text: z.string().trim().min(1).max(4000),
+        channel: z.enum(PATIENT_CHANNELS),
         /** The Reply coach's suggestion the text began with. */
         coach: z.object({ style: z.enum(REPLY_STYLES), text: z.string().max(4000) }).optional(),
       })
@@ -323,6 +325,8 @@ export const sendWhatsAppReply = createServerFn({ method: "POST" })
       person,
       staffId,
       text: data.text,
+      channel: data.channel,
+      isWrittenByHand: true,
     });
     if (data.coach) {
       const { logCoachEvent } = await import("./reply-coach.server");

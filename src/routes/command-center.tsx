@@ -43,6 +43,8 @@ import { Button } from "@/components/ui/button";
 import { CoordinatorPicker } from "@/components/leads/LeadActions";
 import { LeadActionSheet, type SheetAction } from "@/components/leads/LeadActionSheet";
 import { useCanManageLeads } from "@/components/leads/lead-action-hooks";
+import { ChannelIcon } from "@/components/common/ChannelIcon";
+import { sourceChannel } from "@/lib/social/channels";
 import { cn } from "@/lib/utils";
 import { getMyProfile } from "@/lib/me.functions";
 import { getCommandCenter, sendDailyBriefNow } from "@/lib/command-center.functions";
@@ -524,6 +526,11 @@ function JobCard({
             {item.name}
           </bdi>
           <span className="block break-words text-[13px] text-muted-foreground">
+            <ChannelIcon
+              channel={sourceChannel(item.source)}
+              isNamed
+              className="mr-1.5 inline h-3.5 w-3.5"
+            />
             {item.leadId}
             {item.condition ? (
               <>
