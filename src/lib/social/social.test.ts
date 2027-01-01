@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { conversationKind, patientWaitingHours } from "@/lib/case-workspace";
 import { chatChannel, messageParts, replyWindows, sourceChannel, timeLeft } from "./channels";
-import { downloadSocialFile, sendSocial } from "./graph.server";
+import { downloadSocialFile, readConnection, sendSocial } from "./graph.server";
 import { isMetaFileUrl, parseSocialWebhook, socialStoragePath } from "./payload";
 import { phoneKeys } from "./same-person";
 
@@ -241,5 +241,66 @@ describe("the same person", () => {
     assert.deepEqual(phoneKeys(["رقمي ٩٠٠٠١٢٣٤"]), ["90001234"]);
     assert.deepEqual(phoneKeys(["0501234567"]), ["501234567"]);
     assert.deepEqual(phoneKeys(["I am 45, pain for 10 years", null]), []);
+  });
+});
+
+describe("the connection check", () => {
+  const original = globalThis.fetch;
+  const TOKEN = "EAAmadeuptokenmadeuptoken";
+  const SECRET = "made-up-app-secret";
+  const PERMISSION = "(#100) This endpoint requires the 'pages_read_engagement' permission";
+  afterEach(() => {
+    globalThis.fetch = original;
+    delete process.env["META_PAGE_ACCESS_TOKEN"];
+    delete process.env["META_APP_SECRET"];
+  });
+  const run = async (scopes: string[], answer: (path: string) => Response) => {
+    process.env["META_PAGE_ACCESS_TOKEN"] = TOKEN;
+    process.env["META_APP_SECRET"] = SECRET;
+    const asked: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      const path = decodeURIComponent(url.split(/v\d+\.\d+\//)[1]);
+      asked.push(path.split("input_token")[0]);
+      if (!path.startsWith("debug_token")) return answer(path);
+      return Response.json({
+        data: {
+          is_valid: true,
+          type: "PAGE",
+          profile_id: 77,
+          scopes,
+          expires_at: 0,
+          data_access_expires_at: 1_800_000_000,
+          input_token: TOKEN,
+        },
+      });
+    }) as typeof fetch;
+    const status = await readConnection();
+    const text = JSON.stringify(status);
+    assert.ok(!text.includes(TOKEN) && !text.includes(SECRET), "no secret leaves the server");
+    return { status, asked };
+  };
+
+  it("shows the webhook connection even when Meta refuses to read the Page", async () => {
+    const { status, asked } = await run(["pages_messaging", "pages_manage_metadata"], (path) =>
+      path === "me/subscribed_apps"
+        ? Response.json({ data: [{ id: "1430131428995420" }] })
+        : Response.json({ error: { message: PERMISSION } }, { status: 400 }),
+    );
+    assert.equal(status.isSubscribed, true);
+    assert.deepEqual(status.problems.length, 1);
+    assert.match(status.problems[0], /^Reading the Page name: /);
+    assert.ok(!asked.some((path) => path.includes("instagram")), "not asked without permission");
+    assert.deepEqual(
+      [status.token?.type, status.token?.pageId, status.token?.expiresAt, status.token?.missing],
+      ["PAGE", "77", null, ["pages_show_list", "instagram_basic", "instagram_manage_messages"]],
+    );
+  });
+
+  it("hides a token that Meta repeats in an error", async () => {
+    const { status } = await run(["instagram_basic", "pages_read_engagement"], () =>
+      Response.json({ error: { message: `Malformed access token ${TOKEN}` } }, { status: 400 }),
+    );
+    assert.equal(status.problems.length, 3);
+    assert.match(status.problems[0], /\[hidden\]/);
   });
 });

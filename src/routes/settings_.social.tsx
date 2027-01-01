@@ -54,6 +54,7 @@ function SocialSettingsPage() {
       {data ? (
         <>
           <Connection settings={data} />
+          {data.token ? <Token token={data.token} /> : null}
           <HumanAgent settings={data} />
         </>
       ) : (
@@ -82,12 +83,12 @@ function Connection({ settings }: { settings: SocialSettings }) {
     {
       isDone: settings.page !== null,
       yes: `Facebook Page: ${settings.page}`,
-      no: "Meta did not confirm the Facebook Page yet",
+      no: "Meta does not tell the name of the Facebook Page",
     },
     {
       isDone: settings.instagram !== null,
       yes: `Instagram account: @${settings.instagram}`,
-      no: "No Instagram account is linked to the Page yet",
+      no: "RiayahOS cannot see the linked Instagram account",
     },
     {
       isDone: settings.isSubscribed,
@@ -117,9 +118,11 @@ function Connection({ settings }: { settings: SocialSettings }) {
           );
         })}
       </ul>
-      {settings.problem ? (
-        <p className="break-words text-destructive">Meta said: {settings.problem}</p>
-      ) : null}
+      {settings.problems.map((problem) => (
+        <p key={problem} className="break-words text-destructive">
+          {problem}
+        </p>
+      ))}
       <div>
         <p className="text-muted-foreground">Callback URL for the webhooks in the Meta app:</p>
         <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -137,6 +140,37 @@ function Connection({ settings }: { settings: SocialSettings }) {
         {connecting.isPending ? <Loader2 className="animate-spin" /> : <PlugZap />}
         {settings.isSubscribed ? "Connect the Page again" : "Connect the Page"}
       </Button>
+    </section>
+  );
+}
+
+const date = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+
+/** What Meta says about the Page token. The token itself never leaves the server. */
+function Token({ token }: { token: NonNullable<SocialSettings["token"]> }) {
+  const rows = [
+    ["Valid", token.isValid ? "Yes" : "No: make a new token"],
+    ["Type", token.type === "PAGE" ? "PAGE" : `${token.type ?? "Not stated"} (it must be PAGE)`],
+    ["Page ID", token.pageId ?? "Not stated"],
+    ["Expires", token.expiresAt ? date(token.expiresAt) : "Never"],
+    ["Data access until", token.dataExpiresAt ? date(token.dataExpiresAt) : "No end date"],
+    ["Permissions", token.scopes.join(", ") || "None"],
+  ];
+  return (
+    <section className="surface-card max-w-3xl space-y-3 p-5 text-sm">
+      <h2 className="text-base font-medium">Page token</h2>
+      <dl className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[10rem_1fr]">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 break-words">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {token.missing.length ? (
+        <p className="break-words text-warning">Missing for messages: {token.missing.join(", ")}</p>
+      ) : null}
     </section>
   );
 }

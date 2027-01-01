@@ -17,6 +17,15 @@ const pageToken = () => process.env["META_PAGE_ACCESS_TOKEN"]?.trim() || null;
 export const NOT_CONNECTED =
   "Instagram and Facebook are not connected yet: META_PAGE_ACCESS_TOKEN is not set.";
 
+/** Meta repeats a wrong token in some error texts. None may reach a screen or a log. */
+function withoutSecrets(text: string): string {
+  let clean = text;
+  for (const secret of [pageToken(), process.env["META_APP_SECRET"]?.trim()]) {
+    if (secret) clean = clean.replaceAll(secret, "[hidden]");
+  }
+  return clean.replace(/\bEAA[\w-]{16,}/g, "[hidden]");
+}
+
 type GraphResult = { ok: true; body: Record<string, unknown> } | { ok: false; message: string };
 
 async function graph(
@@ -35,7 +44,7 @@ async function graph(
     const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
     return response.ok
       ? { ok: true, body: body ?? {} }
-      : { ok: false, message: graphErrorMessage(body, `HTTP ${response.status}`) };
+      : { ok: false, message: withoutSecrets(graphErrorMessage(body, `HTTP ${response.status}`)) };
   } catch {
     return { ok: false, message: "Meta did not answer. Look in the chat before you try again." };
   }
@@ -112,15 +121,86 @@ export async function downloadSocialFile(
 /** What the Page tells this app about. Instagram messages come with the linked account. */
 const PAGE_FIELDS = "messages,message_echoes,messaging_postbacks,messaging_referrals";
 
+/** The permissions that receiving and answering messages needs. */
+export const NEEDED_SCOPES = [
+  "pages_messaging",
+  "pages_manage_metadata",
+  "pages_show_list",
+  "instagram_basic",
+  "instagram_manage_messages",
+];
+
+/** What Meta says about the Page token. Never the token itself. */
+export type TokenCheck = {
+  isValid: boolean;
+  /** "PAGE" is the right one. */
+  type: string | null;
+  pageId: string | null;
+  scopes: string[];
+  missing: string[];
+  /** ISO time, or null when it does not expire. */
+  expiresAt: string | null;
+  /** When Meta stops giving data until somebody signs in again. */
+  dataExpiresAt: string | null;
+};
+
+const timeOf = (seconds: unknown) =>
+  typeof seconds === "number" && seconds > 0 ? new Date(seconds * 1000).toISOString() : null;
+
+async function checkToken(): Promise<
+  { ok: true; check: TokenCheck } | { ok: false; message: string }
+> {
+  const token = pageToken();
+  const secret = process.env["META_APP_SECRET"]?.trim();
+  if (!token || !secret) return { ok: false, message: "META_APP_SECRET is not set." };
+  try {
+    const response = await fetch(
+      `${META_GRAPH_URL}/debug_token?input_token=${encodeURIComponent(token)}`,
+      {
+        headers: { Authorization: `Bearer ${META_APP_ID}|${secret}` },
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+    const data = body?.data as Record<string, unknown> | undefined;
+    if (!response.ok || !data) {
+      return {
+        ok: false,
+        message: withoutSecrets(graphErrorMessage(body, `HTTP ${response.status}`)),
+      };
+    }
+    // Only these fields leave this function.
+    const scopes = Array.isArray(data.scopes)
+      ? data.scopes.filter((s): s is string => typeof s === "string")
+      : [];
+    return {
+      ok: true,
+      check: {
+        isValid: data.is_valid === true,
+        type: typeof data.type === "string" ? data.type : null,
+        pageId: data.profile_id ? String(data.profile_id) : null,
+        scopes,
+        missing: NEEDED_SCOPES.filter((s) => !scopes.includes(s)),
+        expiresAt: timeOf(data.expires_at),
+        dataExpiresAt: timeOf(data.data_access_expires_at),
+      },
+    };
+  } catch {
+    return { ok: false, message: "Meta did not answer." };
+  }
+}
+
 export type SocialConnection = {
   hasToken: boolean;
   hasVerifyToken: boolean;
   hasAppSecret: boolean;
+  token: TokenCheck | null;
   /** Null when Meta could not be asked. */
   page: string | null;
   instagram: string | null;
   isSubscribed: boolean;
-  problem: string | null;
+  /** What Meta refused, each with the question we asked. */
+  problems: string[];
 };
 
 export async function readConnection(): Promise<SocialConnection> {
@@ -129,29 +209,47 @@ export async function readConnection(): Promise<SocialConnection> {
     hasToken: isSet("META_PAGE_ACCESS_TOKEN"),
     hasVerifyToken: isSet("META_VERIFY_TOKEN") || isSet("WHATSAPP_VERIFY_TOKEN"),
     hasAppSecret: isSet("META_APP_SECRET"),
+    token: null,
     page: null,
     instagram: null,
     isSubscribed: false,
-    problem: null,
+    problems: [],
   };
   if (!status.hasToken) return status;
-  const [page, apps] = await Promise.all([
-    graph("me?fields=name,instagram_business_account{username}"),
+  const checked = await checkToken();
+  const token = checked.ok ? checked.check : null;
+  // Three questions, so that one refusal does not hide the other answers. Reading the linked
+  // Instagram account needs more permissions than messages do: it is asked only with them.
+  const mayReadInstagram =
+    !token || ["instagram_basic", "pages_read_engagement"].every((s) => token.scopes.includes(s));
+  const [page, apps, linked] = await Promise.all([
+    graph("me?fields=id,name"),
     graph("me/subscribed_apps"),
+    mayReadInstagram ? graph("me?fields=instagram_business_account{username}") : null,
   ]);
-  if (!page.ok) return { ...status, problem: page.message };
-  const account = page.body.instagram_business_account as { username?: unknown } | undefined;
+  const account = linked?.ok
+    ? (linked.body.instagram_business_account as { username?: unknown } | undefined)
+    : undefined;
+  const problems: Array<[string, { ok: boolean; message?: string } | null]> = [
+    ["Checking the token", checked],
+    ["Reading the Page name", page],
+    ["Reading the webhook connection", apps],
+    ["Reading the Instagram account", linked],
+  ];
   return {
     ...status,
-    page: typeof page.body.name === "string" ? page.body.name : null,
+    token,
+    page: page.ok && typeof page.body.name === "string" ? page.body.name : null,
     instagram: typeof account?.username === "string" ? account.username : null,
     isSubscribed: apps.ok && isAppSubscribed(apps.body, META_APP_ID),
-    problem: apps.ok ? null : apps.message,
+    problems: problems.flatMap(([what, result]) =>
+      result && !result.ok ? [`${what}: ${result.message}`] : [],
+    ),
   };
 }
 
 /** Asks Meta to send the messages of our Page to this app. */
 export async function subscribePage(): Promise<void> {
   const done = await graph("me/subscribed_apps", { body: { subscribed_fields: PAGE_FIELDS } });
-  if (!done.ok) throw new Error(`Meta said: ${done.message}`);
+  if (!done.ok) throw new Error(`Connecting the Page: ${done.message}`);
 }
