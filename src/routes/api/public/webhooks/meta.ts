@@ -6,10 +6,10 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { runAfterResponse } from "@/lib/after-response.server";
-import { META_GRAPH_URL } from "@/lib/meta-graph";
 import { ingestIntakeEvent } from "@/lib/intake/pipeline.server";
 import { verifyMetaSignature } from "@/lib/intake/security.server";
 import type { IntakeChannel } from "@/lib/intake/types";
+import { graph } from "@/lib/social/graph.server";
 import { parseSocialWebhook } from "@/lib/social/payload";
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -42,13 +42,11 @@ type MetaPayload = {
 
 /** Fetches a submitted lead-ad form when a page access token is configured. */
 async function fetchLeadgen(leadgenId: string) {
-  const token = process.env["META_PAGE_ACCESS_TOKEN"];
-  if (!token) return null;
-  const response = await fetch(
-    `${META_GRAPH_URL}/${leadgenId}?fields=field_data,created_time,ad_id,campaign_id,form_id,platform&access_token=${encodeURIComponent(token)}`,
+  const found = await graph(
+    `${encodeURIComponent(leadgenId)}?fields=field_data,created_time,ad_id,campaign_id,form_id,platform`,
   );
-  if (!response.ok) return null;
-  return (await response.json()) as {
+  if (!found.ok) return null;
+  return found.body as {
     field_data?: Array<{ name?: string; values?: string[] }>;
     created_time?: string;
     platform?: string;

@@ -9,6 +9,9 @@ export const META_GRAPH_URL = `https://graph.facebook.com/${META_GRAPH_VERSION}`
 /** The "Riayah Care CRM" Meta app. Public identifier, not a secret. */
 export const META_APP_ID = "1430131428995420";
 
+/** The "Riayah Care" Facebook Page. Public identifier, not a secret. */
+export const META_PAGE_ID = "582347748293009";
+
 /**
  * Embedded Signup configuration of type "WhatsApp Embedded Signup"
  * (coexistence onboarding). Public identifier, not a secret.

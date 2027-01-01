@@ -4,7 +4,13 @@
  * neither it nor a message is ever logged.
  */
 
-import { META_APP_ID, META_GRAPH_URL, graphErrorMessage, isAppSubscribed } from "@/lib/meta-graph";
+import {
+  META_APP_ID,
+  META_GRAPH_URL,
+  META_PAGE_ID,
+  graphErrorMessage,
+  isAppSubscribed,
+} from "@/lib/meta-graph";
 import {
   MAX_WHATSAPP_MEDIA_BYTES,
   readBounded,
@@ -13,27 +19,41 @@ import {
 import type { SocialChannel } from "./channels";
 import { isMetaFileUrl } from "./payload";
 
-const pageToken = () => process.env["META_PAGE_ACCESS_TOKEN"]?.trim() || null;
+const secretOf = (name: string) => process.env[name]?.trim() || null;
+const systemToken = () => secretOf("META_SYSTEM_USER_TOKEN");
 export const NOT_CONNECTED =
-  "Instagram and Facebook are not connected yet: META_PAGE_ACCESS_TOKEN is not set.";
+  "Instagram and Facebook are not connected yet: neither META_SYSTEM_USER_TOKEN nor META_PAGE_ACCESS_TOKEN is set.";
+
+/**
+ * The Page token that the system user's token gave us. Kept in memory only, and asked again
+ * after an hour, after a change of the secret, or when Meta does not accept it any more.
+ */
+let cached: { from: string; token: string; until: number } | null = null;
+const CACHE_MS = 60 * 60_000;
 
 /** Meta repeats a wrong token in some error texts. None may reach a screen or a log. */
 function withoutSecrets(text: string): string {
   let clean = text;
-  for (const secret of [pageToken(), process.env["META_APP_SECRET"]?.trim()]) {
+  for (const secret of [
+    systemToken(),
+    cached?.token,
+    secretOf("META_PAGE_ACCESS_TOKEN"),
+    secretOf("META_APP_SECRET"),
+  ]) {
     if (secret) clean = clean.replaceAll(secret, "[hidden]");
   }
   return clean.replace(/\bEAA[\w-]{16,}/g, "[hidden]");
 }
 
-type GraphResult = { ok: true; body: Record<string, unknown> } | { ok: false; message: string };
+type GraphResult =
+  | { ok: true; body: Record<string, unknown> }
+  | { ok: false; message: string; isBadToken?: boolean };
 
-async function graph(
+async function ask(
+  token: string,
   path: string,
   options: { body?: unknown; timeoutMs?: number } = {},
 ): Promise<GraphResult> {
-  const token = pageToken();
-  if (!token) return { ok: false, message: NOT_CONNECTED };
   try {
     const response = await fetch(`${META_GRAPH_URL}/${path}`, {
       method: options.body === undefined ? "GET" : "POST",
@@ -42,12 +62,52 @@ async function graph(
       signal: AbortSignal.timeout(options.timeoutMs ?? 15_000),
     });
     const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-    return response.ok
-      ? { ok: true, body: body ?? {} }
-      : { ok: false, message: withoutSecrets(graphErrorMessage(body, `HTTP ${response.status}`)) };
+    if (response.ok) return { ok: true, body: body ?? {} };
+    return {
+      ok: false,
+      message: withoutSecrets(graphErrorMessage(body, `HTTP ${response.status}`)),
+      // 190: the token is expired, changed or withdrawn. Meta did nothing with the request.
+      isBadToken: (body?.error as { code?: unknown } | undefined)?.code === 190,
+    };
   } catch {
     return { ok: false, message: "Meta did not answer. Look in the chat before you try again." };
   }
+}
+
+/** The token of our Page: from the system user when that is set, else the one that is set. */
+async function pageToken(): Promise<{ ok: true; token: string } | { ok: false; message: string }> {
+  const system = systemToken();
+  if (!system) {
+    const token = secretOf("META_PAGE_ACCESS_TOKEN");
+    return token ? { ok: true, token } : { ok: false, message: NOT_CONNECTED };
+  }
+  if (cached?.from === system && cached.until > Date.now()) {
+    return { ok: true, token: cached.token };
+  }
+  const found = await ask(system, `${META_PAGE_ID}?fields=access_token`, { timeoutMs: 8_000 });
+  const token = found.ok ? found.body.access_token : null;
+  if (typeof token !== "string" || !token) {
+    const why = found.ok
+      ? "Meta gave no Page token. Give the system user full control of the Page."
+      : found.message;
+    return { ok: false, message: `Getting the Page token with the system user: ${why}` };
+  }
+  cached = { from: system, token, until: Date.now() + CACHE_MS };
+  return { ok: true, token };
+}
+
+/** Asks Meta as our Page. */
+export async function graph(
+  path: string,
+  options: { body?: unknown; timeoutMs?: number } = {},
+): Promise<GraphResult> {
+  const page = await pageToken();
+  if (!page.ok) return page;
+  const result = await ask(page.token, path, options);
+  if (result.ok || !result.isBadToken || !systemToken()) return result;
+  cached = null;
+  const fresh = await pageToken();
+  return fresh.ok ? ask(fresh.token, path, options) : fresh;
 }
 
 export type SocialContent = { text: string } | { imageUrl: string };
@@ -147,51 +207,38 @@ export type TokenCheck = {
 const timeOf = (seconds: unknown) =>
   typeof seconds === "number" && seconds > 0 ? new Date(seconds * 1000).toISOString() : null;
 
-async function checkToken(): Promise<
-  { ok: true; check: TokenCheck } | { ok: false; message: string }
-> {
-  const token = pageToken();
-  const secret = process.env["META_APP_SECRET"]?.trim();
-  if (!token || !secret) return { ok: false, message: "META_APP_SECRET is not set." };
-  try {
-    const response = await fetch(
-      `${META_GRAPH_URL}/debug_token?input_token=${encodeURIComponent(token)}`,
-      {
-        headers: { Authorization: `Bearer ${META_APP_ID}|${secret}` },
-        signal: AbortSignal.timeout(15_000),
-      },
-    );
-    const body = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-    const data = body?.data as Record<string, unknown> | undefined;
-    if (!response.ok || !data) {
-      return {
-        ok: false,
-        message: withoutSecrets(graphErrorMessage(body, `HTTP ${response.status}`)),
-      };
-    }
-    // Only these fields leave this function.
-    const scopes = Array.isArray(data.scopes)
-      ? data.scopes.filter((s): s is string => typeof s === "string")
-      : [];
-    return {
-      ok: true,
-      check: {
-        isValid: data.is_valid === true,
-        type: typeof data.type === "string" ? data.type : null,
-        pageId: data.profile_id ? String(data.profile_id) : null,
-        scopes,
-        missing: NEEDED_SCOPES.filter((s) => !scopes.includes(s)),
-        expiresAt: timeOf(data.expires_at),
-        dataExpiresAt: timeOf(data.data_access_expires_at),
-      },
-    };
-  } catch {
-    return { ok: false, message: "Meta did not answer." };
-  }
+async function checkToken(
+  token: string,
+): Promise<{ ok: true; check: TokenCheck } | { ok: false; message: string }> {
+  const secret = secretOf("META_APP_SECRET");
+  if (!secret) return { ok: false, message: "META_APP_SECRET is not set." };
+  const path = `debug_token?input_token=${encodeURIComponent(token)}`;
+  const answer = await ask(`${META_APP_ID}|${secret}`, path);
+  if (!answer.ok) return { ok: false, message: answer.message };
+  const data = answer.body.data as Record<string, unknown> | undefined;
+  if (!data) return { ok: false, message: "Meta gave no answer about it." };
+  // Only these fields leave this function.
+  const scopes = Array.isArray(data.scopes)
+    ? data.scopes.filter((s): s is string => typeof s === "string")
+    : [];
+  return {
+    ok: true,
+    check: {
+      isValid: data.is_valid === true,
+      type: typeof data.type === "string" ? data.type : null,
+      pageId: data.profile_id ? String(data.profile_id) : null,
+      scopes,
+      missing: NEEDED_SCOPES.filter((s) => !scopes.includes(s)),
+      expiresAt: timeOf(data.expires_at),
+      dataExpiresAt: timeOf(data.data_access_expires_at),
+    },
+  };
 }
 
 export type SocialConnection = {
   hasToken: boolean;
+  /** Which Worker secret is in use. */
+  source: "system_user" | "page" | null;
   hasVerifyToken: boolean;
   hasAppSecret: boolean;
   token: TokenCheck | null;
@@ -204,9 +251,11 @@ export type SocialConnection = {
 };
 
 export async function readConnection(): Promise<SocialConnection> {
-  const isSet = (name: string) => Boolean(process.env[name]?.trim());
+  const isSet = (name: string) => secretOf(name) !== null;
+  const source = systemToken() ? "system_user" : isSet("META_PAGE_ACCESS_TOKEN") ? "page" : null;
   const status: SocialConnection = {
-    hasToken: isSet("META_PAGE_ACCESS_TOKEN"),
+    hasToken: source !== null,
+    source,
     hasVerifyToken: isSet("META_VERIFY_TOKEN") || isSet("WHATSAPP_VERIFY_TOKEN"),
     hasAppSecret: isSet("META_APP_SECRET"),
     token: null,
@@ -216,8 +265,19 @@ export async function readConnection(): Promise<SocialConnection> {
     problems: [],
   };
   if (!status.hasToken) return status;
-  const checked = await checkToken();
+  // What is true now, not an hour ago.
+  cached = null;
+  const own = await pageToken();
+  // Without a Page token, what Meta says about the system user's token shows why.
+  const checked = await checkToken(own.ok ? own.token : systemToken()!);
   const token = checked.ok ? checked.check : null;
+  if (!own.ok) {
+    const problems = [
+      own.message,
+      ...(checked.ok ? [] : [`Checking the token: ${checked.message}`]),
+    ];
+    return { ...status, token, problems };
+  }
   // Three questions, so that one refusal does not hide the other answers. Reading the linked
   // Instagram account needs more permissions than messages do: it is asked only with them.
   const mayReadInstagram =

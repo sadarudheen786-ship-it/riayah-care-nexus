@@ -54,7 +54,7 @@ function SocialSettingsPage() {
       {data ? (
         <>
           <Connection settings={data} />
-          {data.token ? <Token token={data.token} /> : null}
+          {data.token ? <Token token={data.token} source={data.source} /> : null}
           <HumanAgent settings={data} />
         </>
       ) : (
@@ -77,8 +77,11 @@ function Connection({ settings }: { settings: SocialSettings }) {
     },
     {
       isDone: settings.hasToken,
-      yes: "The Page token is set",
-      no: "META_PAGE_ACCESS_TOKEN is not set",
+      yes:
+        settings.source === "system_user"
+          ? "The system user's token is set"
+          : "The Page token is set",
+      no: "META_SYSTEM_USER_TOKEN is not set",
     },
     {
       isDone: settings.page !== null,
@@ -148,10 +151,29 @@ const date = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /** What Meta says about the Page token. The token itself never leaves the server. */
-function Token({ token }: { token: NonNullable<SocialSettings["token"]> }) {
+function Token({
+  token,
+  source,
+}: {
+  token: NonNullable<SocialSettings["token"]>;
+  source: SocialSettings["source"];
+}) {
+  const isPage = token.type === "PAGE";
+  const used =
+    source === "page"
+      ? "META_PAGE_ACCESS_TOKEN"
+      : isPage
+        ? "META_SYSTEM_USER_TOKEN: RiayahOS gets the Page token with it"
+        : "META_SYSTEM_USER_TOKEN: Meta gives no Page token with it yet";
   const rows = [
+    ["Used", used],
     ["Valid", token.isValid ? "Yes" : "No: make a new token"],
-    ["Type", token.type === "PAGE" ? "PAGE" : `${token.type ?? "Not stated"} (it must be PAGE)`],
+    [
+      "Type",
+      isPage || source === "system_user"
+        ? (token.type ?? "Not stated")
+        : `${token.type ?? "Not stated"} (it must be PAGE)`,
+    ],
     ["Page ID", token.pageId ?? "Not stated"],
     ["Expires", token.expiresAt ? date(token.expiresAt) : "Never"],
     ["Data access until", token.dataExpiresAt ? date(token.dataExpiresAt) : "No end date"],
@@ -159,7 +181,7 @@ function Token({ token }: { token: NonNullable<SocialSettings["token"]> }) {
   ];
   return (
     <section className="surface-card max-w-3xl space-y-3 p-5 text-sm">
-      <h2 className="text-base font-medium">Page token</h2>
+      <h2 className="text-base font-medium">Token check</h2>
       <dl className="grid gap-x-4 gap-y-1.5 sm:grid-cols-[10rem_1fr]">
         {rows.map(([label, value]) => (
           <div key={label} className="contents">

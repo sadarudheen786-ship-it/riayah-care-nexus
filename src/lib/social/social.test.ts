@@ -296,6 +296,63 @@ describe("the connection check", () => {
     );
   });
 
+  it("gets the Page token with the system user's token, once, and again when it is withdrawn", async () => {
+    const SYSTEM = "EAAsystemmadeupsystemmadeup";
+    process.env["META_SYSTEM_USER_TOKEN"] = SYSTEM;
+    process.env["META_PAGE_ACCESS_TOKEN"] = "old-token-not-used";
+    const calls: string[] = [];
+    let given = 0;
+    let isWithdrawn = false;
+    let isRefused = false;
+    globalThis.fetch = (async (url: string, init: RequestInit) => {
+      const path = url.split(/v\d+\.\d+\//)[1];
+      const used = (init.headers as Record<string, string>).Authorization.slice(7);
+      calls.push(`${path} ${used}`);
+      if (path === "582347748293009?fields=access_token") {
+        if (isRefused) {
+          const message = `No access with ${used}`;
+          return Response.json({ error: { message, code: 10 } }, { status: 400 });
+        }
+        return Response.json({ access_token: `page-token-${++given}` });
+      }
+      if (path.startsWith("debug_token")) {
+        return Response.json({ data: { is_valid: true, type: "SYSTEM_USER", scopes: [] } });
+      }
+      if (isWithdrawn && used === "page-token-1") {
+        return Response.json({ error: { message: "Session over", code: 190 } }, { status: 400 });
+      }
+      return Response.json({ message_id: "m" });
+    }) as typeof fetch;
+    try {
+      assert.ok((await sendSocial("p", { text: "a" }, false)).ok);
+      assert.ok((await sendSocial("p", { text: "b" }, false)).ok);
+      assert.deepEqual(calls, [
+        `582347748293009?fields=access_token ${SYSTEM}`,
+        "me/messages page-token-1",
+        "me/messages page-token-1",
+      ]);
+      isWithdrawn = true;
+      assert.ok((await sendSocial("p", { text: "c" }, false)).ok);
+      assert.equal(calls.at(-1), "me/messages page-token-2");
+
+      process.env["META_APP_SECRET"] = SECRET;
+      const good = await readConnection();
+      assert.equal(good.source, "system_user");
+      assert.ok(!/EAA|page-token/.test(JSON.stringify(good)));
+
+      // Refused: said clearly, without the token, and the old Page token is not used instead.
+      isRefused = true;
+      const bad = await readConnection();
+      assert.equal(bad.token?.type, "SYSTEM_USER");
+      assert.match(bad.problems[0], /system user: No access with \[hidden\]/);
+      assert.ok(!JSON.stringify(bad).includes(SYSTEM));
+      assert.equal((await sendSocial("p", { text: "d" }, false)).ok, false);
+      assert.ok(!calls.some((call) => call.includes("old-token")));
+    } finally {
+      delete process.env["META_SYSTEM_USER_TOKEN"];
+    }
+  });
+
   it("hides a token that Meta repeats in an error", async () => {
     const { status } = await run(["instagram_basic", "pages_read_engagement"], () =>
       Response.json({ error: { message: `Malformed access token ${TOKEN}` } }, { status: 400 }),
