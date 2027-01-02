@@ -18,11 +18,13 @@ import {
   healthEmail,
   ifNotSent,
   isLastTry,
+  nextTimerNote,
   timeInIndia,
   webhookResult,
   type CheckName,
   type Result,
   type Saved,
+  type TimerPart,
 } from "./system-health";
 
 type Row = Record<string, unknown>;
@@ -43,6 +45,21 @@ export async function noteSignal(
     )
     .abortSignal(AbortSignal.timeout(3000))
     .then(undefined, () => undefined);
+}
+
+/** One part of the 15-minute timer ended. */
+export async function noteTimer(
+  admin: SupabaseClient,
+  part: TimerPart,
+  failedJob: string | null,
+): Promise<void> {
+  const { data } = await admin
+    .from("system_signals")
+    .select("note")
+    .eq("name", "cron")
+    .maybeSingle();
+  const note = (data as Row | null)?.note as string | null | undefined;
+  await noteSignal(admin, "cron", nextTimerNote(note ?? null, part, failedJob, new Date()));
 }
 
 /** For the email sender, which has no database of its own. */

@@ -46,13 +46,71 @@ export function webhookResult(lastAt: string | null, now: Date): Result {
   };
 }
 
+/* ---------- the 15-minute timer: five parts, one every 3 minutes ---------- */
+
+export const TIMER_PARTS = {
+  0: "calls and alerts",
+  1: "reading files",
+  2: "hospital reminders and greetings",
+  3: "daily brief",
+  4: "follow-ups and Reply coach",
+} as const;
+export type TimerPart = keyof typeof TIMER_PARTS;
+const PART_NUMBERS = [0, 1, 2, 3, 4] as const;
+
+export const timerPart = (at: Date) => (Math.floor(at.getUTCMinutes() / 3) % 5) as TimerPart;
+export const readTimerPart = (text: string | null): TimerPart =>
+  PART_NUMBERS.find((part) => String(part) === text) ?? 0;
+
+/** Seconds: when it last ended, and since when which job in it fails (0: none). */
+type PartState = [at: number, failsSince: number, job: string];
+type TimerState = Record<TimerPart, PartState>;
+const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
+
+function readTimer(note: string | null): Partial<TimerState> | null {
+  if (!note?.startsWith("{")) return null;
+  try {
+    return JSON.parse(note) as Partial<TimerState>;
+  } catch {
+    return null;
+  }
+}
+
+/** The note of the timer after one part ended; at most 300 letters. */
+export function nextTimerNote(
+  note: string | null,
+  part: TimerPart,
+  failedJob: string | null,
+  now: Date,
+): string {
+  const at = seconds(now);
+  const saved = readTimer(note) ?? {};
+  const next = {} as TimerState;
+  // A part that never ran counts from now, so that it is missed if it does not come.
+  for (const number of PART_NUMBERS) next[number] = saved[number] ?? [at, 0, ""];
+  next[part] = [at, failedJob ? saved[part]?.[1] || at : 0, failedJob?.slice(0, 24) ?? ""];
+  return JSON.stringify(next);
+}
+
 export function cronResult(last: { at: string; note: string | null } | null, now: Date): Result {
+  const quiet = CRON_QUIET_MINUTES * 60_000;
+  if (!last) return { name: "cron", isOk: false, note: "It has not run yet." };
+  const when = (at: number) => timeInIndia(new Date(at * 1000).toISOString());
+  const state = readTimer(last.note);
+  const problems = PART_NUMBERS.flatMap((part) => {
+    const [at, failsSince, job] = state?.[part] ?? [0, 0, ""];
+    if (!at) return [];
+    if (now.getTime() - at * 1000 >= quiet) {
+      return [`Not finished since ${when(at)}: ${TIMER_PARTS[part]}.`];
+    }
+    return failsSince && now.getTime() - failsSince * 1000 >= quiet
+      ? [`Fails since ${when(failsSince)}: ${job}.`]
+      : [];
+  });
   return {
     name: "cron",
-    isOk: last !== null && since(last.at, now) < CRON_QUIET_MINUTES * 60_000,
-    note: last
-      ? `Last run: ${timeInIndia(last.at)}.${last.note ? ` ${last.note}` : ""}`
-      : "It has not run yet.",
+    isOk: since(last.at, now) < quiet && !problems.length,
+    note: [`Last run: ${timeInIndia(last.at)}.`, ...problems].join(" ").slice(0, 300),
   };
 }
 
@@ -170,7 +228,7 @@ export function healthEmail(
   };
 }
 
-/** Every hour, with two more tries. The 15-minute timer has just finished by then. */
+/** Every hour, with two more tries. */
 export const isHealthTime = (now: Date) => {
   const minute = now.getUTCMinutes();
   return minute >= 7 && minute <= 9;

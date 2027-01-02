@@ -346,8 +346,8 @@ export async function sendHospitalReminder(
   return true;
 }
 
-/** Reminders per cron run, so that one run stays small. */
-const REMINDERS_PER_RUN = 10;
+/** About 6 requests each, and a run of the Worker may make 50. */
+const REMINDERS_PER_RUN = 5;
 
 /**
  * The Hospital chaser (cron): one reminder per unanswered request, skipping leads that

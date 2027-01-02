@@ -7,6 +7,9 @@ import {
   backupResult,
   compareChecks,
   cronResult,
+  nextTimerNote,
+  readTimerPart,
+  timerPart,
   emailResult,
   healthEmail,
   ifNotSent,
@@ -16,6 +19,7 @@ import {
   type Result,
   type Saved,
 } from "./system-health";
+import { TIMER_JOBS } from "./timer.server";
 
 const NOW = new Date("2026-12-30T10:07:00Z");
 const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -28,6 +32,8 @@ describe("the checks", () => {
     assert.equal(cronResult({ at: ago(22), note: null }, NOW).isOk, true);
     assert.equal(cronResult({ at: ago(41), note: null }, NOW).isOk, false);
     assert.equal(cronResult(null, NOW).isOk, false);
+    // The note of before the five parts.
+    assert.equal(cronResult({ at: ago(1), note: "One job in it failed." }, NOW).isOk, true);
   });
 
   it("looks at the last email only", () => {
@@ -217,5 +223,51 @@ describe("the backup", () => {
 
   it("writes sizes in words", () => {
     assert.deepEqual([10, 300_000, 5_500_000].map(sizeText), ["1 KB", "293 KB", "5.2 MB"]);
+  });
+});
+
+describe("the five parts of the timer", () => {
+  const at = (minutesAgo: number) => new Date(NOW.getTime() - minutesAgo * 60_000);
+  const result = (note: string, minutesAgo = 1) =>
+    cronResult({ at: at(minutesAgo).toISOString(), note }, NOW);
+
+  it("runs every part once in 15 minutes", () => {
+    const parts = Array.from({ length: 20 }, (_, i) =>
+      timerPart(new Date(Date.UTC(2027, 0, 2, 8, i * 3))),
+    );
+    assert.deepEqual(parts.slice(0, 5), [0, 1, 2, 3, 4]);
+    assert.deepEqual(parts.slice(5, 10), parts.slice(0, 5));
+    assert.deepEqual([readTimerPart("3"), readTimerPart("9"), readTimerPart(null)], [3, 0, 0]);
+  });
+
+  it("notices one part that stopped while the others run", () => {
+    let note = nextTimerNote("One job in it failed.", 0, null, at(60));
+    assert.equal(cronResult({ at: at(60).toISOString(), note }, at(59)).isOk, true);
+    for (const part of [0, 1, 2, 4] as const) note = nextTimerNote(note, part, null, at(2));
+    const bad = result(note);
+    assert.equal(bad.isOk, false);
+    assert.match(bad.note, /Not finished since .*: daily brief\.$/);
+    assert.equal(result(nextTimerNote(note, 3, null, at(1))).isOk, true);
+  });
+
+  it("tells about a job that keeps failing, not about one failure", () => {
+    let note = nextTimerNote(null, 3, "daily brief", at(50));
+    for (const part of [0, 1, 2, 4] as const) note = nextTimerNote(note, part, null, at(5));
+    assert.equal(cronResult({ at: at(45).toISOString(), note }, at(45)).isOk, true);
+    note = nextTimerNote(note, 3, "daily brief", at(1));
+    assert.match(result(note).note, /Fails since .*: daily brief\.$/);
+    assert.equal(result(note).isOk, false);
+    assert.equal(result(nextTimerNote(note, 3, null, NOW)).isOk, true);
+  });
+
+  it("fits in the database, whatever fails", () => {
+    let note: string | null = null;
+    for (const part of [0, 1, 2, 3, 4] as const) {
+      note = nextTimerNote(note, part, "a job with a very long name that fails", NOW);
+    }
+    assert.ok(note!.length <= 300);
+    for (const jobs of Object.values(TIMER_JOBS)) {
+      for (const job of jobs) assert.ok(job.name.length <= 24, job.name);
+    }
   });
 });

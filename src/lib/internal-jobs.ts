@@ -6,7 +6,8 @@
  * Pure and dependency-free: it is bundled into both the app and the Nitro plugin.
  */
 
-export const INTERNAL_JOB_PATH = "/_internal/jobs/retry-ai";
+/** One part of the 15-minute timer, with `?part=`. */
+export const INTERNAL_JOB_PATH = "/_internal/jobs/timer";
 /** Every minute: the emergency alerts at night, the hourly health check, the backup. */
 export const NIGHT_JOB_PATH = "/_internal/jobs/night-alerts";
 export const NIGHT_CRON = "* * * * *";

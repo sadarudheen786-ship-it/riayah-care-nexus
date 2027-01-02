@@ -112,7 +112,9 @@ tracked by git. Never log patient names, phones, messages or medical content.
 Workers AI needs no secret: `wrangler.json` (merged by Nitro into the generated Worker config)
 declares the `AI` binding and two cron triggers: every minute (the emergency alerts at night,
 21:00 to 08:00 India time; the hourly health check; the backup in small steps from 02:00 India
-time) and every 15 minutes (everything else). The latter
+time) and every 3 minutes one of the five parts of everything else, so each part runs every 15 minutes
+(`src/lib/timer.server.ts`): one run may make only 50 requests, the database included, on
+Cloudflare's free plan. Keep every part well below that. The latter
 (`src/server-plugins/scheduled-jobs.ts`, registered in `nitro.config.ts`) retries one WhatsApp
 file or message whose AI reading is still pending, e.g. after the daily free Workers AI limit
 (10,000 neurons, resets 00:00 UTC). The local dev server has no `AI` binding, so with the

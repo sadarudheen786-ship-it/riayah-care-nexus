@@ -570,22 +570,10 @@ type PendingEventRow = PendingRow & {
   raw_content: string | null;
 };
 
-/**
- * Retries one WhatsApp file or text message whose AI reading is still pending
- * (daily free limit, busy service, AI not configured yet) or was cut short. Run
- * by the Worker's cron; one item per run keeps each run well inside the
- * Workers subrequest limit. Items are taken least-recently-tried first, so one
- * that stays pending never blocks the others.
- */
-export async function retryPendingAi(): Promise<PendingRetryResult> {
-  if (!aiAvailable() && !transcriptionAvailable()) {
-    return { kind: "none", status: "skipped", message: "AI is not configured." };
-  }
-  const admin = await adminClient();
-  const db = untypedDb(admin);
+/** The oldest file and the oldest message whose AI reading still waits. */
+async function nextWaiting(db: ReturnType<typeof untypedDb>) {
   const staleBefore = new Date(Date.now() - STALE_PROCESSING_MS).toISOString();
   const waiting = `ai_status.eq.pending,and(ai_status.eq.processing,updated_at.lt.${staleBefore})`;
-
   const [attachmentQuery, eventQuery] = await Promise.all([
     db
       .from("lead_intake_attachments")
@@ -607,6 +595,31 @@ export async function retryPendingAi(): Promise<PendingRetryResult> {
   // A query error (e.g. migration 0009/0010 not applied yet) means nothing to retry there.
   const attachment = attachmentQuery.error ? null : (attachmentQuery.data as PendingRow | null);
   const event = eventQuery.error ? null : (eventQuery.data as PendingEventRow | null);
+  return { attachment, event };
+}
+
+/** True while a file or message of a patient waits for the AI: that goes before other texts. */
+export async function isAiWaiting(): Promise<boolean> {
+  if (!aiAvailable() && !transcriptionAvailable()) return false;
+  const { attachment, event } = await nextWaiting(untypedDb(await adminClient()));
+  return Boolean(attachment || event);
+}
+
+/**
+ * Retries one WhatsApp file or text message whose AI reading is still pending
+ * (daily free limit, busy service, AI not configured yet) or was cut short. Run
+ * by the Worker's cron; one item per run keeps each run well inside the
+ * Workers subrequest limit. Items are taken least-recently-tried first, so one
+ * that stays pending never blocks the others.
+ */
+export async function retryPendingAi(): Promise<PendingRetryResult> {
+  if (!aiAvailable() && !transcriptionAvailable()) {
+    return { kind: "none", status: "skipped", message: "AI is not configured." };
+  }
+  const admin = await adminClient();
+  const db = untypedDb(admin);
+
+  const { attachment, event } = await nextWaiting(db);
 
   if (attachment && (!event || attachment.updated_at <= event.updated_at)) {
     // A reading cut short is reset to pending so the retry runs it again.

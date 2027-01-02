@@ -54,8 +54,8 @@ async function inChunks<T>(all: readonly T[], run: (some: T[]) => Promise<Row[]>
 }
 
 const DAY_MS = 24 * 3_600_000;
-/** A few in each run, within the Workers limits: up to 360 on one day. */
-const SEND_PER_RUN = 10;
+/** About 12 requests each, and a run of the Worker may make 50. */
+const SEND_PER_RUN = 3;
 
 export async function loadSpecialDays(admin: SupabaseClient): Promise<SpecialDays> {
   const [row] = await rows(admin.from("app_settings").select("value").eq("key", "special_days"));

@@ -224,7 +224,7 @@ describe("scanned PDF page images", () => {
 
 describe("cron job token", () => {
   const jobRequest = (token: string | null, method = "POST") =>
-    new Request("https://riayahos.internal/_internal/jobs/retry-ai", {
+    new Request("https://riayahos.internal/_internal/jobs/timer?part=1", {
       method,
       headers: token ? { "x-riayah-internal-job": token } : {},
     });
